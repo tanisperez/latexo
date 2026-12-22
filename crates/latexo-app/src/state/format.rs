@@ -78,6 +78,15 @@ pub fn money(amount: f64, currency: &str) -> String {
     format!("{} {currency}", format_decimal(amount, 2))
 }
 
+/// A clock: `4,62 GHz`, `800 MHz`.
+pub fn frequency(mhz: u64) -> String {
+    if mhz >= 1000 {
+        format!("{} GHz", format_decimal(mhz as f64 / 1000.0, 2))
+    } else {
+        format!("{} MHz", format_integer(mhz))
+    }
+}
+
 /// A fan speed: `1.240 rpm`.
 pub fn rpm(rpm: u32) -> String {
     format!("{} rpm", format_integer(u64::from(rpm)))
@@ -140,6 +149,8 @@ mod tests {
     #[test]
     fn units_follow_the_values() {
         assert!(watts(214.4).starts_with("214"));
+        assert!(frequency(4620).ends_with("GHz"));
+        assert!(frequency(800).ends_with("MHz"));
         assert!(energy(1840.0).ends_with("kWh"));
         assert!(energy(840.0).ends_with("Wh"));
         assert!(bytes_round(33_313_157_120).starts_with("31 "));

@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use chrono::{Datelike, Local};
 use latexo_core::alerts::{Fired, Rule, Watcher};
+use latexo_core::busiest::Busiest;
 use latexo_core::energy::EnergyAccount;
 use latexo_core::history::values_of;
 use latexo_core::minutes::{self, Aggregator, MINUTE};
@@ -28,6 +29,10 @@ const ENERGY_FILE: &str = "energy.toml";
 const ENERGY_SAVE_EVERY: u64 = 60;
 /// The minute history file, in the config folder.
 const MINUTES_FILE: &str = "history.tsv";
+/// The file with the most active processes of each minute, in the config folder.
+const BUSIEST_FILE: &str = "processes.tsv";
+/// The readings of the most active processes kept in memory: an hour at one per second.
+const BUSIEST_CAPACITY: usize = 3600;
 /// How often the minute history is written, in minutes.
 const MINUTES_SAVE_EVERY: u64 = 10;
 
@@ -72,8 +77,13 @@ pub struct Monitor {
     pub unseen_alerts: usize,
     /// The average of every series over each minute, for the long ranges.
     pub minutes: History,
+    /// The most active processes of the last hour, in the clock of the samples.
+    pub busiest: Busiest,
+    /// The same, averaged over each minute, for the long ranges.
+    pub busiest_minutes: Busiest,
     aggregator: Aggregator,
     keep_minutes: usize,
+    keep_processes: bool,
     minutes_pushed: u64,
     watcher: Watcher,
     last_elapsed: Option<f64>,
@@ -83,14 +93,27 @@ pub struct Monitor {
 impl Monitor {
     /// An empty monitor, with the energy account and the minute history of the last runs. The
     /// minute history keeps `keep_minutes` minutes, none for 0.
-    pub fn new(keep_minutes: usize) -> Self {
+    pub fn new(keep_minutes: usize, keep_processes: bool) -> Self {
         Self {
             history: History::new(HISTORY_CAPACITY),
             energy: load_energy(),
             minutes: load_minutes(keep_minutes),
+            busiest: Busiest::new(BUSIEST_CAPACITY),
+            busiest_minutes: load_busiest(keep_minutes),
             keep_minutes,
+            keep_processes,
             ..Self::default()
         }
+    }
+
+    /// Keeps the most active processes of each minute from now on, or forgets them and deletes
+    /// their file.
+    pub fn set_keep_processes(&mut self, keep: bool) {
+        if self.keep_processes && !keep {
+            self.busiest_minutes = Busiest::new(self.keep_minutes);
+            delete(BUSIEST_FILE);
+        }
+        self.keep_processes = keep;
     }
 
     /// Keeps `keep_minutes` minutes from now on: fewer drops the oldest, 0 forgets them all and
@@ -102,12 +125,16 @@ impl Monitor {
         self.keep_minutes = keep_minutes;
         if keep_minutes == 0 {
             self.minutes = History::default();
+            self.busiest_minutes = Busiest::default();
             self.aggregator.clear();
-            delete_minutes();
+            delete(MINUTES_FILE);
+            delete(BUSIEST_FILE);
             return;
         }
         let since = unix_now() - keep_minutes as f64 * MINUTE;
         self.minutes = minutes::from_text(&minutes::to_text(&self.minutes), keep_minutes, since);
+        self.busiest_minutes =
+            Busiest::from_text(&self.busiest_minutes.to_text(), keep_minutes, since);
         self.save_minutes();
     }
 
@@ -128,12 +155,23 @@ impl Monitor {
             && let Some((time, values)) = self.aggregator.add(unix_now(), values_of(&sample))
         {
             self.minutes.push_values(time, values);
+            let until = sample.elapsed_secs;
+            if self.keep_processes
+                && let Some(tops) = self.busiest.summary(until - MINUTE, until)
+            {
+                self.busiest_minutes.push_tops(time, tops);
+            }
             self.minutes_pushed += 1;
             if self.minutes_pushed.is_multiple_of(MINUTES_SAVE_EVERY) {
                 self.save_minutes();
             }
         }
         self.history.push(&sample);
+        if sample.processes_read {
+            let threads = sample.cpu.cores.len();
+            self.busiest
+                .push(sample.elapsed_secs, &sample.processes, threads);
+        }
         let fired: Vec<AlertEvent> = self
             .watcher
             .check(rules, &sample)
@@ -179,7 +217,10 @@ impl Monitor {
         self.history.clear();
         self.minutes.clear();
         self.aggregator.clear();
-        delete_minutes();
+        self.busiest = Busiest::new(BUSIEST_CAPACITY);
+        self.busiest_minutes = Busiest::new(self.keep_minutes);
+        delete(MINUTES_FILE);
+        delete(BUSIEST_FILE);
     }
 
     /// Writes the minute history, when it is kept.
@@ -188,10 +229,14 @@ impl Monitor {
             return;
         }
         if let Some(base) = config_dir() {
-            let text = minutes::to_text(&self.minutes);
-            if let Err(error) =
-                fs::create_dir_all(&base).and_then(|()| fs::write(base.join(MINUTES_FILE), text))
-            {
+            let mut saved = fs::create_dir_all(&base)
+                .and_then(|()| fs::write(base.join(MINUTES_FILE), minutes::to_text(&self.minutes)));
+            if self.keep_processes {
+                saved = saved.and_then(|()| {
+                    fs::write(base.join(BUSIEST_FILE), self.busiest_minutes.to_text())
+                });
+            }
+            if let Err(error) = saved {
                 log::warn!("could not save the minute history: {error}");
             }
         }
@@ -225,9 +270,18 @@ fn load_minutes(keep_minutes: usize) -> History {
     history
 }
 
-fn delete_minutes() {
+fn load_busiest(keep_minutes: usize) -> Busiest {
+    let since = unix_now() - keep_minutes as f64 * MINUTE;
+    let text = config_dir()
+        .and_then(|base| fs::read_to_string(base.join(BUSIEST_FILE)).ok())
+        .unwrap_or_default();
+    Busiest::from_text(&text, keep_minutes, since)
+}
+
+/// Deletes a file of the config folder.
+fn delete(file: &str) {
     if let Some(base) = config_dir() {
-        let _ = fs::remove_file(base.join(MINUTES_FILE));
+        let _ = fs::remove_file(base.join(file));
     }
 }
 

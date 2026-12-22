@@ -262,6 +262,8 @@ pub struct Settings {
     pub interval: Interval,
     /// How long the minute history is kept.
     pub history_keep: HistoryKeep,
+    /// Keep the most active processes of each minute with the history.
+    pub keep_processes: bool,
     /// How every chart is drawn.
     pub chart_style: ChartStyle,
     /// The range every chart shows.
@@ -295,6 +297,7 @@ impl Default for Settings {
             color_theme: ColorTheme::BlueMoon,
             interval: Interval::default(),
             history_keep: HistoryKeep::default(),
+            keep_processes: true,
             chart_style: ChartStyle::default(),
             range: RangeChoice::default(),
             temperature_unit: TemperatureChoice::default(),
@@ -448,6 +451,9 @@ fn parse_settings(content: &str) -> Settings {
     if let Some(value) = text("currency").filter(|c| !c.trim().is_empty() && c.len() <= 8) {
         settings.currency = value.trim().to_string();
     }
+    if let Some(value) = flag("keep_processes") {
+        settings.keep_processes = value;
+    }
     if let Some(value) = flag("start_at_login") {
         settings.start_at_login = value;
     }
@@ -504,6 +510,7 @@ mod tests {
             color_theme: ColorTheme::Graphite,
             interval: Interval::TwoSeconds,
             history_keep: HistoryKeep::Week,
+            keep_processes: false,
             chart_style: ChartStyle::Steps,
             range: RangeChoice::OneHour,
             temperature_unit: TemperatureChoice::Fahrenheit,

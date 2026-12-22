@@ -31,6 +31,25 @@ impl Lane {
         Lane::Energy,
     ];
 
+    /// The name used in the debug hook and the element ids.
+    pub fn code(self) -> &'static str {
+        match self {
+            Lane::Cpu => "cpu",
+            Lane::Memory => "memory",
+            Lane::Gpu => "gpu",
+            Lane::Disk => "disk",
+            Lane::Network => "network",
+            Lane::Temperature => "temperature",
+            Lane::Energy => "energy",
+        }
+    }
+
+    /// The lane named `code`, case-insensitive.
+    pub fn parse(code: &str) -> Option<Self> {
+        let code = code.trim().to_ascii_lowercase();
+        Self::ALL.into_iter().find(|lane| lane.code() == code)
+    }
+
     /// The height it takes, next to the others.
     pub fn weight(self) -> f32 {
         match self {

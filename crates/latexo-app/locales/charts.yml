@@ -185,3 +185,13 @@ _version: 2
   es: "Ver procesos"
   gl: "Ver procesos"
   it: "Vedi i processi"
+"charts.busiest_then":
+  en: "Most active then"
+  es: "Más activos entonces"
+  gl: "Máis activos daquela"
+  it: "Più attivi allora"
+"charts.busiest_span":
+  en: "Most active in the selection"
+  es: "Más activos en el tramo"
+  gl: "Máis activos no tramo"
+  it: "Più attivi nel tratto"

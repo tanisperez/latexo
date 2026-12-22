@@ -398,13 +398,23 @@ impl Sampler {
     }
 
     fn cpu(&mut self, core_temps: &HashMap<u32, f32>) -> CpuSample {
+        // sysinfo does not measure over less than 200 ms, too long for the first sample.
+        let measured = if cfg!(target_os = "linux") {
+            self.cpu_times.read(&self.proc)
+        } else {
+            None
+        };
         let cores = self
             .system
             .cpus()
             .iter()
             .enumerate()
             .map(|(index, cpu)| CoreSample {
-                usage: (cpu.usage() / 100.0).clamp(0.0, 1.0),
+                usage: measured
+                    .as_ref()
+                    .and_then(|measured| measured.cores.get(&index).copied())
+                    .unwrap_or_else(|| cpu.usage() / 100.0)
+                    .clamp(0.0, 1.0),
                 frequency_mhz: cpu.frequency(),
                 temperature: self
                     .core_ids
@@ -414,20 +424,15 @@ impl Sampler {
                     .and_then(|id| core_temps.get(&id).copied()),
             })
             .collect();
-        let split = if cfg!(target_os = "linux") {
-            self.cpu_times.read(&self.proc)
-        } else {
-            None
-        };
         CpuSample {
-            // sysinfo does not measure over less than 200 ms, too long for the first sample.
-            usage: split
-                .map_or(self.system.global_cpu_usage() / 100.0, |(user, system)| {
-                    user + system
+            usage: measured
+                .as_ref()
+                .map_or(self.system.global_cpu_usage() / 100.0, |measured| {
+                    measured.user + measured.system
                 })
                 .clamp(0.0, 1.0),
-            user: split.map(|(user, _)| user),
-            system: split.map(|(_, system)| system),
+            user: measured.as_ref().map(|measured| measured.user),
+            system: measured.as_ref().map(|measured| measured.system),
             cores,
             load_average: cfg!(unix)
                 .then(|| System::load_average().ok())
@@ -590,29 +595,24 @@ impl Sampler {
             self.gpu_engines.reset();
             Vec::new()
         };
-        let busy: Vec<(u32, f32)> = self
-            .system
-            .processes()
-            .values()
-            // Threads share their process's GPU files and would count it once per thread.
-            .filter(|process| process.thread_kind().is_none())
-            .filter_map(|process| {
-                let usage = process.gpu_usage()?;
-                (usage > 0.0).then(|| (process.pid().as_u32(), usage / 100.0))
-            })
-            .collect();
         let single = gpus.len() == 1;
         let temperature = sensors
             .iter()
             .filter(|sensor| single && sensor.kind == Some(SensorKind::Gpu))
             .map(|sensor| sensor.celsius)
             .max_by(f32::total_cmp);
-        // Whether the processes report their GPU use at all, even when none uses it right now.
-        let reported = self
+        // Without a reading of the device (Intel on Linux), the busy share of every process using
+        // it added up: the user's processes only, which is where the work of a desktop is. `None`
+        // when no process reports it either.
+        let added_up = self
             .system
             .processes()
             .values()
-            .any(|process| process.gpu_usage().is_some());
+            // Threads share their process's GPU files and would count it once per thread.
+            .filter(|process| process.thread_kind().is_none())
+            .filter_map(|process| process.gpu_usage())
+            .reduce(|a, b| a + b)
+            .filter(|_| single);
         gpus.iter()
             .map(|gpu| {
                 let name = match (gpu.vendor(), gpu.model()) {
@@ -620,23 +620,10 @@ impl Sampler {
                     (Some(vendor), _) => vendor.to_string(),
                     _ => "GPU".to_string(),
                 };
-                let mut processes = if single { busy.clone() } else { Vec::new() };
-                processes.sort_by(|a, b| b.1.total_cmp(&a.1));
-                // Without a reading of the device (Intel on Linux), the busy share of every
-                // process using it added up: the user's processes only, which is where the work
-                // of a desktop is.
                 let usage = gpu
                     .usage()
-                    .map(|usage| (usage / 100.0).clamp(0.0, 1.0))
-                    .or_else(|| {
-                        (single && reported).then(|| {
-                            processes
-                                .iter()
-                                .map(|(_, usage)| usage)
-                                .sum::<f32>()
-                                .min(1.0)
-                        })
-                    });
+                    .or(added_up)
+                    .map(|usage| (usage / 100.0).clamp(0.0, 1.0));
                 GpuSample {
                     name,
                     usage,
@@ -646,7 +633,6 @@ impl Sampler {
                     temperature,
                     power: None,
                     frequency_mhz: None,
-                    processes,
                 }
             })
             .collect()
@@ -711,6 +697,7 @@ impl Sampler {
                     threads: process.tasks().map(|tasks| tasks.len().max(1) as u32),
                     disk_read_per_sec: disk.read_bytes as f64 / secs,
                     disk_write_per_sec: disk.written_bytes as f64 / secs,
+                    gpu: process.gpu_usage().map(|usage| usage / 100.0),
                     own: self.own_user.is_some() && process.user_id() == self.own_user.as_ref(),
                 }
             })

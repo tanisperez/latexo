@@ -33,6 +33,22 @@ pub const BUSIEST_ROW_HEIGHT: f32 = 44.0;
 /// Size of a lane's value, and of the processor's.
 pub const LANE_VALUE_SIZE: f32 = 21.0;
 pub const LANE_VALUE_SIZE_CPU: f32 = 30.0;
+/// Height of a range button of the title bar.
+pub const RANGE_HEIGHT: f32 = 22.0;
+/// Size of the value of an open lane.
+pub const LANE_VALUE_SIZE_OPEN: f32 = 32.0;
+/// Height of the other lanes while one is open, and the least its chart gets.
+pub const LANE_SMALL_HEIGHT: f32 = 40.0;
+pub const OPEN_CHART_MIN_HEIGHT: f32 = 156.0;
+/// Height of each part of an open lane, and the least it gets.
+pub const PART_HEIGHT: f32 = 42.0;
+pub const PART_MIN_HEIGHT: f32 = 30.0;
+/// The heat map of the threads: its height, the least it gets, its columns and the space between
+/// two cells.
+pub const HEAT_HEIGHT: f32 = 204.0;
+pub const HEAT_MIN_HEIGHT: f32 = 140.0;
+pub const HEAT_COLUMNS: usize = 100;
+pub const HEAT_GAP: f32 = 2.0;
 /// Side of the icon of a lane.
 pub const LANE_ICON_SIZE: f32 = 15.0;
 /// Width of the lines of a chart: the main series, and the second one and the threshold.

@@ -6,13 +6,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use latexo_core::Range;
 use rust_i18n::t;
-use telaio_ui::components::{IconButton, KeyCap, SegmentedControl, SegmentedItem};
+use telaio_ui::components::{IconButton, KeyCap};
 
 use crate::actions::{FocusSearch, OpenSettings};
 use crate::state::nav::Screen;
 use crate::theme::metrics::{
-    NAV_HEIGHT, RADIUS_MD, RADIUS_SM, SEARCH_HEIGHT, SEARCH_MAX_WIDTH, SEARCH_MIN_WIDTH, TEXT_AXIS,
-    TITLE_BAR_HEIGHT, TITLE_BUTTON_SIZE, TITLE_LOGO_SIZE,
+    NAV_HEIGHT, RADIUS_MD, RADIUS_SM, RANGE_HEIGHT, SEARCH_HEIGHT, SEARCH_MAX_WIDTH,
+    SEARCH_MIN_WIDTH, TEXT_AXIS, TEXT_SM, TITLE_BAR_HEIGHT, TITLE_BUTTON_SIZE, TITLE_LOGO_SIZE,
 };
 use crate::theme::{Palette, PaletteExt};
 
@@ -162,26 +162,52 @@ impl AppView {
         .min_w(px(SEARCH_MIN_WIDTH))
     }
 
-    /// The time ranges of the charts, as long as the history kept.
+    /// The time ranges of the charts, as long as the history kept. The active one wears the
+    /// interface color, as the one choice of the bar that changes what the charts show.
     fn range_control(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = cx.palette();
         let keep = self.settings.history_keep;
-        let weak = cx.weak_entity();
-        Range::ALL
-            .into_iter()
-            .filter(|range| keep.allows(*range))
-            .fold(SegmentedControl::new("chart-range"), |control, range| {
-                let weak = weak.clone();
-                control.item(
-                    SegmentedItem::new(range_label(range))
-                        .selected(self.range() == range)
-                        .on_click(move |window, cx| {
-                            let _ = weak.update(cx, |view, cx| {
+        h_flex()
+            .flex_none()
+            .p(px(2.0))
+            .rounded(px(RADIUS_MD))
+            .border_1()
+            .border_color(palette.border)
+            .children(
+                Range::ALL
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(_, range)| keep.allows(*range))
+                    .map(|(index, range)| {
+                        let active = self.range() == range;
+                        let (hover, pressed) = (palette.hover, palette.pressed);
+                        div()
+                            .id(("range", index))
+                            .h(px(RANGE_HEIGHT))
+                            .px(px(9.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(RADIUS_SM))
+                            .cursor_pointer()
+                            .whitespace_nowrap()
+                            .text_size(px(TEXT_SM))
+                            .font_weight(FontWeight::MEDIUM)
+                            .map(|button| match active {
+                                true => button
+                                    .bg(palette.accent_subtle)
+                                    .text_color(palette.accent_text),
+                                false => button
+                                    .text_color(palette.fg_muted)
+                                    .hover(move |style| style.bg(hover))
+                                    .active(move |style| style.bg(pressed)),
+                            })
+                            .child(range_label(range))
+                            .on_click(cx.listener(move |view, _, window, cx| {
                                 view.lanes.clear_selection();
-                                view.change(window, cx, |settings| settings.range = range.into())
-                            });
-                        }),
-                )
-            })
+                                view.change(window, cx, |settings| settings.range = range.into());
+                            }))
+                    }),
+            )
     }
 }
 

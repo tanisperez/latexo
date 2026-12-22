@@ -14,6 +14,7 @@ use latexo_sensors::Wants;
 use rust_i18n::t;
 use telaio_ui::components::ScrollbarOverlay;
 
+use crate::state::lane::Lane;
 use crate::state::monitor::{AlertEvent, Monitor};
 use crate::state::nav::Screen;
 use crate::state::sampling::{Message, Sampling};
@@ -75,10 +76,11 @@ impl AppView {
             }
         });
         let keep_minutes = settings.history_keep.minutes();
+        let keep_processes = settings.keep_processes;
         let updater = Self::new_updater(settings.check_updates, cx);
         let mut view = Self {
             settings,
-            monitor: Monitor::new(keep_minutes),
+            monitor: Monitor::new(keep_minutes, keep_processes),
             screen: screen.unwrap_or_default(),
             lanes: LanesState::default(),
             query: ProcessQuery::default(),
@@ -95,6 +97,7 @@ impl AppView {
             _samples: Task::ready(()),
             _subscriptions: vec![subscription],
         };
+        view.open_lane(crate::state::nav::startup_lane(), cx);
         view.update_wants();
         view.focus_handle.focus(window, cx);
         view._samples = view.receive_samples(started, window, cx);
@@ -194,6 +197,8 @@ impl AppView {
             self.settings.range = Range::OneHour.into();
         }
         self.monitor.set_keep(self.settings.history_keep.minutes());
+        self.monitor
+            .set_keep_processes(self.settings.keep_processes);
         save_settings(&self.settings);
         self.sampling.set_interval(self.settings.interval.secs());
         telaio_app::logging::set_level(self.settings.log_level.to_filter());
@@ -238,13 +243,14 @@ impl AppView {
     }
 
     /// Tells the sampling thread what the view shown needs.
-    fn update_wants(&self) {
+    pub(super) fn update_wants(&self) {
         let wants = Wants {
             processes_every: match self.screen {
                 Screen::Processes => 0.0,
                 Screen::Charts => PROCESSES_WITH_CHARTS,
                 _ => PROCESSES_HIDDEN,
             },
+            gpu_engines: self.screen == Screen::Charts && self.lanes.open() == Some(Lane::Gpu),
             ..Wants::default()
         };
         self.sampling.set_wants(wants);
@@ -327,6 +333,8 @@ impl Render for AppView {
             .on_action(cx.listener(|view, _: &crate::actions::Back, _, cx| {
                 if view.lanes.clear_selection() {
                     cx.notify();
+                } else {
+                    view.open_lane(None, cx);
                 }
             }))
             .bg(palette.bg)

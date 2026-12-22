@@ -140,41 +140,75 @@ impl PackagePower {
     }
 }
 
-/// The user and kernel split of the CPU time, from the first line of `/proc/stat`.
+/// The use of the processor between two readings of `/proc/stat`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CpuUse {
+    /// Share of user time, 0 to 1.
+    pub user: f32,
+    /// Share of kernel time, 0 to 1.
+    pub system: f32,
+    /// The busy share of each logical processor, by its number.
+    pub cores: HashMap<usize, f32>,
+}
+
+/// Measures the processor from `/proc/stat`, over any time: sysinfo needs 200 ms at least.
 #[derive(Debug, Default)]
 pub struct CpuTimes {
-    last: Option<[u64; 3]>,
+    last: Option<Vec<(Option<usize>, [u64; 3])>>,
 }
 
 impl CpuTimes {
-    /// The shares of user and kernel time since the last call, 0 to 1 each. `None` the first time.
-    pub fn read(&mut self, proc: &Path) -> Option<(f32, f32)> {
+    /// The use since the last call. `None` the first time.
+    pub fn read(&mut self, proc: &Path) -> Option<CpuUse> {
         let text = fs::read_to_string(proc.join("stat")).ok()?;
-        let now = parse_stat(&text)?;
-        let before = self.last.replace(now)?;
-        let total = now[2].saturating_sub(before[2]);
-        if total == 0 {
-            return None;
+        let now = parse_stat(&text);
+        let before = self.last.replace(now.clone())?;
+        let mut measured = CpuUse::default();
+        let mut any = false;
+        for (cpu, times) in now {
+            // A processor can be turned on or off between two readings.
+            let Some((_, old)) = before.iter().find(|(other, _)| *other == cpu) else {
+                continue;
+            };
+            let total = times[2].saturating_sub(old[2]);
+            if total == 0 {
+                continue;
+            }
+            let share =
+                |index: usize| times[index].saturating_sub(old[index]) as f32 / total as f32;
+            match cpu {
+                None => {
+                    any = true;
+                    (measured.user, measured.system) = (share(0), share(1));
+                }
+                Some(cpu) => {
+                    measured.cores.insert(cpu, share(0) + share(1));
+                }
+            }
         }
-        let share = |index: usize| now[index].saturating_sub(before[index]) as f32 / total as f32;
-        Some((share(0), share(1)))
+        any.then_some(measured)
     }
 }
 
-/// `[user, system, total]` jiffies of the `cpu` line.
-fn parse_stat(text: &str) -> Option<[u64; 3]> {
-    let line = text.lines().find(|line| line.starts_with("cpu "))?;
-    let fields: Vec<u64> = line
-        .split_whitespace()
-        .skip(1)
-        .filter_map(|field| field.parse().ok())
-        .collect();
-    let get = |index: usize| fields.get(index).copied().unwrap_or(0);
-    let user = get(0) + get(1);
-    let system = get(2) + get(5) + get(6);
-    // Guest time is already counted in user time.
-    let total: u64 = fields.iter().take(8).sum();
-    Some([user, system, total])
+/// `[user, system, total]` jiffies of the whole processor (`None`) and of each logical one.
+fn parse_stat(text: &str) -> Vec<(Option<usize>, [u64; 3])> {
+    text.lines()
+        .map_while(|line| line.strip_prefix("cpu"))
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            let cpu = match line.starts_with(' ') {
+                true => None,
+                false => Some(parts.next()?.parse().ok()?),
+            };
+            let fields: Vec<u64> = parts.filter_map(|field| field.parse().ok()).collect();
+            let get = |index: usize| fields.get(index).copied().unwrap_or(0);
+            let user = get(0) + get(1);
+            let system = get(2) + get(5) + get(6);
+            // Guest time is already counted in user time.
+            let total: u64 = fields.iter().take(8).sum();
+            Some((cpu, [user, system, total]))
+        })
+        .collect()
 }
 
 /// The physical core id of each logical processor, `None` where the topology is unknown.
@@ -401,12 +435,23 @@ mod tests {
         write(
             dir.path(),
             "stat",
-            "cpu  100 0 50 850 0 0 0 0 0 0\ncpu0 1 2 3\n",
+            "cpu  100 0 50 850 0 0 0 0 0 0\ncpu0 10 0 0 90\nintr 5\n",
         );
         let mut times = CpuTimes::default();
         assert_eq!(times.read(dir.path()), None);
-        write(dir.path(), "stat", "cpu  130 0 60 910 0 0 0 0 0 0\n");
-        assert_eq!(times.read(dir.path()), Some((0.3, 0.1)));
+        write(
+            dir.path(),
+            "stat",
+            "cpu  130 0 60 910 0 0 0 0 0 0\ncpu0 60 0 0 140\ncpu1 1 1 1 1\n",
+        );
+        assert_eq!(
+            times.read(dir.path()),
+            Some(CpuUse {
+                user: 0.3,
+                system: 0.1,
+                cores: HashMap::from([(0, 0.5)]),
+            })
+        );
     }
 
     #[test]

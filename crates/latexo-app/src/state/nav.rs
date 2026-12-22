@@ -1,5 +1,7 @@
 //! The views of the title bar, and the `LATEXO_OPEN` debug hook that starts on one of them.
 
+use super::lane::Lane;
+
 /// One view of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Screen {
@@ -46,11 +48,16 @@ impl Screen {
     }
 }
 
+/// The lane of the `LATEXO_OPEN` debug hook, which starts open in the charts.
+pub fn startup_lane() -> Option<Lane> {
+    Lane::parse(&std::env::var("LATEXO_OPEN").ok()?)
+}
+
 /// The view of the `LATEXO_OPEN` debug hook, `None` when it is unset or unknown.
 pub fn startup_screen() -> Option<Screen> {
     let value = std::env::var("LATEXO_OPEN").ok()?;
     let screen = Screen::parse(&value);
-    if screen.is_none() && !opens_flyout() {
+    if screen.is_none() && startup_lane().is_none() && !opens_flyout() {
         log::warn!("ignoring LATEXO_OPEN={value:?}: not a view");
     }
     screen
@@ -72,5 +79,9 @@ mod tests {
         }
         assert_eq!(Screen::parse(" Charts "), Some(Screen::Charts));
         assert_eq!(Screen::parse("nope"), None);
+        for lane in Lane::ALL {
+            assert_eq!(Lane::parse(lane.code()), Some(lane));
+            assert_eq!(Screen::parse(lane.code()), None);
+        }
     }
 }

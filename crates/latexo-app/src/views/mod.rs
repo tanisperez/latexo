@@ -6,6 +6,7 @@ mod chart;
 mod flyout;
 mod lanes;
 mod logo;
+mod open_lane;
 mod pill;
 mod processes;
 mod root;

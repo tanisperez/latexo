@@ -312,8 +312,6 @@ pub struct GpuSample {
     pub power: Option<f32>,
     /// Core clock in MHz.
     pub frequency_mhz: Option<u32>,
-    /// The processes using it, by PID, with their busy share of the card.
-    pub processes: Vec<(u32, f32)>,
 }
 
 /// One reading of the whole machine.

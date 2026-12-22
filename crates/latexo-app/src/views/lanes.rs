@@ -9,6 +9,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use latexo_core::alerts::Metric;
+use latexo_core::busiest::{Named, Resource};
 use latexo_core::minutes::MINUTE;
 use latexo_core::trace::{Axis, gaps, trace};
 use latexo_core::units::{nice_bytes, nice_ceiling};
@@ -18,17 +19,18 @@ use rust_i18n::t;
 use crate::state::format;
 use crate::state::lane::Lane;
 use crate::state::nav::Screen;
-use crate::state::readings::{Moment, Readings, lane_series, main_gpu};
+use crate::state::readings::{Moment, Readings, highest, lane_series, main_gpu};
 use crate::theme::metrics::{
-    BUSIEST_ROW_HEIGHT, CHART_LAST_DOT, CHART_LAST_RING, CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH,
-    LANE_ICON_SIZE, LANE_MARGIN_RIGHT, LANE_VALUE_SIZE, LANE_VALUE_SIZE_CPU, RADIUS_SM, RADIUS_XS,
-    ROW_PADDING, RULER_HEIGHT, TEXT_AXIS, TEXT_CHIP, TEXT_SM,
+    CHART_LAST_DOT, CHART_LAST_RING, CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH, LANE_ICON_SIZE,
+    LANE_MARGIN_RIGHT, LANE_SMALL_HEIGHT, LANE_VALUE_SIZE, LANE_VALUE_SIZE_CPU,
+    LANE_VALUE_SIZE_OPEN, OPEN_CHART_MIN_HEIGHT, RADIUS_SM, RADIUS_XS, ROW_PADDING, RULER_HEIGHT,
+    TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::chart::{Half, Plot, points_for, position};
 use super::root::AppView;
-use super::widgets::{link, palette_mono};
+use super::widgets::palette_mono;
 
 /// The longest time between two samples of the last hour that is not a gap, in seconds.
 const MAX_STEP: f64 = 15.0;
@@ -44,8 +46,6 @@ const CHIP_FLIP: f32 = 0.88;
 const GAP_LABEL_MIN: f32 = 0.1;
 /// How far from the top a threshold leaves room for the text of the scale, as a share of the height.
 const SCALE_LABEL_ROOM: f32 = 0.22;
-/// The processes in the row of the most active ones.
-const BUSIEST: usize = 5;
 /// The lowest tops of the automatic scales.
 const DISK_FLOOR: f64 = 1024.0 * 1024.0;
 const NETWORK_FLOOR: f64 = 100.0 * 1024.0;
@@ -67,6 +67,8 @@ pub struct LanesState {
     drag: Option<f32>,
     /// The stretch of time selected, in the clock of the history shown.
     selection: Option<(f64, f64)>,
+    /// The lane open, with its details.
+    open: Option<Lane>,
     /// Where the charts stopped, while they are paused.
     paused: Option<End>,
     /// Where the charts are in the window, measured while painting.
@@ -74,6 +76,11 @@ pub struct LanesState {
 }
 
 impl LanesState {
+    /// The lane open, with its details.
+    pub fn open(&self) -> Option<Lane> {
+        self.open
+    }
+
     /// Whether the charts are paused.
     pub fn is_paused(&self) -> bool {
         self.paused.is_some()
@@ -100,7 +107,7 @@ struct Scale {
 
 impl AppView {
     /// The history the charts read: the samples, or the minutes for the long ranges.
-    fn shown_history(&self) -> &History {
+    pub(super) fn shown_history(&self) -> &History {
         if self.range().is_long() {
             &self.monitor.minutes
         } else {
@@ -133,11 +140,20 @@ impl AppView {
         )
     }
 
-    fn max_step(&self) -> f64 {
+    pub(super) fn max_step(&self) -> f64 {
         if self.range().is_long() {
             MAX_STEP_MINUTES
         } else {
             MAX_STEP.max(self.settings.interval.secs() * 3.0)
+        }
+    }
+
+    /// Opens a lane with its details, or closes the open one.
+    pub fn open_lane(&mut self, lane: Option<Lane>, cx: &mut Context<Self>) {
+        if self.lanes.open != lane {
+            self.lanes.open = lane;
+            self.update_wants();
+            cx.notify();
         }
     }
 
@@ -239,7 +255,15 @@ impl AppView {
                     })),
             )
             .children(lanes.iter().enumerate().map(|(index, lane)| {
-                self.lane(*lane, index == 0, axis, readings.as_ref(), width, &palette)
+                self.lane(
+                    *lane,
+                    index == 0,
+                    axis,
+                    readings.as_ref(),
+                    width,
+                    &palette,
+                    cx,
+                )
             }))
             // The pointer and the selection, over every lane.
             .child(
@@ -306,7 +330,9 @@ impl AppView {
             .size_full()
             .child(self.ruler(axis, &palette, cx))
             .child(body)
-            .child(self.busiest_row(&palette, cx))
+            .when(self.lanes.open.is_none(), |view| {
+                view.children(self.busiest_row(None, axis, &palette, cx))
+            })
             .into_any_element()
     }
 
@@ -360,6 +386,7 @@ impl AppView {
             })
             .filter(|at| (0.0..=1.0).contains(at))
             .collect();
+        let covered = alerts.iter().any(|at| *at > 0.95);
         h_flex()
             .flex_none()
             .h(px(RULER_HEIGHT))
@@ -391,7 +418,10 @@ impl AppView {
                         let mark = div().absolute().h_full().flex().items_center();
                         match index {
                             0 => mark.left(px(8.0)).child(label),
-                            index if index == last => mark.right_0().child(label),
+                            // An alert of right now takes its place.
+                            index if index == last => {
+                                mark.right_0().when(!covered, |mark| mark.child(label))
+                            }
                             // Centered on its line.
                             _ => mark
                                 .left(relative(at - 0.1))
@@ -429,6 +459,9 @@ impl AppView {
             )
     }
 
+    /// One lane, as wide as the window: whole, open with its details, or as a line while another
+    /// one is open.
+    #[allow(clippy::too_many_arguments)]
     fn lane(
         &self,
         lane: Lane,
@@ -437,73 +470,130 @@ impl AppView {
         readings: Option<&Readings>,
         width: f32,
         palette: &Palette,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
-        let color = palette.lane(lane);
+        let open = self.lanes.open == Some(lane);
+        let small = !open && self.lanes.open.is_some();
         let value = readings.and_then(|readings| readings.value(lane));
         let waiting = value.is_none() && self.lane_is_opening(lane);
+        let value = match value {
+            Some(value) => self.lane_value(lane, value),
+            None if waiting => String::new(),
+            None => t!("common.dash").into_owned(),
+        };
+        let detail = readings
+            .map(|readings| self.lane_detail(lane, readings))
+            .unwrap_or_default();
+        let (hover, pressed) = (palette.hover, palette.pressed);
+        let name = h_flex()
+            .w_full()
+            .gap(px(8.0))
+            .items_center()
+            .child(
+                Icon::new(lane_icon(lane))
+                    .with_size(px(LANE_ICON_SIZE))
+                    .flex_none()
+                    .text_color(palette.lane(lane)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(lane_label(lane)),
+            )
+            .when(small, |name| {
+                name.child(
+                    div()
+                        .flex_none()
+                        .font_family(palette_mono())
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_size(px(TEXT_ROW))
+                        .child(value.clone()),
+                )
+            })
+            .when(open, |name| {
+                name.child(
+                    Icon::new(IconName::ChevronUp)
+                        .with_size(px(14.0))
+                        .flex_none()
+                        .text_color(palette.fg_muted),
+                )
+            });
         let header = v_flex()
+            .id(lane.code())
             .w(px(LANE_HEADER_WIDTH))
             .h_full()
             .flex_none()
-            .justify_center()
             .px(px(ROW_PADDING))
+            .map(|header| match open {
+                true => header.pt(px(12.0)),
+                false => header.justify_center(),
+            })
             .border_r_1()
             .border_color(palette.border)
             .overflow_hidden()
-            .child(
-                h_flex()
-                    .gap(px(8.0))
-                    .items_center()
-                    .child(
-                        Icon::new(lane_icon(lane))
-                            .with_size(px(LANE_ICON_SIZE))
-                            .text_color(color),
-                    )
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(lane_label(lane)),
-                    ),
-            )
-            .when(!waiting, |header| {
-                let size = if lane == Lane::Cpu {
-                    LANE_VALUE_SIZE_CPU
-                } else {
-                    LANE_VALUE_SIZE
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .active(move |style| style.bg(pressed))
+            .child(name)
+            .when(!small && !waiting, |header| {
+                let size = match (open, lane) {
+                    (true, _) => LANE_VALUE_SIZE_OPEN,
+                    (false, Lane::Cpu) => LANE_VALUE_SIZE_CPU,
+                    _ => LANE_VALUE_SIZE,
                 };
                 header
                     .child(
                         div()
+                            .flex_none()
                             .text_size(px(size))
-                            .line_height(relative(1.25))
+                            .line_height(relative(1.2))
                             .font_weight(FontWeight::SEMIBOLD)
                             .whitespace_nowrap()
-                            .child(match value {
-                                Some(value) => self.lane_value(lane, value),
-                                None => t!("common.dash").into_owned(),
-                            }),
+                            .child(value),
                     )
                     .child(
                         div()
+                            .flex_none()
                             .text_size(px(TEXT_SM))
                             .line_height(px(16.0))
                             .text_color(palette.fg_muted)
                             .truncate()
-                            .child(
-                                readings
-                                    .map(|readings| self.lane_detail(lane, readings))
-                                    .unwrap_or_default(),
-                            ),
+                            .child(detail),
                     )
-            });
-        h_flex()
-            .flex_grow(lane.weight())
-            .flex_basis(px(0.0))
+            })
+            .when(open, |header| {
+                header.child(self.lane_facts(lane, axis, readings, palette))
+            })
+            .on_click(cx.listener(move |view, _, _, cx| {
+                view.open_lane((!open).then_some(lane), cx);
+            }));
+        let chart = h_flex()
+            .w_full()
+            .map(|chart| match (open, small) {
+                (true, _) => chart.flex_1().min_h(px(OPEN_CHART_MIN_HEIGHT)),
+                (_, true) => chart.h(px(LANE_SMALL_HEIGHT)),
+                _ => chart.size_full(),
+            })
+            .child(header)
+            .child(self.lane_chart(lane, first, small, axis, width, palette));
+        v_flex()
+            .map(|row| match (open, small) {
+                (true, _) => row.flex_1(),
+                (_, true) => row.flex_none(),
+                _ => row.flex_grow(lane.weight()).flex_basis(px(0.0)),
+            })
             .min_h_0()
+            .overflow_hidden()
             .border_b_1()
             .border_color(palette.border)
-            .child(header)
-            .child(self.lane_chart(lane, first, axis, width, palette))
+            .child(chart)
+            .when(open, |row| {
+                row.children(self.lane_parts(lane, axis, readings, width, palette))
+                    .children(self.busiest_row(Some(lane), axis, palette, cx))
+            })
             .into_any_element()
     }
 
@@ -520,6 +610,7 @@ impl AppView {
         &self,
         lane: Lane,
         first: bool,
+        small: bool,
         axis: Axis,
         width: f32,
         palette: &Palette,
@@ -583,11 +674,17 @@ impl AppView {
             }))
             .child(div().absolute().size_full().child(plot))
             // A threshold close to the top would cross it.
-            .when(threshold.is_none_or(|at| at > SCALE_LABEL_ROOM), |chart| {
-                chart.child(label(scale.top).top(px(4.0)))
-            })
-            .children(scale.bottom.map(|text| label(text).bottom(px(4.0))))
-            .when_some(threshold, |chart, at| {
+            .when(
+                !small && threshold.is_none_or(|at| at > SCALE_LABEL_ROOM),
+                |chart| chart.child(label(scale.top).top(px(4.0))),
+            )
+            .children(
+                scale
+                    .bottom
+                    .filter(|_| !small)
+                    .map(|text| label(text).bottom(px(4.0))),
+            )
+            .when_some(threshold.filter(|_| !small), |chart, at| {
                 let value = self.warning_temperature().unwrap_or_default();
                 chart.child(
                     div()
@@ -615,7 +712,7 @@ impl AppView {
                         ),
                 )
             })
-            .when_some(last, |chart, at| {
+            .when_some(last.filter(|_| !small), |chart, at| {
                 let side = CHART_LAST_DOT + 2.0 * CHART_LAST_RING;
                 chart.child(
                     div()
@@ -676,15 +773,46 @@ impl AppView {
 
     /// The chart of a lane over `axis`, as tall as `max`.
     fn plot(&self, lane: Lane, axis: Axis, max: f32, width: f32, palette: &Palette) -> Plot {
+        let (main, other) = lane_series(self.shown_history(), lane);
+        let mirrored = matches!(lane, Lane::Disk | Lane::Network);
+        let color = palette.lane(lane);
+        let plot = self.series_plot(
+            &main,
+            other.as_ref(),
+            mirrored,
+            max,
+            axis,
+            width,
+            color,
+            palette,
+        );
+        Plot {
+            threshold: (lane == Lane::Temperature)
+                .then(|| self.warning_temperature())
+                .flatten()
+                .map(|celsius| (celsius / max, palette.warning)),
+            ..plot
+        }
+    }
+
+    /// The chart of one series, or of two: the second mirrored under the first, or stacked on it.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn series_plot(
+        &self,
+        main: &SeriesKey,
+        other: Option<&SeriesKey>,
+        mirrored: bool,
+        max: f32,
+        axis: Axis,
+        width: f32,
+        color: Hsla,
+        palette: &Palette,
+    ) -> Plot {
         let history = self.shown_history();
         let style = self.settings.chart_style;
-        let mirrored = matches!(lane, Lane::Disk | Lane::Network);
-        let (main, other) = lane_series(history, lane);
         let points = points_for(style, width);
-        let (main, other) = (
-            history.series(&main),
-            other.and_then(|key| history.series(&key)),
-        );
+        let main = history.series(main);
+        let other = other.and_then(|key| history.series(key));
         let first = |index: usize| Some(main?.at(index)? / max);
         let second = |index: usize| {
             let value = other?.at(index)? / max;
@@ -701,14 +829,11 @@ impl AppView {
             } else {
                 Vec::new()
             },
-            mirrored,
-            color: palette.lane(lane),
+            mirrored: mirrored && other.is_some(),
+            color,
             rule: palette.border,
             style,
-            threshold: (lane == Lane::Temperature)
-                .then(|| self.warning_temperature())
-                .flatten()
-                .map(|celsius| (celsius / max, palette.warning)),
+            threshold: None,
         }
     }
 
@@ -730,10 +855,7 @@ impl AppView {
     /// The scale of a lane over what `axis` shows.
     fn scale(&self, lane: Lane, axis: Axis) -> Scale {
         let history = self.shown_history();
-        let peak = |key: &SeriesKey| {
-            let indexes = history.between(axis.start, axis.end);
-            f64::from(history.max_in(key, indexes).unwrap_or(0.0))
-        };
+        let peak = |key: &SeriesKey| f64::from(self.peak(key, axis));
         let plain = |max: f32, top: String| Scale {
             max,
             top,
@@ -881,62 +1003,50 @@ impl AppView {
         }
     }
 
-    /// The row with the processes that use most of the processor.
-    fn busiest_row(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let processes = self
-            .monitor
-            .latest
-            .as_deref()
-            .map(|sample| latexo_core::process::busiest(&sample.processes, BUSIEST))
-            .unwrap_or_default();
-        let threads = self.logical_cores() as f32;
-        h_flex()
-            .flex_none()
-            .h(px(BUSIEST_ROW_HEIGHT))
-            .items_center()
-            .child(
-                div()
-                    .w(px(LANE_HEADER_WIDTH))
-                    .flex_none()
-                    .px(px(ROW_PADDING))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(t!("charts.busiest_now").into_owned()),
-            )
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .gap(px(24.0))
-                    .pl(px(12.0))
-                    .children(processes.into_iter().map(|process| {
-                        h_flex()
-                            .flex_none()
-                            .items_baseline()
-                            .gap(px(8.0))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(process.name.clone()),
-                            )
-                            .child(
-                                div()
-                                    .font_family(palette_mono())
-                                    .text_size(px(TEXT_SM))
-                                    .text_color(palette.fg_muted)
-                                    .child(format::percent_value(
-                                        f64::from(process.cpu_percent / threads),
-                                        1,
-                                    )),
-                            )
-                    })),
-            )
-            .child(
-                div().flex_none().mx(px(ROW_PADDING)).child(
-                    link("charts-processes", t!("charts.see_processes"), palette)
-                        .on_click(cx.listener(|view, _, _, cx| view.show(Screen::Processes, cx))),
-                ),
-            )
+    /// The most active processes of the moment the headers describe, and how to call them.
+    pub(super) fn busiest_processes(&self, resource: Resource, axis: Axis) -> (String, Vec<Named>) {
+        let long = self.range().is_long();
+        let (busiest, reach) = if long {
+            (&self.monitor.busiest_minutes, MAX_STEP_MINUTES)
+        } else {
+            (&self.monitor.busiest, MAX_STEP)
+        };
+        if let Some((since, until)) = self.selection(axis) {
+            return (
+                t!("charts.busiest_span").into_owned(),
+                busiest.between(resource, since, until, reach),
+            );
+        }
+        if let Some(hover) = self.lanes.hover {
+            let time = axis.time_at(hover);
+            if axis.end - time >= self.settings.interval.secs() {
+                return (
+                    t!("charts.busiest_then").into_owned(),
+                    busiest.between(resource, time, time, reach),
+                );
+            }
+        }
+        let now = match self.lanes.paused {
+            Some(end) => end.samples,
+            None => self.end().samples,
+        };
+        (
+            t!("charts.busiest_now").into_owned(),
+            self.monitor.busiest.between(resource, now, now, MAX_STEP),
+        )
+    }
+
+    /// The highest value of a series in the time shown.
+    pub(super) fn peak(&self, key: &SeriesKey, axis: Axis) -> f32 {
+        let history = self.shown_history();
+        let indexes = history.between(axis.start, axis.end);
+        history.max_in(key, indexes).unwrap_or(0.0)
+    }
+
+    /// The highest value of a lane in the time shown.
+    pub(super) fn lane_peak(&self, lane: Lane, axis: Axis) -> Option<f32> {
+        let history = self.shown_history();
+        highest(history, lane, history.between(axis.start, axis.end))
     }
 
     /// The newest value of each lane the machine reports, for the tray flyout.

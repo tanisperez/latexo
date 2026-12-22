@@ -9,7 +9,8 @@ actions!(
         FocusSearch,
         /// Ends the selected process, after the confirmation (`Delete`, on the Processes screen).
         EndProcess,
-        /// Forgets the stretch of time selected in the charts (`Escape`).
+        /// Forgets the stretch of time selected in the charts, or closes the open lane
+        /// (`Escape`).
         Back,
         /// Shows Settings (`Ctrl+,`).
         OpenSettings,

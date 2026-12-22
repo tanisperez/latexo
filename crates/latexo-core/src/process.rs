@@ -25,6 +25,8 @@ pub struct ProcessInfo {
     pub disk_read_per_sec: f64,
     /// Bytes written per second over the last interval.
     pub disk_write_per_sec: f64,
+    /// Its busy share of the graphics card, 0 to 1, when the driver reports it.
+    pub gpu: Option<f32>,
     /// Owned by the user running Latexo, so an app rather than a system process.
     pub own: bool,
 }
@@ -163,35 +165,6 @@ fn compare(column: ProcessColumn, a: &ProcessInfo, b: &ProcessInfo) -> Ordering 
     }
 }
 
-/// The `count` processes using the most CPU, busiest first.
-pub fn busiest(processes: &[ProcessInfo], count: usize) -> Vec<&ProcessInfo> {
-    top_by(processes, count, |p| p.cpu_percent as f64)
-}
-
-/// The `count` processes with the most disk throughput, ignoring idle ones.
-pub fn top_disk(processes: &[ProcessInfo], count: usize) -> Vec<&ProcessInfo> {
-    top_by(processes, count, ProcessInfo::disk_per_sec)
-        .into_iter()
-        .filter(|p| p.disk_per_sec() > 0.0)
-        .collect()
-}
-
-/// The `count` processes using the most memory.
-pub fn top_memory(processes: &[ProcessInfo], count: usize) -> Vec<&ProcessInfo> {
-    top_by(processes, count, |p| p.memory as f64)
-}
-
-fn top_by(
-    processes: &[ProcessInfo],
-    count: usize,
-    key: impl Fn(&ProcessInfo) -> f64,
-) -> Vec<&ProcessInfo> {
-    let mut rows: Vec<&ProcessInfo> = processes.iter().collect();
-    rows.sort_by(|a, b| key(b).total_cmp(&key(a)).then(a.pid.cmp(&b.pid)));
-    rows.truncate(count);
-    rows
-}
-
 /// The PIDs of `root` and every descendant, `root` first, for "end the process tree".
 pub fn tree(processes: &[ProcessInfo], root: u32) -> Vec<u32> {
     let mut found = vec![root];
@@ -270,15 +243,6 @@ mod tests {
         assert_eq!(pids(&query.apply(&list)), vec![7, 10]);
         query.search = "10".to_string();
         assert_eq!(pids(&query.apply(&list)), vec![10, 102]);
-    }
-
-    #[test]
-    fn busiest_and_top_disk() {
-        let mut list = vec![process(1, "a", 5.0, true), process(2, "b", 50.0, false)];
-        list[0].disk_write_per_sec = 100.0;
-        assert_eq!(pids(&busiest(&list, 1)), vec![2]);
-        assert_eq!(pids(&top_disk(&list, 5)), vec![1]);
-        assert_eq!(pids(&top_memory(&list, 5)), vec![2, 1]);
     }
 
     #[test]

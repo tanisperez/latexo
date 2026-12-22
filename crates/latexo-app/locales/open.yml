@@ -1,0 +1,177 @@
+# The open area: the details of an open lane. Glossary and rules: docs/i18n.md
+_version: 2
+"open.clock":
+  en: "Average clock"
+  es: "Reloj medio"
+  gl: "Reloxo medio"
+  it: "Frequenza media"
+"open.load":
+  en: "Load"
+  es: "Carga"
+  gl: "Carga"
+  it: "Carico"
+"open.cores":
+  en: "Cores"
+  es: "Núcleos"
+  gl: "Núcleos"
+  it: "Core"
+"open.cores_value":
+  en: "%{cores}, %{threads} threads"
+  es: "%{cores} y %{threads} hilos"
+  gl: "%{cores} e %{threads} fíos"
+  it: "%{cores} e %{threads} thread"
+"open.available":
+  en: "Available"
+  es: "Disponible"
+  gl: "Dispoñible"
+  it: "Disponibile"
+"open.free":
+  en: "Free"
+  es: "Libre"
+  gl: "Libre"
+  it: "Libera"
+"open.total":
+  en: "Total"
+  es: "Total"
+  gl: "Total"
+  it: "Totale"
+"open.used_of":
+  en: "%{used} of %{total}"
+  es: "%{used} de %{total}"
+  gl: "%{used} de %{total}"
+  it: "%{used} di %{total}"
+"open.power":
+  en: "Power"
+  es: "Consumo"
+  gl: "Consumo"
+  it: "Consumo"
+"open.read":
+  en: "Read"
+  es: "Leído"
+  gl: "Lido"
+  it: "Letti"
+"open.written":
+  en: "Written"
+  es: "Escrito"
+  gl: "Escrito"
+  it: "Scritti"
+"open.received":
+  en: "Received"
+  es: "Recibido"
+  gl: "Recibido"
+  it: "Ricevuti"
+"open.sent":
+  en: "Sent"
+  es: "Enviado"
+  gl: "Enviado"
+  it: "Inviati"
+"open.highest":
+  en: "Highest"
+  es: "Máxima"
+  gl: "Máxima"
+  it: "Massima"
+"open.critical":
+  en: "Critical"
+  es: "Crítica"
+  gl: "Crítica"
+  it: "Critica"
+"open.today":
+  en: "Today"
+  es: "Hoy"
+  gl: "Hoxe"
+  it: "Oggi"
+"open.month":
+  en: "This month"
+  es: "Este mes"
+  gl: "Este mes"
+  it: "Questo mese"
+"open.month_cost":
+  en: "Cost this month"
+  es: "Coste del mes"
+  gl: "Custo do mes"
+  it: "Costo del mese"
+"open.programs":
+  en: "Programs"
+  es: "Programas"
+  gl: "Programas"
+  it: "Programmi"
+"open.cache":
+  en: "Cache"
+  es: "Caché"
+  gl: "Caché"
+  it: "Cache"
+"open.swap":
+  en: "Swap"
+  es: "Intercambio"
+  gl: "Intercambio"
+  it: "Swap"
+"open.battery":
+  en: "Battery charge"
+  es: "Carga de la batería"
+  gl: "Carga da batería"
+  it: "Carica della batteria"
+"open.threads":
+  en: "%{count} threads"
+  es: "%{count} hilos"
+  gl: "%{count} fíos"
+  it: "%{count} thread"
+"open.busiest":
+  en: "Busiest"
+  es: "Más cargado"
+  gl: "Máis cargado"
+  it: "Più carico"
+"open.resting":
+  en: "Resting"
+  es: "En reposo"
+  gl: "En repouso"
+  it: "A riposo"
+"open.hottest":
+  en: "Hottest"
+  es: "Más caliente"
+  gl: "Máis quente"
+  it: "Più caldo"
+"open.thread_value":
+  en: "thread %{thread}, %{usage}"
+  es: "hilo %{thread}, %{usage}"
+  gl: "fío %{thread}, %{usage}"
+  it: "thread %{thread}, %{usage}"
+"open.resting_value":
+  en: "%{count} of %{total}"
+  es: "%{count} de %{total}"
+  gl: "%{count} de %{total}"
+  it: "%{count} di %{total}"
+"open.engine_3d":
+  en: "3D"
+  es: "3D"
+  gl: "3D"
+  it: "3D"
+"open.engine_compute":
+  en: "Compute"
+  es: "Cálculo"
+  gl: "Cálculo"
+  it: "Calcolo"
+"open.engine_video":
+  en: "Video"
+  es: "Vídeo"
+  gl: "Vídeo"
+  it: "Video"
+"open.engine_decode":
+  en: "Video decode"
+  es: "Descodificar vídeo"
+  gl: "Descodificar vídeo"
+  it: "Decodifica video"
+"open.engine_encode":
+  en: "Video encode"
+  es: "Codificar vídeo"
+  gl: "Codificar vídeo"
+  it: "Codifica video"
+"open.engine_copy":
+  en: "Copy"
+  es: "Copia"
+  gl: "Copia"
+  it: "Copia"
+"open.engine_enhance":
+  en: "Video enhance"
+  es: "Mejora de vídeo"
+  gl: "Mellora de vídeo"
+  it: "Miglioramento video"

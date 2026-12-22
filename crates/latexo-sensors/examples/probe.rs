@@ -21,9 +21,9 @@ fn main() {
     let sample = sampler.sample(Wants::default());
     println!("one sample takes {:?}", read.elapsed());
     println!("{} processes", sample.processes.len());
-    for process in latexo_core::process::busiest(&sample.processes, 5) {
-        println!("{process:?}");
-    }
+    let mut busiest = latexo_core::busiest::Busiest::new(1);
+    busiest.push(0.0, &sample.processes, sample.cpu.cores.len());
+    print!("{}", busiest.to_text());
     println!("{:#?}", sampler.capabilities(&sample));
     let sample = latexo_core::Sample {
         processes: Default::default(),
