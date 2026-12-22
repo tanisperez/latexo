@@ -266,7 +266,6 @@ impl Sampler {
             .map(|cpu| cpu.brand().trim().to_string())
             .unwrap_or_default();
         SystemInfo {
-            host_name: System::host_name().ok(),
             os_name: System::long_os_version()
                 .or_else(|_| System::name())
                 .unwrap_or_default(),
@@ -506,7 +505,6 @@ impl Sampler {
                 file_system: disk.file_system().to_string_lossy().to_string(),
                 total: disk.total_space(),
                 available: disk.available_space(),
-                removable: disk.is_removable(),
             };
             if volume.total == 0 {
                 continue;
@@ -537,7 +535,6 @@ impl Sampler {
                     .find(|addr| addr.is_ipv4())
                     .or_else(|| data.ip_networks().first().map(|network| network.addr))
                     .map(|addr| addr.to_string());
-                let mac = data.mac_address();
                 Interface {
                     name: name.to_string_lossy().to_string(),
                     received_per_sec: data.received() as f64 / secs,
@@ -545,7 +542,6 @@ impl Sampler {
                     received_total: data.total_received(),
                     sent_total: data.total_transmitted(),
                     address,
-                    mac: (!mac.is_unspecified()).then(|| mac.to_string()),
                 }
             })
             .collect();

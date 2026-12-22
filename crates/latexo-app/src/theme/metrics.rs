@@ -2,7 +2,6 @@
 //! here, never as a literal.
 
 // The sizes of the standard components and the radius scale, shared with the other apps.
-#[allow(unused_imports)]
 pub use telaio_ui::metrics::*;
 
 /// Height of the title bar.

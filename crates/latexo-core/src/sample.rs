@@ -9,8 +9,6 @@ use crate::process::ProcessInfo;
 /// What does not change while the app runs: the machine, read once at startup.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SystemInfo {
-    /// The host name, `None` when unknown.
-    pub host_name: Option<String>,
     /// The OS as shown to people: `Windows 11 Pro`, `Arch Linux`.
     pub os_name: String,
     /// The OS version or kernel: `24H2 (26100)`, `6.12.1`.
@@ -61,15 +59,6 @@ impl CpuSample {
             .filter(|mhz| *mhz > 0)
             .collect();
         (!known.is_empty()).then(|| known.iter().sum::<u64>() / known.len() as u64)
-    }
-
-    /// The index and usage of the busiest processor.
-    pub fn busiest_core(&self) -> Option<(usize, f32)> {
-        self.cores
-            .iter()
-            .enumerate()
-            .map(|(index, core)| (index, core.usage))
-            .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     /// The index and temperature of the hottest processor that reports one.
@@ -124,8 +113,6 @@ pub struct Volume {
     pub total: u64,
     /// Free space in bytes.
     pub available: u64,
-    /// A USB stick or external drive.
-    pub removable: bool,
 }
 
 impl Volume {
@@ -176,8 +163,6 @@ pub struct Interface {
     pub sent_total: u64,
     /// The first IPv4 address, else the first IPv6 one.
     pub address: Option<String>,
-    /// The hardware address, `None` for virtual interfaces without one.
-    pub mac: Option<String>,
 }
 
 impl Interface {
@@ -446,7 +431,6 @@ mod tests {
             ..CpuSample::default()
         };
         assert_eq!(cpu.average_frequency_mhz(), Some(3000));
-        assert_eq!(cpu.busiest_core(), Some((1, 0.9)));
         assert_eq!(cpu.hottest_core(), Some((1, 80.0)));
         assert_eq!(CpuSample::default().average_frequency_mhz(), None);
     }
