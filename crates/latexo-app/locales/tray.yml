@@ -10,13 +10,8 @@ _version: 2
   es: "Salir"
   gl: "Saír"
   it: "Esci"
-"tray.pill":
-  en: "Pill"
-  es: "Pastilla"
-  gl: "Pastilla"
-  it: "Pillola"
-"tray.alert_ago":
-  en: "%{alert} · %{minutes} min ago"
-  es: "%{alert} · hace %{minutes} min"
-  gl: "%{alert} · hai %{minutes} min"
-  it: "%{alert} · %{minutes} min fa"
+"tray.last_minutes":
+  en: "last 5 min"
+  es: "últimos 5 min"
+  gl: "últimos 5 min"
+  it: "ultimi 5 min"

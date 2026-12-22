@@ -66,8 +66,6 @@ pub const CHART_LAST_RING: f32 = 2.0;
 /// Height of the label with the value under the pointer.
 pub const CHIP_VALUE_HEIGHT: f32 = 20.0;
 
-/// Side of the icon tile at the top left of a card.
-pub const CARD_ICON_SIZE: f32 = 28.0;
 /// Size of the body text.
 pub const TEXT_BASE: f32 = 13.0;
 /// Size of the small text: labels, descriptions, legends.

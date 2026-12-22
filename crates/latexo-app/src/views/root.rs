@@ -27,6 +27,7 @@ use super::connections::ConnectionsState;
 use super::lanes::LanesState;
 use super::processes::{ProcessRows, Selected};
 use super::settings::SettingsPage;
+use super::tray_icon::TrayPicture;
 
 /// The window's root view.
 pub struct AppView {
@@ -63,6 +64,8 @@ pub struct AppView {
     pub flyout: Option<AnyWindowHandle>,
     /// The tray icon, while it is shown.
     pub tray: Option<super::tray::TrayIcon>,
+    /// The picture on it, and when it was drawn.
+    pub(super) tray_drawn: (TrayPicture, Option<Instant>),
     /// The Settings modal, while it is open.
     pub(super) settings_page: SettingsPage,
     /// The samples since the last frame: a window out of sight is not asked for any.
@@ -132,6 +135,7 @@ impl AppView {
             updater,
             pill: None,
             tray: None,
+            tray_drawn: Default::default(),
             flyout: None,
             settings_page: SettingsPage::default(),
             undrawn: 0,
@@ -230,6 +234,7 @@ impl AppView {
                 self.refresh_rows();
             }
         }
+        self.draw_tray();
         for event in fired {
             log::info!(
                 "alert: {:?} at {:.1} (threshold {:.1})",

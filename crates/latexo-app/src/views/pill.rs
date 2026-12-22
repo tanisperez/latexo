@@ -1,36 +1,41 @@
-//! The floating pill of the design: a small window always above the others with the main live
-//! values (CPU, GPU, memory, power, temperature). On Wayland it is a layer shell surface anchored
+//! The floating pill: a small window always above the others with the processor, the memory, the
+//! graphics card, the temperature and the energy, each with its last 5 minutes. On Wayland it is a layer shell surface anchored
 //! at the top of the screen, which KDE, sway and Hyprland keep above every window (GNOME has no
 //! layer shell, so it cannot open there); on Windows and X11 it is a pop-up window, always on
 //! top, that the mouse drags. A double click brings the main window to the front.
 
-use gpui_kit::component::{WindowExt as _, h_flex};
+use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::state::format;
-use crate::theme::PaletteExt;
-use crate::theme::metrics::{PILL_HEIGHT, TEXT_SM};
+use crate::state::lane::Lane;
+use crate::theme::metrics::{PILL_HEIGHT, TEXT_AXIS, TEXT_ROW, TITLE_LOGO_SIZE};
+use crate::theme::{Palette, PaletteExt};
 
-/// Width of one item of the pill: its label and its value, in fixed widths so the pill only
-/// changes size when an item appears or goes.
-const ITEM_LABEL_WIDTH: f32 = 44.0;
-const ITEM_VALUE_WIDTH: f32 = 42.0;
-/// Space between the items, and the padding at the ends.
-const ITEM_GAP: f32 = 12.0;
-const PADDING_X: f32 = 14.0;
-/// Side of the logo.
-const LOGO: f32 = 20.0;
+/// The lanes it shows, of the ones of the charts.
+const LANES: [Lane; 5] = [
+    Lane::Cpu,
+    Lane::Memory,
+    Lane::Gpu,
+    Lane::Temperature,
+    Lane::Energy,
+];
+/// The width of a lane, of its words, and of the logo and the empty end.
+const ITEM_WIDTH: f32 = 121.0;
+const WORDS_WIDTH: f32 = 62.0;
+const LOGO_WIDTH: f32 = 42.0;
+const END_WIDTH: f32 = 13.0;
 
-/// The width of a pill with `items` items.
+/// The width of a pill with `items` lanes.
 pub fn pill_width(items: usize) -> f32 {
-    2.0 * PADDING_X + LOGO + items as f32 * (ITEM_GAP + ITEM_LABEL_WIDTH + ITEM_VALUE_WIDTH)
+    LOGO_WIDTH + items as f32 * ITEM_WIDTH + END_WIDTH
 }
 
+use super::chart::Plot;
+use super::lanes::lane_label;
 use super::logo::logo;
 use super::root::AppView;
-use super::widgets::palette_mono;
 
 /// The pill's view: it reads the main view's monitor and redraws when it changes.
 pub struct PillView {
@@ -60,64 +65,43 @@ impl PillView {
         }
     }
 
-    /// How many items the pill shows for the newest sample of `view` (three before the first).
-    fn count_items(view: &AppView) -> usize {
-        let Some(sample) = view.monitor.latest.as_deref() else {
-            return 3;
-        };
-        2 + usize::from(sample.gpus.first().is_some_and(|gpu| gpu.usage.is_some()))
-            + usize::from(sample.power.measured_total().is_some())
-            + usize::from(sample.cpu_temperature().is_some())
-    }
-
-    /// The label and value of each item, in the order of the design.
-    fn items(&self, cx: &App) -> Vec<(String, String)> {
-        let view = self.app.read(cx);
-        let Some(sample) = view.monitor.latest.as_deref() else {
-            return Vec::new();
-        };
-        let unit = view.settings.temperature_unit.into();
-        let mut items = vec![(
-            t!("lane.cpu").into_owned(),
-            format::percent(sample.cpu.usage, 0),
-        )];
-        if let Some(usage) = sample.gpus.first().and_then(|gpu| gpu.usage) {
-            items.push((t!("lane.gpu").into_owned(), format::percent(usage, 0)));
-        }
-        items.push((
-            t!("pill.memory").into_owned(),
-            format::percent(sample.memory.usage(), 0),
-        ));
-        if let Some(watts) = sample.power.measured_total() {
-            items.push((t!("pill.power").into_owned(), format::watts(watts)));
-        }
-        if let Some(celsius) = sample.cpu_temperature() {
-            items.push((
-                t!("pill.temperature").into_owned(),
-                format::temperature(celsius, unit),
-            ));
-        }
-        items
+    /// The lanes the pill shows and their values.
+    fn lanes(view: &AppView) -> Vec<(Lane, String)> {
+        let mut values = view.lane_values();
+        values.retain(|(lane, _)| LANES.contains(lane));
+        values
     }
 }
 
 impl Render for PillView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
-        let items = self.items(cx);
+        let view = self.app.read(cx);
+        let items = Self::lanes(view);
+        let count = items.len();
+        let width = ITEM_WIDTH - WORDS_WIDTH;
+        let items: Vec<_> = items
+            .into_iter()
+            .map(|(lane, value)| {
+                pill_item(
+                    lane,
+                    value,
+                    view.small_plot(lane, width, &palette),
+                    &palette,
+                )
+            })
+            .collect();
         // An item that appears or goes (the GPU, the power) resizes the window to fit.
-        if !items.is_empty() && items.len() != self.shown_items {
-            self.shown_items = items.len();
-            window.resize(size(px(pill_width(items.len())), px(PILL_HEIGHT)));
+        if count > 0 && count != self.shown_items {
+            self.shown_items = count;
+            window.resize(size(px(pill_width(count)), px(PILL_HEIGHT)));
         }
         let main = self.main;
         h_flex()
             .id("pill")
             .size_full()
-            .px(px(PADDING_X))
-            .gap(px(ITEM_GAP))
-            .items_center()
             .bg(palette.overlay)
+            .overflow_hidden()
             .when(self.rounded, |pill| {
                 pill.rounded(px(PILL_HEIGHT / 2.0))
                     .border_1()
@@ -128,34 +112,16 @@ impl Render for PillView {
             // areas it hit tests as a caption.
             .child(
                 div()
+                    .w(px(LOGO_WIDTH))
                     .h_full()
+                    .flex_none()
                     .flex()
                     .items_center()
+                    .justify_center()
                     .window_control_area(WindowControlArea::Drag)
-                    .child(logo(LOGO)),
+                    .child(logo(TITLE_LOGO_SIZE)),
             )
-            .children(items.into_iter().map(|(label, value)| {
-                h_flex()
-                    .items_baseline()
-                    .whitespace_nowrap()
-                    .child(
-                        div()
-                            .w(px(ITEM_LABEL_WIDTH))
-                            .text_right()
-                            .pr(px(6.0))
-                            .text_size(px(11.5))
-                            .text_color(palette.fg_muted)
-                            .child(label),
-                    )
-                    .child(
-                        div()
-                            .w(px(ITEM_VALUE_WIDTH))
-                            .font_family(palette_mono())
-                            .text_size(px(TEXT_SM + 0.5))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(value),
-                    )
-            }))
+            .children(items)
             .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                 if event.click_count >= 2 {
                     let _ = main.update(cx, |_, window, _| window.activate_window());
@@ -165,6 +131,50 @@ impl Render for PillView {
                 }
             })
     }
+}
+
+/// A lane of the pill: its name over its value, and its last minutes.
+fn pill_item(lane: Lane, value: String, chart: Plot, palette: &Palette) -> impl IntoElement {
+    let name = match lane {
+        Lane::Temperature => t!("pill.temperature").into_owned(),
+        lane => lane_label(lane),
+    };
+    h_flex()
+        .w(px(ITEM_WIDTH))
+        .h_full()
+        .flex_none()
+        .border_l_1()
+        .border_color(palette.border)
+        .child(
+            v_flex()
+                .w(px(WORDS_WIDTH))
+                .flex_none()
+                .pl(px(9.0))
+                .whitespace_nowrap()
+                .child(
+                    div()
+                        .text_size(px(TEXT_AXIS))
+                        .line_height(relative(1.25))
+                        .text_color(palette.fg_muted)
+                        .child(name),
+                )
+                .child(
+                    div()
+                        .text_size(px(TEXT_ROW))
+                        .line_height(relative(1.25))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(value),
+                ),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .py(px(4.0))
+                .pr(px(6.0))
+                .child(chart),
+        )
 }
 
 impl AppView {
@@ -184,7 +194,11 @@ impl AppView {
         }
         let app = cx.entity();
         let main = window.window_handle();
-        let items = PillView::count_items(self);
+        // Three before the first sample.
+        let items = match PillView::lanes(self).len() {
+            0 => 3,
+            count => count,
+        };
         let options = pill_options(items, cx);
         let theme = self.settings.theme;
         let rounded = is_layer_shell(&options.kind);

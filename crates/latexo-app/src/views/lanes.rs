@@ -98,6 +98,15 @@ impl LanesState {
     }
 }
 
+/// What a chart is drawn from: a history, the stretch of it and the longest silence a line
+/// crosses.
+#[derive(Clone, Copy)]
+pub(super) struct Source<'a> {
+    history: &'a History,
+    axis: Axis,
+    step: f64,
+}
+
 /// The scale of a lane: the value at the top and how it is written.
 struct Scale {
     max: f32,
@@ -144,7 +153,20 @@ impl AppView {
         if self.range().is_long() {
             MAX_STEP_MINUTES
         } else {
-            MAX_STEP.max(self.settings.interval.secs() * 3.0)
+            self.samples_step()
+        }
+    }
+
+    fn samples_step(&self) -> f64 {
+        MAX_STEP.max(self.settings.interval.secs() * 3.0)
+    }
+
+    /// The history the charts show, over `axis`.
+    pub(super) fn shown(&self, axis: Axis) -> Source<'_> {
+        Source {
+            history: self.shown_history(),
+            axis,
+            step: self.max_step(),
         }
     }
 
@@ -618,9 +640,10 @@ impl AppView {
     ) -> impl IntoElement {
         let history = self.shown_history();
         let color = palette.lane(lane);
-        let scale = self.scale(lane, axis);
+        let source = self.shown(axis);
+        let scale = self.scale(lane, source);
         let mirrored = scale.bottom.is_some();
-        let plot = self.plot(lane, axis, scale.max, width, palette);
+        let plot = self.plot(lane, source, scale.max, width, palette);
         // The newest value, only while the chart reaches it.
         let last = plot
             .first
@@ -773,8 +796,8 @@ impl AppView {
     }
 
     /// The chart of a lane over `axis`, as tall as `max`.
-    fn plot(&self, lane: Lane, axis: Axis, max: f32, width: f32, palette: &Palette) -> Plot {
-        let (main, other) = lane_series(self.shown_history(), lane);
+    fn plot(&self, lane: Lane, source: Source, max: f32, width: f32, palette: &Palette) -> Plot {
+        let (main, other) = lane_series(source.history, lane);
         let mirrored = matches!(lane, Lane::Disk | Lane::Network);
         let color = palette.lane(lane);
         let plot = self.series_plot(
@@ -782,7 +805,7 @@ impl AppView {
             other.as_ref(),
             mirrored,
             max,
-            axis,
+            source,
             width,
             color,
             palette,
@@ -804,12 +827,16 @@ impl AppView {
         other: Option<&SeriesKey>,
         mirrored: bool,
         max: f32,
-        axis: Axis,
+        source: Source,
         width: f32,
         color: Hsla,
         palette: &Palette,
     ) -> Plot {
-        let history = self.shown_history();
+        let Source {
+            history,
+            axis,
+            step,
+        } = source;
         let style = self.settings.chart_style;
         let points = points_for(style, width);
         let main = history.series(main);
@@ -824,9 +851,9 @@ impl AppView {
             })
         };
         Plot {
-            first: trace(history.times(), first, axis, points, self.max_step()),
+            first: trace(history.times(), first, axis, points, step),
             second: if other.is_some() {
-                trace(history.times(), second, axis, points, self.max_step())
+                trace(history.times(), second, axis, points, step)
             } else {
                 Vec::new()
             },
@@ -950,10 +977,20 @@ impl AppView {
         self.lanes.clear_selection();
     }
 
-    /// A small chart of a lane over the last minutes, for the tray flyout.
+    /// A small chart of a lane over the last 5 minutes, for the tray flyout and the pill.
     pub(super) fn small_plot(&self, lane: Lane, width: f32, palette: &Palette) -> Plot {
-        let axis = self.axis();
-        self.plot(lane, axis, self.scale(lane, axis).max, width, palette)
+        let history = &self.monitor.history;
+        let end = history.times().back().copied().unwrap_or(0.0);
+        let source = Source {
+            history,
+            axis: Axis::ending_at(end, Range::FiveMinutes.secs()),
+            step: self.samples_step(),
+        };
+        let max = self.scale(lane, source).max;
+        Plot {
+            threshold: None,
+            ..self.plot(lane, source, max, width, palette)
+        }
     }
 
     /// The temperature the alert rules warn at, °C.
@@ -966,9 +1003,10 @@ impl AppView {
     }
 
     /// The scale of a lane over what `axis` shows.
-    fn scale(&self, lane: Lane, axis: Axis) -> Scale {
-        let history = self.shown_history();
-        let peak = |key: &SeriesKey| f64::from(self.peak(key, axis));
+    fn scale(&self, lane: Lane, source: Source) -> Scale {
+        let Source { history, axis, .. } = source;
+        let shown = history.between(axis.start, axis.end);
+        let peak = |key: &SeriesKey| f64::from(history.max_in(key, shown.clone()).unwrap_or(0.0));
         let plain = |max: f32, top: String| Scale {
             max,
             top,

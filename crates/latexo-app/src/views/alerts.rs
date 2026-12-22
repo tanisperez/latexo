@@ -156,6 +156,15 @@ impl AppView {
         .into_owned()
     }
 
+    /// The newest alert that still holds.
+    pub(super) fn ongoing_alert(&self) -> Option<&AlertEvent> {
+        self.monitor
+            .alerts
+            .events
+            .iter()
+            .find(|event| event.ongoing)
+    }
+
     /// Changes the rule at `index`, which is watched from the start.
     fn edit_rule(
         &mut self,

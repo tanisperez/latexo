@@ -1,17 +1,20 @@
-//! The tray icon of the design, with its menu: Open Latexo, the floating pill and Quit. A click
-//! on the icon opens the flyout (`views/flyout.rs`). On Linux it is a StatusNotifierItem over D-Bus (`ksni`, on the zbus
-//! gpui already builds; KDE and most desktops show it, GNOME needs its AppIndicator extension), on
+//! The tray icon, which draws the processor (`views/tray_icon.rs`), with its menu: Open Latexo, the
+//! floating pill and Quit. A click on the icon opens the flyout (`views/flyout.rs`). On Linux it is
+//! a StatusNotifierItem over D-Bus (`ksni`, on the zbus gpui already builds; KDE and most desktops show it, GNOME needs its AppIndicator extension), on
 //! Windows a notification area icon (`tray-icon`). Both send what the user picks through a
 //! channel the window waits on, so the tray does no work while nobody touches it.
 
+use std::time::{Duration, Instant};
+
 use gpui_kit::*;
+use latexo_core::SeriesKey;
 use rust_i18n::t;
 
 use super::root::AppView;
+use super::tray_icon::{BARS, Mood, TrayPicture};
 
-/// The tray icon, 32 px RGBA, from `packaging/icons/png/latexo-32.png` (`assets/tray-32.rgba`).
-const ICON_RGBA: &[u8] = include_bytes!("../../assets/tray-32.rgba");
-const ICON_SIZE: u32 = 32;
+/// The least time between two pictures of the icon: each one is a message to the desktop.
+const PICTURE_EVERY: Duration = Duration::from_secs(2);
 
 /// What the user picked in the tray.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,12 +53,14 @@ mod platform {
     use ksni::menu::{CheckmarkItem, StandardItem};
     use ksni::{Icon, MenuItem, Tray};
 
-    use super::{ICON_RGBA, ICON_SIZE, Labels, TrayCommand};
+    use super::super::tray_icon::{SIZE, TrayPicture};
+    use super::{Labels, TrayCommand};
 
     struct LatexoTray {
         sender: async_channel::Sender<TrayCommand>,
         labels: Labels,
         pill: bool,
+        picture: TrayPicture,
     }
 
     impl LatexoTray {
@@ -73,21 +78,18 @@ mod platform {
             "Latexo".to_string()
         }
 
-        fn icon_name(&self) -> String {
-            latexo_cli::IDENTITY.app_id.to_string()
-        }
-
         fn icon_pixmap(&self) -> Vec<Icon> {
             // ksni wants ARGB in network byte order.
-            let data = ICON_RGBA
+            let pixels = self.picture.rgba();
+            let data = pixels
                 .as_chunks::<4>()
                 .0
                 .iter()
                 .flat_map(|[r, g, b, a]| [*a, *r, *g, *b])
                 .collect();
             vec![Icon {
-                width: ICON_SIZE as i32,
-                height: ICON_SIZE as i32,
+                width: SIZE as i32,
+                height: SIZE as i32,
                 data,
             }]
         }
@@ -133,6 +135,7 @@ mod platform {
                 sender,
                 labels: Labels::now(),
                 pill,
+                picture: TrayPicture::default(),
             };
             tray.spawn()
                 .map(|handle| Self { handle })
@@ -145,6 +148,10 @@ mod platform {
                 tray.pill = pill;
                 tray.labels = labels;
             });
+        }
+
+        pub fn draw(&self, picture: TrayPicture) {
+            self.handle.update(|tray| tray.picture = picture);
         }
     }
 
@@ -160,11 +167,12 @@ mod platform {
     use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    use super::{ICON_RGBA, ICON_SIZE, Labels, TrayCommand};
+    use super::super::tray_icon::{SIZE, TrayPicture};
+    use super::{Labels, TrayCommand};
 
     /// The running tray icon. It lives on the main thread, whose message loop drives it.
     pub struct TrayIcon {
-        _tray: tray_icon::TrayIcon,
+        tray: tray_icon::TrayIcon,
         open: MenuItem,
         pill: CheckMenuItem,
         quit: MenuItem,
@@ -182,8 +190,7 @@ mod platform {
             let menu = Menu::new();
             menu.append_items(&[&open, &pill, &PredefinedMenuItem::separator(), &quit])
                 .map_err(|error| error.to_string())?;
-            let icon = Icon::from_rgba(ICON_RGBA.to_vec(), ICON_SIZE, ICON_SIZE)
-                .map_err(|error| error.to_string())?;
+            let icon = icon(TrayPicture::default())?;
             let tray = TrayIconBuilder::new()
                 .with_menu(Box::new(menu))
                 .with_menu_on_left_click(false)
@@ -217,7 +224,7 @@ mod platform {
                 }
             }));
             Ok(Self {
-                _tray: tray,
+                tray,
                 open,
                 pill,
                 quit,
@@ -231,6 +238,18 @@ mod platform {
             self.pill.set_checked(pill);
             self.quit.set_text(&labels.quit);
         }
+
+        pub fn draw(&self, picture: TrayPicture) {
+            let drawn = icon(picture)
+                .and_then(|icon| self.tray.set_icon(Some(icon)).map_err(|e| e.to_string()));
+            if let Err(error) = drawn {
+                log::debug!("could not draw the tray icon: {error}");
+            }
+        }
+    }
+
+    fn icon(picture: TrayPicture) -> Result<Icon, String> {
+        Icon::from_rgba(picture.rgba(), SIZE as u32, SIZE as u32).map_err(|e| e.to_string())
     }
 }
 
@@ -252,6 +271,7 @@ impl AppView {
         match TrayIcon::new(sender, self.settings.floating_pill) {
             Ok(tray) => {
                 log::info!("tray icon shown");
+                self.tray_drawn = Default::default();
                 self.tray = Some(tray);
             }
             Err(error) => {
@@ -265,9 +285,8 @@ impl AppView {
                     TrayCommand::Open => window.activate_window(),
                     TrayCommand::Flyout => view.toggle_flyout(window, cx),
                     TrayCommand::TogglePill => {
-                        let on = !view.settings.floating_pill;
-                        view.change(window, cx, |settings| settings.floating_pill = on);
-                        view.set_pill(on, window, cx);
+                        let on = view.pill.is_none();
+                        view.set_floating_pill(on, window, cx);
                     }
                     // Closing the main window saves everything (its size included) and quits.
                     TrayCommand::Quit => window.remove_window(),
@@ -278,6 +297,36 @@ impl AppView {
             }
         })
         .detach();
+    }
+
+    /// Draws the last readings on the tray icon, when they changed enough to be seen.
+    pub(super) fn draw_tray(&mut self) {
+        let Some(tray) = &self.tray else {
+            return;
+        };
+        let (last, at) = self.tray_drawn;
+        if at.is_some_and(|at| at.elapsed() < PICTURE_EVERY) {
+            return;
+        }
+        let history = &self.monitor.history;
+        let mut readings = [0.0; BARS];
+        for (back, reading) in readings.iter_mut().rev().enumerate() {
+            let index = history.len().checked_sub(back + 1);
+            let value = index.and_then(|index| history.at(&SeriesKey::CpuUsage, index));
+            *reading = value.unwrap_or(0.0);
+        }
+        let mood = if self.lanes.is_paused() {
+            Mood::Paused
+        } else if self.ongoing_alert().is_some() {
+            Mood::Warning
+        } else {
+            Mood::Calm
+        };
+        let picture = TrayPicture::new(readings, mood);
+        if picture != last {
+            tray.draw(picture);
+            self.tray_drawn = (picture, Some(Instant::now()));
+        }
     }
 
     /// Brings the tray menu up to date: the pill's check and the language.

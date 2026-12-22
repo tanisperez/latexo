@@ -1,5 +1,5 @@
-//! The small building blocks the views share: the parts of a table that fills the window, a link,
-//! a badge and an empty line.
+//! The small building blocks the views share: the parts of a table that fills the window, a link
+//! and an empty line.
 //! Colors only from the palette, sizes only from `theme::metrics`.
 
 use gpui_kit::assets::IconName;
@@ -9,23 +9,9 @@ use gpui_kit::*;
 
 use crate::theme::Palette;
 use crate::theme::metrics::{
-    CARD_ICON_SIZE, RADIUS_MD, RADIUS_SM, ROW_PADDING, TABLE_BAR_HEIGHT, TEXT_ROW, TEXT_SM,
-    VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
+    RADIUS_SM, ROW_PADDING, TABLE_BAR_HEIGHT, TEXT_ROW, TEXT_SM, VIRTUAL_TABLE_HEADER_HEIGHT,
+    VIRTUAL_TABLE_ROW_HEIGHT,
 };
-
-/// The icon tile at the top left of a card.
-pub fn icon_tile(icon: IconName, palette: &Palette) -> Div {
-    div()
-        .flex_none()
-        .size(px(CARD_ICON_SIZE))
-        .rounded(px(RADIUS_MD))
-        .bg(palette.accent_subtle)
-        .text_color(palette.accent_text)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(Icon::new(icon).with_size(px(16.0)))
-}
 
 /// A text that goes somewhere else in the window.
 pub fn link(id: &'static str, text: impl Into<SharedString>, palette: &Palette) -> Stateful<Div> {
@@ -43,23 +29,6 @@ pub fn link(id: &'static str, text: impl Into<SharedString>, palette: &Palette) 
 /// The monospace family of the theme, for numbers.
 pub fn palette_mono() -> SharedString {
     SharedString::new_static(telaio_ui::fonts::MONO_FAMILY)
-}
-
-/// A pill with a dot: the badges of the headers and of Settings.
-pub fn badge(label: impl Into<SharedString>, fg: Hsla, bg: Hsla) -> Div {
-    h_flex()
-        .flex_none()
-        .items_center()
-        .gap(px(6.0))
-        .h(px(22.0))
-        .px(px(9.0))
-        .rounded(px(11.0))
-        .bg(bg)
-        .text_color(fg)
-        .text_size(px(TEXT_SM))
-        .font_weight(FontWeight::MEDIUM)
-        .child(div().size(px(6.0)).rounded_full().bg(fg))
-        .child(label.into())
 }
 
 /// The header row of a table that fills the window.

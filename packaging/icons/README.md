@@ -14,5 +14,6 @@ for s in 32 48 64 128 256 512 1024; do
   rsvg-convert -w $s -h $s latexo.svg -o png/latexo-$s.png
 done
 magick png/latexo-{16,24,32,48,64,128,256}.png ../../crates/latexo-app/assets/latexo.ico
-magick png/latexo-32.png -depth 8 RGBA:../../crates/latexo-app/assets/tray-32.rgba
 ```
+
+The tray icon is not one of them: Latexo paints it (`views/tray_icon.rs`).

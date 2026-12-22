@@ -1,48 +1,37 @@
-//! The tray flyout of the design: a small window over the tray with the newest alert and a row
-//! per resource (its value and a small chart), and the Open Latexo and pill buttons. A click on
-//! the tray icon opens and closes it; it also closes when it loses the focus.
+//! The tray flyout: a small window over the tray with the lanes of the charts over the last
+//! 5 minutes and what the alert that holds says. A click on the tray icon opens and closes it; it
+//! also closes when it loses the focus.
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
 use telaio_ui::components::SecondaryButton;
 
-use crate::state::format;
 use crate::state::lane::Lane;
-use crate::state::monitor::unix_now;
-use crate::theme::PaletteExt;
-use crate::theme::metrics::{TEXT_ROW, TEXT_SM};
+use crate::theme::metrics::{TEXT_BASE, TEXT_SM, TITLE_LOGO_SIZE};
+use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::chart::Plot;
 use super::lanes::{lane_icon, lane_label};
 use super::logo::logo;
 use super::root::AppView;
-use super::widgets::{badge, icon_tile, palette_mono};
 
 /// The flyout's size.
 const WIDTH: f32 = 360.0;
-const HEIGHT: f32 = 520.0;
+const HEADER_HEIGHT: f32 = 40.0;
+const ROW_HEIGHT: f32 = 49.0;
+const FOOTER_HEIGHT: f32 = 46.0;
+/// The column with the name and the value of each lane.
+const NAME_WIDTH: f32 = 138.0;
 /// Its distance from the screen corner.
 const MARGIN: f32 = 12.0;
-/// The size of a row's chart.
-const CHART_WIDTH: f32 = 96.0;
-const CHART_HEIGHT: f32 = 24.0;
-/// An alert older than this is not shown at the top.
-const ALERT_MINUTES: i64 = 15;
-
-/// One row.
-struct Row {
-    lane: Lane,
-    value: String,
-    chart: Plot,
-}
-
 /// The flyout's view: it reads the main view's monitor and redraws when it changes.
 pub struct FlyoutView {
     app: Entity<AppView>,
     main: AnyWindowHandle,
+    /// The lanes the window has room for.
+    lanes: usize,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -62,48 +51,35 @@ impl FlyoutView {
                 window.remove_window();
             }
         });
+        let lanes = app.read(cx).lane_values().len();
         Self {
             app,
             main,
+            lanes,
             _subscriptions: vec![observe, activation],
         }
-    }
-
-    fn rows(&self, cx: &App) -> Vec<Row> {
-        let view = self.app.read(cx);
-        let palette = cx.palette();
-        view.lane_values()
-            .into_iter()
-            .map(|(lane, value)| Row {
-                lane,
-                value,
-                chart: view.small_plot(lane, CHART_WIDTH, &palette),
-            })
-            .collect()
-    }
-
-    /// The newest alert of the last minutes, with how long ago it fired.
-    fn alert(&self, cx: &App) -> Option<String> {
-        let view = self.app.read(cx);
-        let event = view.monitor.alerts.events.first()?;
-        let minutes = ((unix_now() - event.at) / 60.0) as i64;
-        (minutes <= ALERT_MINUTES).then(|| {
-            t!(
-                "tray.alert_ago",
-                alert = view.alert_text(event),
-                minutes = minutes.max(0)
-            )
-            .into_owned()
-        })
     }
 }
 
 impl Render for FlyoutView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
-        let rows = self.rows(cx);
-        let alert = self.alert(cx);
-        let interval = format::seconds(self.app.read(cx).settings.interval.secs());
+        let view = self.app.read(cx);
+        // What the yellow icon warns about.
+        let alert = view.ongoing_alert().map(|event| view.alert_text(event));
+        let rows: Vec<_> = view
+            .lane_values()
+            .into_iter()
+            .map(|(lane, value)| {
+                let chart = view.small_plot(lane, WIDTH - NAME_WIDTH, &palette);
+                flyout_row(lane, value, chart, &palette)
+            })
+            .collect();
+        // A lane that appears (the graphics card is found a moment later) makes it taller.
+        if rows.len() != self.lanes {
+            self.lanes = rows.len();
+            window.resize(flyout_size(self.lanes));
+        }
         let main = self.main;
         let app = self.app.clone();
         v_flex()
@@ -112,103 +88,40 @@ impl Render for FlyoutView {
             .border_1()
             .border_color(palette.border_strong)
             .text_color(palette.fg)
-            .text_size(px(13.0))
+            .text_size(px(TEXT_BASE))
             .child(
                 h_flex()
-                    .h(px(44.0))
+                    .h(px(HEADER_HEIGHT))
                     .flex_none()
-                    .px(px(14.0))
-                    .gap(px(10.0))
+                    .px(px(12.0))
+                    .gap(px(9.0))
                     .items_center()
                     .border_b_1()
                     .border_color(palette.border)
-                    .child(logo(22.0))
+                    .child(logo(TITLE_LOGO_SIZE))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Latexo"))
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(14.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Latexo"),
-                    )
-                    .child(badge(
-                        t!("status.live", interval = interval),
-                        palette.success,
-                        palette.success_subtle,
-                    )),
-            )
-            .child(
-                v_flex()
-                    .id("flyout-rows")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .px(px(14.0))
-                    .pt(px(12.0))
-                    .gap(px(8.0))
-                    .when_some(alert, |column, text| {
-                        column.child(
-                            h_flex()
-                                .flex_none()
-                                .h(px(36.0))
-                                .px(px(12.0))
-                                .gap(px(8.0))
-                                .items_center()
-                                .rounded(px(8.0))
-                                .bg(palette.warning_subtle)
-                                .text_color(palette.warning)
-                                .text_size(px(TEXT_SM))
-                                .child(Icon::new(IconName::TriangleAlert).with_size(px(14.0)))
-                                .child(div().flex_1().min_w_0().truncate().child(text)),
-                        )
-                    })
-                    .child(
-                        v_flex().children(rows.into_iter().enumerate().map(|(index, row)| {
-                            h_flex()
-                                .h(px(50.0))
-                                .gap(px(10.0))
-                                .items_center()
-                                .when(index > 0, |line| {
-                                    line.border_t_1().border_color(palette.border)
-                                })
-                                .child(icon_tile(lane_icon(row.lane), &palette).size(px(24.0)))
-                                .child(
-                                    v_flex()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .child(
-                                            div()
-                                                .text_size(px(TEXT_ROW))
-                                                .font_weight(FontWeight::MEDIUM)
-                                                .child(lane_label(row.lane)),
-                                        )
-                                        .child(
-                                            div()
-                                                .font_family(palette_mono())
-                                                .text_size(px(TEXT_SM))
-                                                .text_color(palette.fg_muted)
-                                                .truncate()
-                                                .child(row.value),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .w(px(CHART_WIDTH))
-                                        .h(px(CHART_HEIGHT))
-                                        .flex_none()
-                                        .child(row.chart),
-                                )
-                        })),
+                            .min_w_0()
+                            .truncate()
+                            .text_right()
+                            .text_size(px(TEXT_SM))
+                            .text_color(match alert {
+                                Some(_) => palette.warning,
+                                None => palette.fg_muted,
+                            })
+                            .child(alert.unwrap_or_else(|| t!("tray.last_minutes").into_owned())),
                     ),
             )
+            .child(v_flex().flex_1().min_h_0().children(rows))
             .child(
                 h_flex()
-                    .h(px(52.0))
+                    .h(px(FOOTER_HEIGHT))
                     .flex_none()
-                    .px(px(14.0))
+                    .px(px(10.0))
                     .gap(px(8.0))
                     .items_center()
-                    .border_t_1()
-                    .border_color(palette.border)
                     .bg(palette.modal_footer)
                     .child(
                         div().flex_1().child(
@@ -222,16 +135,13 @@ impl Render for FlyoutView {
                         ),
                     )
                     .child(
-                        SecondaryButton::new("flyout-pill", t!("tray.pill")).on_click(
+                        SecondaryButton::new("flyout-pill", t!("status.pill")).on_click(
                             move |_, window, cx| {
                                 let app = app.clone();
                                 let _ = main.update(cx, move |_, main_window, cx| {
                                     app.update(cx, |view, cx| {
-                                        let on = !view.settings.floating_pill;
-                                        view.change(main_window, cx, |settings| {
-                                            settings.floating_pill = on
-                                        });
-                                        view.set_pill(on, main_window, cx);
+                                        let on = view.pill.is_none();
+                                        view.set_floating_pill(on, main_window, cx);
                                     });
                                 });
                                 window.remove_window();
@@ -240,6 +150,47 @@ impl Render for FlyoutView {
                     ),
             )
     }
+}
+
+/// A lane as a row: its name, its value and its last minutes.
+fn flyout_row(lane: Lane, value: String, chart: Plot, palette: &Palette) -> impl IntoElement {
+    h_flex()
+        .flex_1()
+        .min_h_0()
+        .border_b_1()
+        .border_color(palette.border)
+        .child(
+            v_flex()
+                .w(px(NAME_WIDTH))
+                .h_full()
+                .flex_none()
+                .px(px(12.0))
+                .justify_center()
+                .border_r_1()
+                .border_color(palette.border)
+                .child(
+                    h_flex()
+                        .gap(px(6.0))
+                        .items_center()
+                        .text_size(px(TEXT_SM))
+                        .text_color(palette.fg_muted)
+                        .child(
+                            Icon::new(lane_icon(lane))
+                                .with_size(px(12.0))
+                                .text_color(palette.lane(lane)),
+                        )
+                        .child(lane_label(lane)),
+                )
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .line_height(relative(1.25))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .truncate()
+                        .child(value),
+                ),
+        )
+        .child(div().flex_1().min_w_0().h_full().child(chart))
 }
 
 impl AppView {
@@ -256,7 +207,7 @@ impl AppView {
         }
         let app = cx.entity();
         let main = window.window_handle();
-        let options = flyout_options(cx);
+        let options = flyout_options(self.lane_values().len(), cx);
         let theme = self.settings.theme;
         cx.spawn_in(window, async move |view, cx| {
             let opened = cx.update(|_, cx| {
@@ -283,10 +234,16 @@ impl AppView {
     }
 }
 
+fn flyout_size(lanes: usize) -> Size<Pixels> {
+    let rows = lanes.max(1) as f32 * ROW_HEIGHT;
+    // The two is the border.
+    size(px(WIDTH), px(HEADER_HEIGHT + rows + FOOTER_HEIGHT + 2.0))
+}
+
 /// The flyout at the bottom right corner of the primary display, over the tray: a layer shell
 /// surface on Wayland, a pop-up elsewhere.
-fn flyout_options(cx: &App) -> WindowOptions {
-    let size = size(px(WIDTH), px(HEIGHT));
+fn flyout_options(lanes: usize, cx: &App) -> WindowOptions {
+    let size = flyout_size(lanes);
     let origin = cx
         .primary_display()
         .map(|display| {

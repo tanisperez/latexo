@@ -16,6 +16,7 @@ mod settings;
 mod status_bar;
 mod title_bar;
 mod tray;
+mod tray_icon;
 mod update;
 mod widgets;
 

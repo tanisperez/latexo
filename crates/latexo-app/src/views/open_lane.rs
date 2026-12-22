@@ -199,7 +199,7 @@ impl AppView {
                     part.other.as_ref(),
                     true,
                     part.max,
-                    axis,
+                    self.shown(axis),
                     width,
                     palette.lane(lane),
                     palette,
