@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 20 20">
-  <rect x="0.25" y="0.25" width="19.5" height="19.5" rx="5" fill="#0b0b10" stroke="#3b3e48" stroke-width="0.5"/>
-  <path d="M3 11h3.2l2-5 3.2 9 2-4H17" fill="none" stroke="#7a80eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff6b63"/>
+      <stop offset="1" stop-color="#c4233f"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#tile)"/>
+  <rect x="37" y="76" width="30" height="68" rx="15" fill="#fff"/>
+  <rect x="75" y="58" width="30" height="122" rx="15" fill="#fff"/>
+  <rect x="113" y="82" width="30" height="132" rx="15" fill="#fff"/>
+  <rect x="151" y="58" width="30" height="122" rx="15" fill="#fff"/>
+  <rect x="189" y="76" width="30" height="68" rx="15" fill="#fff"/>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="58.5" fill="none" stroke="#fff" stroke-opacity="0.2" stroke-width="3"/>
 </svg>

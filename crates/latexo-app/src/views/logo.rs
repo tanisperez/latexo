@@ -1,20 +1,26 @@
-//! The app icon (`assets/latexo.svg`, from `packaging/icons/latexo.svg`): a pulse line on a
-//! dark rounded square, in the side bar. An image, not a gpui `svg`, because gpui paints an `svg`
-//! in one color and the icon has several.
+//! The app icon, the bar heart (`packaging/icons`). An image, not a gpui `svg`, because gpui
+//! paints an `svg` in one color and the icon has several.
 
 use std::sync::{Arc, LazyLock};
 
 use gpui_kit::*;
 
-/// The icon, parsed once and shared, so gpui's image cache keeps one rasterization per size.
-static ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
-    Arc::new(Image::from_bytes(
-        ImageFormat::Svg,
-        include_bytes!("../../assets/latexo.svg").to_vec(),
-    ))
-});
+/// The largest size, in pixels, that takes the small drawing: under it the bars of the large one
+/// blur together.
+const SMALL_UP_TO: f32 = 24.0;
+
+fn svg_image(bytes: &'static [u8]) -> Arc<Image> {
+    Arc::new(Image::from_bytes(ImageFormat::Svg, bytes.to_vec()))
+}
+
+// Parsed once and shared, so gpui's image cache keeps one rasterization per size.
+static LARGE: LazyLock<Arc<Image>> =
+    LazyLock::new(|| svg_image(include_bytes!("../../assets/latexo.svg")));
+static SMALL: LazyLock<Arc<Image>> =
+    LazyLock::new(|| svg_image(include_bytes!("../../assets/latexo-small.svg")));
 
 /// The icon, `size` logical pixels square.
 pub fn logo(size: f32) -> Img {
-    img(ICON.clone()).flex_none().size(px(size))
+    let image = if size <= SMALL_UP_TO { &SMALL } else { &LARGE };
+    img(Arc::clone(image)).flex_none().size(px(size))
 }
