@@ -7,6 +7,7 @@ mod lanes;
 mod logo;
 mod open_lane;
 mod pill;
+mod process_panel;
 mod processes;
 mod root;
 mod settings;

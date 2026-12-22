@@ -107,6 +107,23 @@ impl AppView {
     /// What the view shown says about itself.
     fn status_text(&self) -> String {
         match self.screen {
+            Screen::Processes => {
+                let total = self
+                    .monitor
+                    .latest
+                    .as_ref()
+                    .map_or(0, |s| s.processes.len());
+                let total = format::integer(total);
+                match self.query.search.trim().is_empty() {
+                    true => t!("status.processes", total = total),
+                    false => t!(
+                        "status.processes_found",
+                        found = format::integer(self.table.rows.len()),
+                        total = total
+                    ),
+                }
+                .into_owned()
+            }
             Screen::Alerts => {
                 let active = self.settings.alerts.iter().filter(|r| r.enabled).count();
                 t!(

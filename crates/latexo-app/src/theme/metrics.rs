@@ -91,6 +91,14 @@ pub const TEXT_CHIP: f32 = 11.5;
 pub const MIN_WINDOW: (f32, f32) = (1024.0, 680.0);
 /// Height of the floating pill.
 pub const PILL_HEIGHT: f32 = 40.0;
+/// The Processes view: its bar, the indent of a row under another, a small chart, a memory bar,
+/// and the panel of the selected process.
+pub const PROCESS_BAR_HEIGHT: f32 = 46.0;
+pub const PROCESS_INDENT: f32 = 18.0;
+pub const SPARK_HEIGHT: f32 = 22.0;
+pub const MEMORY_BAR_HEIGHT: f32 = 6.0;
+pub const PROCESS_PANEL_HEIGHT: f32 = 156.0;
+pub const PROCESS_INFO_WIDTH: f32 = 310.0;
 /// Settings: the height of a lane in its list, of the drawing of a style, and the width of a list
 /// box.
 pub const LANE_ROW_HEIGHT: f32 = 39.0;

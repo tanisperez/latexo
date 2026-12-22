@@ -4,12 +4,14 @@
 //! Every field is read and validated on its own: a field of the wrong type or out of range falls
 //! back to its own default instead of discarding the whole file, and an unknown key is ignored.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use latexo_core::Range;
 use latexo_core::alerts::{Rule, default_rules};
 use latexo_core::units::TemperatureUnit;
+use latexo_sensors::control::Priority;
 use serde::Serialize;
 use telaio_ui::ColorTheme;
 
@@ -17,6 +19,9 @@ use super::lane::Lane;
 
 pub use telaio_app::language::LanguageChoice;
 pub use telaio_app::logging::LogLevel;
+
+/// Programs and their priority.
+pub type Priorities = BTreeMap<String, Priority>;
 
 /// The settings file, relative to the config directory.
 const SETTINGS_FILE: &str = "settings.toml";
@@ -294,6 +299,8 @@ pub struct Settings {
     pub check_updates: bool,
     /// The log level.
     pub log_level: LogLevel,
+    /// The priority some programs get every time they open, by the name of their process.
+    pub priorities: Priorities,
     /// The alert rules.
     #[serde(rename = "alert")]
     pub alerts: Vec<Rule>,
@@ -322,6 +329,7 @@ impl Default for Settings {
             system_notifications: true,
             check_updates: true,
             log_level: LogLevel::default(),
+            priorities: Priorities::new(),
             alerts: default_rules(),
         }
     }
@@ -536,6 +544,12 @@ fn parse_settings(content: &str) -> Settings {
     if let Some(value) = text("log_level").and_then(LogLevel::parse) {
         settings.log_level = value;
     }
+    if let Some(priorities) = table.get("priorities").and_then(toml::Value::as_table) {
+        settings.priorities = priorities
+            .iter()
+            .filter_map(|(name, value)| Some((name.clone(), value.clone().try_into().ok()?)))
+            .collect();
+    }
     if let Some(rules) = table.get("alert").and_then(toml::Value::as_array) {
         settings.alerts = rules
             .iter()
@@ -596,6 +610,7 @@ mod tests {
             system_notifications: false,
             check_updates: false,
             log_level: LogLevel::Debug,
+            priorities: Priorities::from([("rustc".to_string(), Priority::Low)]),
             alerts: default_rules().into_iter().take(2).collect(),
         };
         write_settings(dir.path(), &settings);

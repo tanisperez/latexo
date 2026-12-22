@@ -2,6 +2,7 @@
 //! series, the energy account and the alerts that fired. The sampling task pushes one sample per
 //! interval with [`Monitor::push`]; views only read.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -12,10 +13,12 @@ use latexo_core::busiest::Busiest;
 use latexo_core::energy::EnergyAccount;
 use latexo_core::history::values_of;
 use latexo_core::minutes::{self, Aggregator, MINUTE};
+use latexo_core::tracks::Tracks;
 use latexo_core::{History, Sample, SystemInfo};
 use latexo_sensors::Capabilities;
+use latexo_sensors::control::Priority;
 
-use super::settings::config_dir;
+use super::settings::{Priorities, config_dir};
 
 /// The samples kept: one hour at the shortest interval (0.5 s).
 pub const HISTORY_CAPACITY: usize = 7200;
@@ -81,6 +84,10 @@ pub struct Monitor {
     pub busiest: Busiest,
     /// The same, averaged over each minute, for the long ranges.
     pub busiest_minutes: Busiest,
+    /// The last minute of every process.
+    pub tracks: Tracks,
+    /// The processes, by PID and start, already given the priority of the settings.
+    prioritized: HashSet<(u32, u64)>,
     aggregator: Aggregator,
     keep_minutes: usize,
     keep_processes: bool,
@@ -171,6 +178,8 @@ impl Monitor {
             let threads = sample.cpu.cores.len();
             self.busiest
                 .push(sample.elapsed_secs, &sample.processes, threads);
+            self.tracks
+                .push(sample.elapsed_secs, &sample.processes, threads);
         }
         let fired: Vec<AlertEvent> = self
             .watcher
@@ -195,6 +204,27 @@ impl Monitor {
             self.save_energy();
         }
         fired
+    }
+
+    /// The processes that opened since the last call and have a priority in `priorities`.
+    pub fn opened_with(&mut self, priorities: &Priorities) -> Vec<(u32, Priority)> {
+        let Some(sample) = self.latest.as_ref().filter(|_| !priorities.is_empty()) else {
+            self.prioritized.clear();
+            return Vec::new();
+        };
+        let mut now = HashSet::new();
+        let mut opened = Vec::new();
+        for process in sample.processes.iter().filter(|process| process.own) {
+            if let Some(priority) = priorities.get(&process.name) {
+                let key = (process.pid, process.started);
+                if !self.prioritized.contains(&key) {
+                    opened.push((process.pid, *priority));
+                }
+                now.insert(key);
+            }
+        }
+        self.prioritized = now;
+        opened
     }
 
     /// Whether a part of the machine is still opening.

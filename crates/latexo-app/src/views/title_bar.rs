@@ -1,12 +1,13 @@
 //! The title bar: the app, the views, the search box, the time ranges of the charts and Settings.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::input::Input;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use latexo_core::Range;
 use rust_i18n::t;
-use telaio_ui::components::{IconButton, KeyCap};
+use telaio_ui::components::{IconButton, KeyCap, edit_menu_area, no_input_menu};
 
 use crate::actions::{FocusSearch, OpenSettings};
 use crate::state::nav::Screen;
@@ -129,6 +130,7 @@ impl AppView {
     /// The search box, which opens the processes with the cursor in their search.
     fn search_box(&self, palette: &Palette) -> impl IntoElement {
         let (accent, muted) = (palette.border_hover, palette.fg_muted);
+        let searching = self.screen == Screen::Processes;
         no_drag(
             h_flex()
                 .id("title-search")
@@ -141,20 +143,40 @@ impl AppView {
                 .bg(palette.raised)
                 .border_1()
                 .border_color(palette.border_strong)
-                .text_color(palette.fg_muted)
-                .cursor_pointer()
                 .hover(move |style| style.border_color(accent))
-                .active(move |style| style.border_color(muted))
-                .child(Icon::new(IconName::Search).with_size(px(13.0)))
                 .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(t!("search.processes").into_owned()),
+                    Icon::new(IconName::Search)
+                        .with_size(px(13.0))
+                        .text_color(palette.fg_muted),
                 )
-                .child(KeyCap::new("Ctrl+F").small())
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(FocusSearch), cx)),
+                .map(|search| match searching {
+                    true => search.child(
+                        edit_menu_area(&self.search).flex_1().min_w_0().child(
+                            Input::new(&self.search)
+                                .appearance(false)
+                                .px_0()
+                                .cleanable(true)
+                                .context_menu(no_input_menu()),
+                        ),
+                    ),
+                    false => search
+                        .cursor_pointer()
+                        .active(move |style| style.border_color(muted))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(palette.fg_muted)
+                                .child(t!("search.processes").into_owned()),
+                        )
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(FocusSearch), cx)
+                        }),
+                })
+                .when(self.query.search.is_empty() || !searching, |search| {
+                    search.child(KeyCap::new("Ctrl+F").small())
+                }),
         )
         .flex_1()
         .max_w(px(SEARCH_MAX_WIDTH))

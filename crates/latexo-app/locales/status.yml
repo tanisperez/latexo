@@ -35,3 +35,13 @@ _version: 2
   es: "Pastilla"
   gl: "Pastilla"
   it: "Pillola"
+"status.processes":
+  en: "%{total} processes, percentages of the whole CPU"
+  es: "%{total} procesos, porcentajes sobre toda la CPU"
+  gl: "%{total} procesos, porcentaxes sobre toda a CPU"
+  it: "%{total} processi, percentuali su tutta la CPU"
+"status.processes_found":
+  en: "%{found} of %{total} processes, percentages of the whole CPU"
+  es: "%{found} de %{total} procesos, porcentajes sobre toda la CPU"
+  gl: "%{found} de %{total} procesos, porcentaxes sobre toda a CPU"
+  it: "%{found} di %{total} processi, percentuali su tutta la CPU"

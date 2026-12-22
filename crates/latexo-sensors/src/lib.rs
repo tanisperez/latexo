@@ -8,6 +8,7 @@
 //! processor package power, the user and kernel split and the temperature of each core.
 
 pub mod classify;
+pub mod control;
 pub mod linux;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -22,11 +23,10 @@ use latexo_core::{
 };
 use sysinfo::{
     Components, CpuRefreshKind, DiskRefreshKind, Disks, Gpus, MemoryRefreshKind, Networks, Pid,
-    ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, Uid, UpdateKind, Users,
+    ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, RefreshKind, System, Uid, UpdateKind,
+    Users,
 };
 
-/// How often the threads of each process are counted, in process refreshes.
-const THREADS_EVERY: u64 = 5;
 /// How often the slow temperature sensors are read, in samples.
 const SLOW_SENSORS_EVERY: u64 = 5;
 /// How often the list of temperature sensors is read again, in samples.
@@ -155,7 +155,6 @@ pub struct Sampler {
     disk_read_total: u64,
     disk_written_total: u64,
     samples: u64,
-    process_refreshes: u64,
     last_processes: Option<Instant>,
     cached_processes: Arc<Vec<ProcessInfo>>,
     cpu_times_ms: HashMap<u32, u64>,
@@ -202,7 +201,6 @@ impl Sampler {
             disk_read_total: 0,
             disk_written_total: 0,
             samples: 0,
-            process_refreshes: 0,
             last_processes: None,
             cached_processes: Arc::default(),
             cpu_times_ms: HashMap::new(),
@@ -292,8 +290,7 @@ impl Sampler {
         }
     }
 
-    /// Refreshes the processes. The threads of each process (a third of the cost on Linux, where
-    /// sysinfo lists every thread) only every [`THREADS_EVERY`] refreshes.
+    /// Refreshes the processes, without their threads: a third of the cost on Linux.
     fn refresh_processes(&mut self) {
         let kind = ProcessRefreshKind::nothing()
             .with_cpu()
@@ -302,12 +299,6 @@ impl Sampler {
             .with_gpu_usage()
             .with_exe(UpdateKind::OnlyIfNotSet)
             .with_user(UpdateKind::OnlyIfNotSet);
-        let kind = if self.process_refreshes.is_multiple_of(THREADS_EVERY) {
-            kind.with_tasks()
-        } else {
-            kind
-        };
-        self.process_refreshes += 1;
         self.system
             .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
     }
@@ -711,11 +702,12 @@ impl Sampler {
                     )
                     .unwrap_or_else(|| process.cpu_usage()),
                     memory: process.memory(),
-                    threads: process.tasks().map(|tasks| tasks.len().max(1) as u32),
                     disk_read_per_sec: disk.read_bytes as f64 / secs,
                     disk_write_per_sec: disk.written_bytes as f64 / secs,
                     gpu: process.gpu_usage().map(|usage| usage / 100.0),
                     own: self.own_user.is_some() && process.user_id() == self.own_user.as_ref(),
+                    started: process.start_time(),
+                    paused: process.status() == ProcessStatus::Stop,
                 }
             })
             .collect();
@@ -814,48 +806,6 @@ fn device_name(path: &str) -> String {
 
 fn is_loopback(name: &str) -> bool {
     name == "lo" || name.starts_with("Loopback")
-}
-
-/// Why a process could not be ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KillError {
-    /// It is gone already.
-    NotFound,
-    /// The OS refused (another user's process, a protected one).
-    Denied,
-}
-
-/// Ends the processes in `pids`, in order: a polite request first where the OS has one (`SIGTERM`
-/// on Linux), the hard way on Windows. Returns the first error, after trying every PID.
-pub fn end_processes(pids: &[u32]) -> Result<(), KillError> {
-    let targets: Vec<Pid> = pids.iter().map(|pid| Pid::from_u32(*pid)).collect();
-    let Ok(mut system) = System::new() else {
-        return Err(KillError::NotFound);
-    };
-    system.refresh_processes_specifics(
-        ProcessesToUpdate::Some(&targets),
-        false,
-        ProcessRefreshKind::nothing(),
-    );
-    let mut result = Ok(());
-    for pid in targets {
-        let Some(process) = system.process(pid) else {
-            result = result.and(Err(KillError::NotFound));
-            continue;
-        };
-        let ended = process
-            .kill_with(sysinfo::Signal::Term)
-            .unwrap_or_else(|| process.kill());
-        log::info!(
-            "ending process {}: {}",
-            pid.as_u32(),
-            if ended { "sent" } else { "refused" }
-        );
-        if !ended {
-            result = result.and(Err(KillError::Denied));
-        }
-    }
-    result
 }
 
 #[cfg(test)]

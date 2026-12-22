@@ -9,10 +9,15 @@ authors.workspace = true
 
 [dependencies]
 latexo-core = { path = "../latexo-core" }
+serde = { workspace = true, features = ["derive"] }
 sysinfo = { workspace = true, features = ["gpu"] }
 log = { workspace = true }
 
 # The battery on Windows (charge, power, plugged in); Linux reads /sys itself.
+[target.'cfg(target_os = "linux")'.dependencies]
+# The priority of a process; the version gpui already builds.
+rustix = { version = "1.1", features = ["process"] }
+
 [target.'cfg(windows)'.dependencies]
 starship-battery = { version = "0.12", default-features = false }
 

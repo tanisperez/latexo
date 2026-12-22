@@ -4253,6 +4253,8 @@ dependencies = [
  "latexo-core",
  "log",
  "pretty_assertions",
+ "rustix",
+ "serde",
  "starship-battery",
  "sysinfo 0.40.4",
  "tempfile",

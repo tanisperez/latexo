@@ -1,544 +1,550 @@
-//! The Processes screen: a virtual table (only the visible rows are built) sorted by any column,
-//! filtered by owner and searched by name or PID, and ending the selected process after a
-//! confirmation.
+//! The Processes view: a virtual table (only the visible rows are built) grouped by application,
+//! as a tree or as a list, with the last minute of each process drawn in its row. The rows are
+//! worked out when the processes are read or the query changes, never while drawing.
 
-use std::cell::Cell;
+use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use latexo_core::process::{ProcessColumn, ProcessFilter, ProcessInfo, tree};
+use latexo_core::process::{ProcessColumn, ProcessView, Row};
+use latexo_core::trace::{Axis, trace};
+use latexo_core::tracks::SPAN;
 use rust_i18n::t;
-use telaio_ui::components::{
-    DangerButton, InlineMessage, InlineMessageKind, MenuEntries, ModalPlacement, SecondaryButton,
-    SegmentedControl, SegmentedItem, edit_menu_area, framed_dialog, labelled_checkbox, modal_body,
-    modal_footer, modal_header_with_icon, modal_hints, no_input_menu,
-};
+use telaio_ui::components::{SegmentedControl, SegmentedItem};
 
 use crate::state::format;
+use crate::state::lane::Lane;
+use crate::state::settings::ChartStyle;
 use crate::theme::metrics::{
-    CONTROL_HEIGHT, GAP, INPUT_PADDING_X, RADIUS_LG, RADIUS_MD, TEXT_ROW, TEXT_SM,
-    VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
+    MEMORY_BAR_HEIGHT, PROCESS_BAR_HEIGHT, PROCESS_INDENT, RADIUS_MD, RADIUS_SM, RADIUS_XS,
+    SPARK_HEIGHT, TEXT_ROW, TEXT_SM, VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
 };
-use crate::theme::{Palette, PaletteExt};
+use crate::theme::{LatexoColors, Palette, PaletteExt};
 
+use super::chart::Plot;
 use super::root::AppView;
-use super::widgets::palette_mono;
+use super::widgets::{empty_line, palette_mono};
 
-/// Ends the process (and its tree when the box is checked), from the button or Enter.
-type EndHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+/// The columns: what they sort by, their share of the width, and whether they hold numbers. Two
+/// have no title of their own: the last minute, which sorts by CPU, and the memory in bytes, next
+/// to its bar.
+const COLUMNS: [(Column, f32); 9] = [
+    (Column::Name, 0.20),
+    (Column::Pid, 0.07),
+    (Column::LastMinute, 0.21),
+    (Column::Cpu, 0.08),
+    (Column::MemoryBar, 0.14),
+    (Column::Memory, 0.08),
+    (Column::Disk, 0.08),
+    (Column::Gpu, 0.06),
+    (Column::User, 0.08),
+];
+/// The least CPU a full height of the small charts stands for, in percent.
+const SPARK_FLOOR: f32 = 10.0;
+/// The longest silence a line of a small chart crosses, in seconds: the processes are read every
+/// 10 s while nothing shows them.
+pub(super) const TRACK_STEP: f64 = 12.0;
 
-/// The fixed widths of the columns after the name.
-const PID_WIDTH: f32 = 64.0;
-const USER_WIDTH: f32 = 130.0;
-const CPU_WIDTH: f32 = 76.0;
-const MEMORY_WIDTH: f32 = 88.0;
-const THREADS_WIDTH: f32 = 56.0;
-const DISK_WIDTH: f32 = 88.0;
-const COLUMN_GAP: f32 = 12.0;
-const ROW_PADDING: f32 = 16.0;
-/// The width of the search box.
-const PROCESS_SEARCH_WIDTH: f32 = 210.0;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Column {
+    Name,
+    Pid,
+    LastMinute,
+    Cpu,
+    MemoryBar,
+    Memory,
+    Disk,
+    Gpu,
+    User,
+}
 
-fn column_label(column: ProcessColumn) -> String {
-    match column {
-        ProcessColumn::Name => t!("processes.name"),
-        ProcessColumn::Pid => t!("processes.pid"),
-        ProcessColumn::User => t!("processes.user"),
-        ProcessColumn::Cpu => t!("processes.cpu"),
-        ProcessColumn::Memory => t!("processes.memory"),
-        ProcessColumn::Threads => t!("processes.threads"),
-        ProcessColumn::Disk => t!("processes.disk"),
+impl Column {
+    fn sorts_by(self) -> ProcessColumn {
+        match self {
+            Column::Name => ProcessColumn::Name,
+            Column::Pid => ProcessColumn::Pid,
+            Column::LastMinute | Column::Cpu => ProcessColumn::Cpu,
+            Column::MemoryBar | Column::Memory => ProcessColumn::Memory,
+            Column::Disk => ProcessColumn::Disk,
+            Column::Gpu => ProcessColumn::Gpu,
+            Column::User => ProcessColumn::User,
+        }
     }
-    .into_owned()
-}
 
-fn column_width(column: ProcessColumn) -> Option<f32> {
-    match column {
-        ProcessColumn::Name => None,
-        ProcessColumn::Pid => Some(PID_WIDTH),
-        ProcessColumn::User => Some(USER_WIDTH),
-        ProcessColumn::Cpu => Some(CPU_WIDTH),
-        ProcessColumn::Memory => Some(MEMORY_WIDTH),
-        ProcessColumn::Threads => Some(THREADS_WIDTH),
-        ProcessColumn::Disk => Some(DISK_WIDTH),
+    fn label(self) -> String {
+        match self {
+            Column::Name => t!("processes.name"),
+            Column::Pid => t!("processes.pid"),
+            Column::LastMinute => t!("processes.last_minute"),
+            Column::Cpu => t!("lane.cpu"),
+            Column::MemoryBar => t!("lane.memory"),
+            Column::Memory => return String::new(),
+            Column::Disk => t!("lane.disk"),
+            Column::Gpu => t!("lane.gpu"),
+            Column::User => t!("processes.user"),
+        }
+        .into_owned()
+    }
+
+    /// Whether its header shows the arrow when the table is sorted by it.
+    fn shows_order(self) -> bool {
+        !matches!(self, Column::LastMinute | Column::Memory)
+    }
+
+    fn numeric(self) -> bool {
+        matches!(
+            self,
+            Column::Pid | Column::Cpu | Column::Memory | Column::Disk | Column::Gpu
+        )
     }
 }
 
-fn numeric(column: ProcessColumn) -> bool {
-    !matches!(column, ProcessColumn::Name | ProcessColumn::User)
+/// The rows of the table and what they are drawn against.
+#[derive(Default)]
+pub struct ProcessRows {
+    /// The rows, in order.
+    pub rows: Rc<Vec<Row>>,
+    /// The CPU a full small chart stands for, in percent of the machine.
+    cpu_top: f32,
+    /// The memory a full bar stands for, in bytes.
+    memory_top: u64,
 }
 
-/// A cell of `column` holding `content`.
-fn cell(column: ProcessColumn, content: impl IntoElement) -> Div {
-    let cell = match column_width(column) {
-        Some(width) => div().w(px(width)).flex_none(),
-        None => div().flex_1().min_w_0(),
-    };
-    let cell = cell.truncate();
-    if numeric(column) {
-        cell.flex().justify_end().child(content)
-    } else {
-        cell.child(content)
+/// The row chosen in the table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Selected {
+    /// Its process.
+    pub pid: u32,
+    /// Whether it is the whole application.
+    pub app: bool,
+}
+
+impl Selected {
+    pub(super) fn is(self, row: &Row) -> bool {
+        self.pid == row.pid && self.app == row.app
     }
 }
 
 impl AppView {
-    /// The header controls of the Processes screen: search, filter and End process.
-    pub(crate) fn process_controls(
-        &self,
-        palette: &Palette,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let mut filter = SegmentedControl::new("process-filter");
-        for (choice, label) in [
-            (ProcessFilter::All, t!("processes.filter_all")),
-            (ProcessFilter::Apps, t!("processes.filter_apps")),
-            (ProcessFilter::System, t!("processes.filter_system")),
-        ] {
-            let weak = cx.weak_entity();
-            filter = filter.item(
-                SegmentedItem::new(label.into_owned())
-                    .selected(self.query.filter == choice)
-                    .on_click(move |_, cx| {
-                        let _ = weak.update(cx, |view, cx| {
-                            view.query.filter = choice;
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
-        let border_hover = palette.border_hover;
-        let search = h_flex()
-            .id("process-search")
-            .w(px(PROCESS_SEARCH_WIDTH))
-            .h(px(CONTROL_HEIGHT))
-            .px(px(INPUT_PADDING_X))
-            .gap(px(8.0))
-            .items_center()
-            .bg(palette.raised)
-            .border_1()
-            .border_color(palette.border_strong)
-            .rounded(px(RADIUS_MD))
-            .hover(move |style| style.border_color(border_hover))
-            .child(
-                Icon::new(IconName::Search)
-                    .with_size(px(14.0))
-                    .text_color(palette.fg_subtle),
-            )
-            .child(
-                edit_menu_area(&self.search).flex_1().min_w_0().child(
-                    Input::new(&self.search)
-                        .appearance(false)
-                        .cleanable(true)
-                        .context_menu(no_input_menu()),
-                ),
-            );
-        let weak = cx.weak_entity();
-        let end = DangerButton::new("end-process", t!("processes.end"))
-            .disabled(self.selected_pid.is_none())
-            .on_click(move |_, window, cx| {
-                let _ = weak.update(cx, |view, cx| view.confirm_end(false, window, cx));
-            });
-        h_flex()
-            .gap(px(10.0))
-            .items_center()
-            .child(search)
-            .child(filter)
-            .child(end)
-            .into_any_element()
-    }
-
-    /// Moves the selection `step` rows in the table as shown (sorted, filtered, searched), and
-    /// scrolls to it. With nothing selected, the first row.
-    pub(crate) fn move_selection(&mut self, step: isize, cx: &mut Context<Self>) {
+    /// Works out the rows again: the processes were read or the query changed.
+    pub(super) fn refresh_rows(&mut self) {
         let Some(sample) = self.monitor.latest.clone() else {
             return;
         };
-        let rows = self.query.apply(&sample.processes);
-        if rows.is_empty() {
-            return;
-        }
-        let current = self
-            .selected_pid
-            .and_then(|pid| rows.iter().position(|process| process.pid == pid));
-        let index = match current {
-            Some(index) => index.saturating_add_signed(step).min(rows.len() - 1),
-            None => 0,
+        let rows = self.query.rows(&sample.processes, self.logical_cores());
+        let cpu = rows.iter().map(|row| row.cpu).fold(0.0, f32::max);
+        self.table = ProcessRows {
+            cpu_top: cpu.max(self.monitor.tracks.highest_cpu()).max(SPARK_FLOOR),
+            memory_top: rows.iter().map(|row| row.memory).max().unwrap_or(0).max(1),
+            rows: Rc::new(rows),
         };
-        self.selected_pid = Some(rows[index].pid);
-        self.process_scroll
-            .scroll_to_item(index, ScrollStrategy::Nearest);
+        // A process that ended leaves nothing to show; one the search hides stays chosen.
+        if let Some(selected) = self.selected
+            && !sample.processes.iter().any(|p| p.pid == selected.pid)
+        {
+            self.selected = None;
+        }
+    }
+
+    /// Changes the query of the table.
+    fn change_query(
+        &mut self,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut latexo_core::process::ProcessQuery),
+    ) {
+        change(&mut self.query);
+        self.refresh_rows();
         cx.notify();
     }
 
-    /// Asks before ending the selected process, as the design's dialog: what ends, how much the
-    /// process uses, and whether its children end too (`with_tree` checks the box at first).
-    /// Enter ends it, Escape closes.
-    pub(crate) fn confirm_end(
-        &mut self,
-        with_tree: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(pid) = self.selected_pid else {
+    /// Moves the selection `step` rows and scrolls to it. With nothing selected, the first row.
+    pub(crate) fn move_selection(&mut self, step: isize, cx: &mut Context<Self>) {
+        let rows = self.table.rows.clone();
+        let Some(last) = rows.len().checked_sub(1) else {
             return;
         };
-        let Some(sample) = self.monitor.latest.clone() else {
-            return;
-        };
-        let Some(process) = sample.processes.iter().find(|p| p.pid == pid).cloned() else {
-            return;
-        };
-        let children = tree(&sample.processes, pid);
-        let tree_box = Rc::new(Cell::new(with_tree));
-        let weak = cx.weak_entity();
-        let end: EndHandler = {
-            let tree_box = tree_box.clone();
-            let children = children.clone();
-            Rc::new(move |window, cx| {
-                let pids = if tree_box.get() {
-                    children.clone()
-                } else {
-                    vec![pid]
-                };
-                let result = latexo_sensors::end_processes(&pids);
-                let _ = weak.update(cx, |view, cx| {
-                    view.selected_pid = None;
-                    if let Err(error) = result {
-                        let message = match error {
-                            latexo_sensors::KillError::NotFound => t!("processes.end_gone"),
-                            latexo_sensors::KillError::Denied => t!("processes.end_denied"),
-                        };
-                        window.push_notification(
-                            gpui_kit::component::notification::Notification::error(
-                                message.into_owned(),
-                            ),
-                            cx,
-                        );
-                    }
-                    view.focus_window(window, cx);
-                    cx.notify();
-                });
-            })
-        };
-        let title: SharedString = t!("processes.end_title", name = process.name.clone())
-            .into_owned()
-            .into();
-        let text: SharedString = t!("processes.end_text", pid = pid).into_owned().into();
-        let usage: SharedString = t!(
-            "processes.end_usage",
-            name = process.name.clone(),
-            cpu = format::percent_value(f64::from(process.cpu_percent), 1),
-            memory = format::bytes(process.memory)
-        )
-        .into_owned()
-        .into();
-        let child_count = children.len().saturating_sub(1);
-        window.open_dialog(cx, move |dialog, window, _| {
-            let on_ok = end.clone();
-            let dialog = dialog.overlay_closable(false).on_ok(move |_, window, cx| {
-                on_ok(window, cx);
-                true
-            });
-            let (end, tree_box) = (end.clone(), tree_box.clone());
-            let (title, text, usage) = (title.clone(), text.clone(), usage.clone());
-            framed_dialog(
-                dialog,
-                telaio_ui::metrics::MODAL_WIDTH_DEFAULT,
-                None,
-                ModalPlacement::DEFAULT,
-                window,
-                move |_, cx| {
-                    let palette = cx.palette();
-                    let checked = tree_box.get();
-                    let toggle = tree_box.clone();
-                    let mut body = modal_body()
-                        .child(div().text_color(palette.fg_muted).child(text.clone()))
-                        .child(InlineMessage::new(InlineMessageKind::Info, usage.clone()));
-                    if child_count > 0 {
-                        body = body.child(
-                            labelled_checkbox(
-                                "end-tree",
-                                checked,
-                                crate::state::locale::plural(
-                                    "processes.end_tree_option",
-                                    child_count,
-                                ),
-                                &palette,
-                            )
-                            .on_change(move |on, window, _| {
-                                toggle.set(*on);
-                                window.refresh();
-                            }),
-                        );
-                    }
-                    let end = end.clone();
-                    v_flex()
-                        .child(modal_header_with_icon(
-                            IconName::TriangleAlert,
-                            palette.danger,
-                            title.clone(),
-                            cx,
-                        ))
-                        .child(body)
-                        .child(modal_hints(
-                            [
-                                ("Esc", t!("processes.cancel").into_owned()),
-                                ("\u{21b5}", t!("processes.end_confirm").into_owned()),
-                            ],
-                            cx,
-                        ))
-                        .child(
-                            modal_footer(cx)
-                                .child(
-                                    SecondaryButton::new("end-cancel", t!("processes.cancel"))
-                                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                                )
-                                .child(
-                                    DangerButton::new("end-confirm", t!("processes.end_confirm"))
-                                        .on_click(move |_, window, cx| {
-                                            end(window, cx);
-                                            window.close_dialog(cx);
-                                        }),
-                                ),
-                        )
-                        .into_any_element()
-                },
-            )
-        });
+        let current = self
+            .selected
+            .and_then(|selected| rows.iter().position(|row| selected.is(row)));
+        let index = current.map_or(0, |index| index.saturating_add_signed(step).min(last));
+        self.select(&rows[index], cx);
+        self.process_scroll
+            .scroll_to_item(index, ScrollStrategy::Nearest);
     }
 
-    pub(crate) fn render_processes(
-        &self,
-        palette: &Palette,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some(sample) = self.monitor.latest.clone() else {
-            return super::widgets::empty_line(t!("common.reading"), palette).into_any_element();
-        };
-        let controls = self.process_controls(palette, window, cx);
-        let rows: Vec<ProcessInfo> = self
-            .query
-            .apply(&sample.processes)
-            .into_iter()
-            .cloned()
-            .collect();
-        let count = rows.len();
-        let rows = Rc::new(rows);
-        let header = h_flex()
-            .flex_none()
-            .h(px(VIRTUAL_TABLE_HEADER_HEIGHT))
-            .px(px(ROW_PADDING))
-            .gap(px(COLUMN_GAP))
-            .items_center()
-            .bg(palette.surface)
-            .border_b_1()
-            .border_color(palette.border)
-            .children(ProcessColumn::ALL.map(|column| {
-                let sorted = self.query.column == column;
-                let arrow = if self.query.ascending {
-                    IconName::ChevronUp
-                } else {
-                    IconName::ChevronDown
-                };
-                let (hover, pressed) = (palette.hover, palette.pressed);
-                let label = h_flex()
-                    .id(SharedString::from(format!("sort-{column:?}")))
-                    .gap(px(4.0))
-                    .items_center()
-                    .px(px(4.0))
-                    .rounded(px(4.0))
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover))
-                    .active(move |style| style.bg(pressed))
-                    .text_size(px(TEXT_SM))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(if sorted { palette.fg } else { palette.fg_muted })
-                    .child(column_label(column))
-                    .when(sorted, |label| {
-                        label.child(Icon::new(arrow).with_size(px(12.0)))
-                    })
-                    .on_click(cx.listener(move |view, _, _, cx| {
-                        view.query.clicked(column);
-                        cx.notify();
-                    }));
-                cell(column, label)
-            }));
-        let list_rows = rows.clone();
+    pub(crate) fn render_processes(&self, cx: &mut Context<Self>) -> AnyElement {
+        let palette = cx.palette();
+        if self.monitor.latest.is_none() {
+            return empty_line(t!("common.reading"), &palette).into_any_element();
+        }
+        let count = self.table.rows.len();
         let list = uniform_list(
             "process-rows",
             count,
-            cx.processor(move |view, range: std::ops::Range<usize>, _window, cx| {
+            cx.processor(move |view, range: Range<usize>, _, cx| {
                 let palette = cx.palette();
-                range
-                    .filter_map(|index| {
-                        list_rows
-                            .get(index)
-                            .map(|p| view.process_row(p, &palette, cx))
-                    })
+                let rows = view.table.rows.clone();
+                rows.get(range)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|row| view.process_row(row, &palette, cx))
                     .collect::<Vec<_>>()
             }),
         )
         .track_scroll(&self.process_scroll)
         .flex_1()
         .min_h_0();
-        let sort = format!(
-            "{} {}",
-            column_label(self.query.column),
-            if self.query.ascending { "↑" } else { "↓" }
-        );
-        let footer = h_flex()
-            .flex_none()
-            .h(px(30.0))
-            .px(px(ROW_PADDING))
-            .justify_between()
-            .items_center()
-            .border_t_1()
-            .border_color(palette.border)
-            .text_size(px(TEXT_SM))
-            .text_color(palette.fg_muted)
+        v_flex()
+            .size_full()
+            .child(self.process_bar(&palette, cx))
+            .child(self.process_header(&palette, cx))
             .child(
-                t!(
-                    "processes.footer_count",
-                    shown = format::integer(count),
-                    total = format::integer(sample.processes.len())
-                )
-                .into_owned(),
-            )
-            .child(t!("processes.footer_sort", column = sort).into_owned());
-        let table = v_flex()
-            .flex_1()
-            .min_h_0()
-            .bg(palette.raised)
-            .border_1()
-            .border_color(palette.border)
-            .rounded(px(RADIUS_LG))
-            .overflow_hidden()
-            .child(header)
-            .child(
-                div()
+                v_flex()
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .flex()
-                    .flex_col()
                     .when(count == 0, |area| {
-                        area.child(super::widgets::empty_line(
-                            t!("processes.none_match"),
-                            palette,
-                        ))
+                        area.child(empty_line(t!("processes.none_match"), &palette))
                     })
                     .child(list)
-                    .child(gpui_kit::component::scroll::Scrollbar::vertical(
-                        &self.process_scroll,
-                    )),
+                    .child(Scrollbar::vertical(&self.process_scroll)),
             )
-            .child(footer);
-        v_flex()
-            .size_full()
-            .gap(px(GAP))
-            .child(controls)
-            .child(table)
+            .children(self.process_panel(&palette, cx))
             .into_any_element()
     }
 
-    fn process_row(
-        &self,
-        process: &ProcessInfo,
-        palette: &Palette,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let pid = process.pid;
-        let selected = self.selected_pid == Some(pid);
+    /// The bar over the table: how the processes are arranged and which ones.
+    fn process_bar(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let views = ProcessView::ALL.into_iter().fold(
+            SegmentedControl::new("process-view"),
+            |control, choice| {
+                let weak = cx.weak_entity();
+                let label = match choice {
+                    ProcessView::Apps => t!("processes.apps"),
+                    ProcessView::Tree => t!("processes.tree"),
+                    ProcessView::List => t!("processes.list"),
+                };
+                control.item(
+                    SegmentedItem::new(label.into_owned())
+                        .selected(self.query.view == choice)
+                        .on_click(move |_, cx| {
+                            let _ = weak.update(cx, |view, cx| {
+                                view.change_query(cx, |query| {
+                                    query.view = choice;
+                                    query.toggled.clear();
+                                })
+                            });
+                        }),
+                )
+            },
+        );
+        let hidden = self.query.hide_system;
         let (hover, pressed) = (palette.hover, palette.pressed);
-        let mono = |text: String, muted: bool| {
-            div()
-                .font_family(palette_mono())
-                .text_size(px(TEXT_SM))
-                .when(muted, |div| div.text_color(palette.fg_muted))
-                .child(text)
-        };
         h_flex()
-            .id(SharedString::from(format!("process-{pid}")))
+            .flex_none()
+            .h(px(PROCESS_BAR_HEIGHT))
+            .px(px(14.0))
+            .gap(px(10.0))
+            .items_center()
+            .border_b_1()
+            .border_color(palette.border)
+            .child(views)
+            .child(
+                div()
+                    .id("process-hide-system")
+                    .h(px(28.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(RADIUS_MD))
+                    .cursor_pointer()
+                    .font_weight(FontWeight::MEDIUM)
+                    .map(|button| match hidden {
+                        true => button
+                            .bg(palette.accent_subtle)
+                            .text_color(palette.accent_text),
+                        false => button
+                            .text_color(palette.fg_muted)
+                            .hover(move |style| style.bg(hover))
+                            .active(move |style| style.bg(pressed)),
+                    })
+                    .child(t!("processes.hide_system").into_owned())
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.change_query(cx, |query| query.hide_system = !query.hide_system)
+                    })),
+            )
+    }
+
+    fn process_header(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let (hover, pressed) = (palette.hover, palette.pressed);
+        h_flex()
+            .flex_none()
+            .h(px(VIRTUAL_TABLE_HEADER_HEIGHT))
+            .items_center()
+            .bg(palette.surface)
+            .border_b_1()
+            .border_color(palette.border)
+            .children(COLUMNS.map(|(column, width)| {
+                let by = column.sorts_by();
+                let sorted = column.shows_order() && self.query.column == by;
+                let arrow = match self.query.ascending {
+                    true => IconName::ArrowUp,
+                    false => IconName::ArrowDown,
+                };
+                let label = column.label();
+                div()
+                    .w(relative(width))
+                    .px(px(6.0))
+                    .when(!label.is_empty(), |cell| {
+                        cell.child(
+                            h_flex()
+                                .id(SharedString::from(format!("sort-{column:?}")))
+                                .h(px(24.0))
+                                .px(px(6.0))
+                                .gap(px(4.0))
+                                .items_center()
+                                .when(column.numeric(), |cell| cell.justify_end())
+                                .rounded(px(RADIUS_SM))
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(hover))
+                                .active(move |style| style.bg(pressed))
+                                .text_size(px(TEXT_SM))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if sorted { palette.fg } else { palette.fg_muted })
+                                .child(div().truncate().child(label))
+                                .when(sorted, |cell| {
+                                    cell.child(Icon::new(arrow).with_size(px(11.0)))
+                                })
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    view.change_query(cx, |query| query.clicked(by))
+                                })),
+                        )
+                    })
+            }))
+    }
+
+    fn process_row(&self, row: &Row, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let pid = row.pid;
+        let selected = self.selected.is_some_and(|selected| selected.is(row));
+        let (hover, pressed) = (palette.hover, palette.pressed);
+        let id = SharedString::from(format!("process-{pid}-{}", row.app));
+        let chosen = row.clone();
+        let menu_row = row.clone();
+        h_flex()
+            .id(id)
             .w_full()
             .h(px(VIRTUAL_TABLE_ROW_HEIGHT))
-            .px(px(ROW_PADDING))
-            .gap(px(COLUMN_GAP))
             .items_center()
+            .border_b_1()
+            .border_color(palette.border)
             .text_size(px(TEXT_ROW))
             .cursor_pointer()
-            .when(selected, |row| row.bg(palette.accent_subtle))
-            .when(!selected, |row| {
-                row.hover(move |style| style.bg(hover))
-                    .active(move |style| style.bg(pressed))
+            .map(|cells| match selected {
+                true => cells.bg(palette.accent_subtle),
+                false => cells
+                    .hover(move |style| style.bg(hover))
+                    .active(move |style| style.bg(pressed)),
             })
-            .child(cell(ProcessColumn::Name, process.name.clone()))
-            .child(cell(ProcessColumn::Pid, mono(pid.to_string(), true)))
-            .child(cell(
-                ProcessColumn::User,
+            .children(COLUMNS.map(|(column, width)| {
                 div()
-                    .text_size(px(TEXT_SM))
-                    .text_color(palette.fg_muted)
-                    .truncate()
-                    .child(process.user.clone().unwrap_or_default()),
-            ))
-            .child(cell(
-                ProcessColumn::Cpu,
-                mono(
-                    format::percent_value(f64::from(process.cpu_percent), 1),
-                    false,
-                ),
-            ))
-            .child(cell(
-                ProcessColumn::Memory,
-                mono(format::bytes(process.memory), true),
-            ))
-            .child(cell(
-                ProcessColumn::Threads,
-                mono(
-                    process
-                        .threads
-                        .map(|threads| threads.to_string())
-                        .unwrap_or_default(),
-                    true,
-                ),
-            ))
-            .child(cell(
-                ProcessColumn::Disk,
-                mono(format::rate(process.disk_per_sec()), true),
-            ))
+                    .w(relative(width))
+                    .px(px(12.0))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .when(column.numeric(), |cell| {
+                        cell.flex()
+                            .justify_end()
+                            .font_family(palette_mono())
+                            .text_size(px(TEXT_SM))
+                    })
+                    .child(self.process_cell(column, row, palette, cx))
+            }))
             .on_click(cx.listener(move |view, _, window, cx| {
-                view.selected_pid = Some(pid);
+                match view.selected.is_some_and(|selected| selected.is(&chosen)) {
+                    true => view.selected = None,
+                    false => view.select(&chosen, cx),
+                }
                 view.focus_window(window, cx);
                 cx.notify();
             }))
             .context_menu({
                 let weak = cx.weak_entity();
                 move |menu, window, cx| {
-                    let _ = weak.update(cx, |view, cx| {
-                        view.selected_pid = Some(pid);
-                        cx.notify();
-                    });
-                    let end = weak.clone();
-                    let end_tree = weak.clone();
-                    MenuEntries::new()
-                        .handler(t!("processes.end"), move |window, cx| {
-                            let _ = end.update(cx, |view, cx| view.confirm_end(false, window, cx));
-                        })
-                        .handler(t!("processes.end_tree"), move |window, cx| {
-                            let _ =
-                                end_tree.update(cx, |view, cx| view.confirm_end(true, window, cx));
-                        })
-                        .render(menu, window, cx)
+                    let _ = weak.update(cx, |view, cx| view.select(&menu_row, cx));
+                    super::process_panel::row_menu(&menu_row, &weak).render(menu, window, cx)
                 }
             })
             .into_any_element()
+    }
+
+    fn process_cell(
+        &self,
+        column: Column,
+        row: &Row,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        // A zero steps back, so the eye goes to what works.
+        let number = |text: String, zero: bool| {
+            div()
+                .when(zero, |text| text.text_color(palette.fg_muted))
+                .child(text)
+                .into_any_element()
+        };
+        match column {
+            Column::Name => self.process_name(row, palette, cx),
+            Column::Pid => number(row.pid.to_string(), true),
+            Column::LastMinute => {
+                let top = self.table.cpu_top;
+                let points = self.track(&row.members, SPAN as usize, |point| point.cpu / top);
+                div()
+                    .h(px(SPARK_HEIGHT))
+                    .w_full()
+                    .child(small_plot(points, palette.lane(Lane::Cpu), palette))
+                    .into_any_element()
+            }
+            Column::Cpu => number(format::percent_value(f64::from(row.cpu), 1), row.cpu < 0.05),
+            Column::MemoryBar => {
+                let color = palette.lane(Lane::Memory);
+                let share = row.memory as f32 / self.table.memory_top as f32;
+                div()
+                    .h(px(MEMORY_BAR_HEIGHT))
+                    .w_full()
+                    .rounded_full()
+                    .bg(color.opacity(0.18))
+                    .child(
+                        div()
+                            .h_full()
+                            .w(relative(share.clamp(0.015, 1.0)))
+                            .rounded_full()
+                            .bg(color),
+                    )
+                    .into_any_element()
+            }
+            Column::Memory => number(format::bytes(row.memory), false),
+            Column::Disk => match row.disk >= 1.0 {
+                true => number(format::rate(row.disk), false),
+                false => number("0".to_string(), true),
+            },
+            Column::Gpu => match row.gpu {
+                Some(share) => number(format::percent(share, 0), share < 0.005),
+                None => div().into_any_element(),
+            },
+            Column::User => div()
+                .truncate()
+                .text_color(palette.fg_muted)
+                .child(row.user.clone().unwrap_or_default())
+                .into_any_element(),
+        }
+    }
+
+    /// The name, with the arrow that opens the rows under it, how many processes it adds up and
+    /// what is wrong with it.
+    fn process_name(&self, row: &Row, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let pid = row.pid;
+        let (hover, pressed) = (palette.hover, palette.pressed);
+        let arrow = div()
+            .id(SharedString::from(format!("open-{pid}-{}", row.app)))
+            .flex_none()
+            .size(px(18.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(row.children, |arrow| {
+                arrow
+                    .rounded(px(RADIUS_XS))
+                    .text_color(palette.fg_muted)
+                    .hover(move |style| style.bg(hover))
+                    .active(move |style| style.bg(pressed))
+                    .child(
+                        Icon::new(match row.open {
+                            true => IconName::ChevronDown,
+                            false => IconName::ChevronRight,
+                        })
+                        .with_size(px(12.0)),
+                    )
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        cx.stop_propagation();
+                        view.change_query(cx, |query| query.toggle(pid));
+                    }))
+            });
+        let mark = if row.paused {
+            Some(t!("processes.paused"))
+        } else if row
+            .members
+            .iter()
+            .any(|pid| self.monitor.tracks.grows(*pid))
+        {
+            Some(t!("processes.leak"))
+        } else {
+            None
+        };
+        h_flex()
+            .w_full()
+            .gap(px(6.0))
+            .items_center()
+            .pl(px(row.depth as f32 * PROCESS_INDENT))
+            .child(arrow)
+            .child(div().min_w_0().truncate().child(row.name.clone()))
+            .when(row.app && row.members.len() > 1, |name| {
+                name.child(
+                    div()
+                        .flex_none()
+                        .font_family(palette_mono())
+                        .text_size(px(11.0))
+                        .text_color(palette.fg_muted)
+                        .child(row.members.len().to_string()),
+                )
+            })
+            .children(mark.map(|text| {
+                div()
+                    .flex_none()
+                    .px(px(7.0))
+                    .rounded_full()
+                    .bg(palette.warning_subtle)
+                    .text_color(palette.warning)
+                    .text_size(px(11.0))
+                    .line_height(px(18.0))
+                    .child(text.into_owned())
+            }))
+            .into_any_element()
+    }
+
+    /// The last minute of some processes added up, as a line of values from 0 to 1.
+    pub(super) fn track(
+        &self,
+        pids: &[u32],
+        points: usize,
+        value: impl Fn(latexo_core::tracks::Point) -> f32,
+    ) -> Vec<latexo_core::trace::Run> {
+        let tracks = &self.monitor.tracks;
+        let Some(end) = tracks.times().back().copied() else {
+            return Vec::new();
+        };
+        trace(
+            tracks.times(),
+            |index| tracks.at(pids, index).map(&value),
+            Axis::ending_at(end, SPAN),
+            points,
+            TRACK_STEP,
+        )
+    }
+}
+
+/// A line with its area, for a row.
+fn small_plot(first: Vec<latexo_core::trace::Run>, color: Hsla, palette: &Palette) -> Plot {
+    Plot {
+        first,
+        second: Vec::new(),
+        mirrored: false,
+        color,
+        rule: palette.border,
+        style: ChartStyle::Line,
+        threshold: None,
     }
 }

@@ -10,6 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use latexo_core::process::ProcessQuery;
 use latexo_core::{Range, Sample};
+use latexo_sensors::control::Details;
 use rust_i18n::t;
 use telaio_ui::components::ScrollbarOverlay;
 
@@ -19,9 +20,10 @@ use crate::state::needs::needs;
 use crate::state::sampling::{Message, Sampling};
 use crate::state::settings::{Settings, ThemeChoice, save_settings};
 use crate::theme::PaletteExt;
-use crate::theme::metrics::{CONTENT_PADDING_X, CONTENT_PADDING_Y, GAP, TEXT_BASE};
+use crate::theme::metrics::{CONTENT_PADDING_X, CONTENT_PADDING_Y, TEXT_BASE};
 
 use super::lanes::LanesState;
+use super::processes::{ProcessRows, Selected};
 use super::settings::SettingsPage;
 
 /// The window's root view.
@@ -36,8 +38,12 @@ pub struct AppView {
     pub lanes: LanesState,
     /// The sorting, filter and search of the process table.
     pub query: ProcessQuery,
-    /// The selected process.
-    pub selected_pid: Option<u32>,
+    /// The rows of the process table.
+    pub(super) table: ProcessRows,
+    /// The selected process or application.
+    pub(super) selected: Option<Selected>,
+    /// What the list does not know about it.
+    pub(super) details: Option<Details>,
     /// The search box of the process table.
     pub search: Entity<InputState>,
     /// The scroll of the process table.
@@ -71,14 +77,25 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx
-            .new(|cx| InputState::new(window, cx).placeholder(t!("processes.search_placeholder")));
-        let subscription = cx.subscribe_in(&search, window, |view, input, event, _, cx| {
-            if matches!(event, InputEvent::Change) {
-                view.query.search = input.read(cx).value().to_string();
-                cx.notify();
-            }
-        });
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.processes")));
+        let subscription =
+            cx.subscribe_in(
+                &search,
+                window,
+                |view, input, event, window, cx| match event {
+                    InputEvent::Change => {
+                        view.query.search = input.read(cx).value().to_string();
+                        view.refresh_rows();
+                        cx.notify();
+                    }
+                    // On to the rows, with the arrows.
+                    InputEvent::PressEnter { .. } => {
+                        view.focus_window(window, cx);
+                        view.move_selection(0, cx);
+                    }
+                    _ => {}
+                },
+            );
         let keep_minutes = settings.history_keep.minutes();
         let keep_processes = settings.keep_processes;
         let updater = Self::new_updater(settings.check_updates, cx);
@@ -88,7 +105,9 @@ impl AppView {
             screen: screen.unwrap_or_default(),
             lanes: LanesState::default(),
             query: ProcessQuery::default(),
-            selected_pid: None,
+            table: ProcessRows::default(),
+            selected: None,
+            details: None,
             search,
             process_scroll: UniformListScrollHandle::new(),
             updater,
@@ -181,7 +200,14 @@ impl AppView {
     fn push_sample(&mut self, sample: Sample, window: &mut Window, cx: &mut Context<Self>) {
         self.undrawn = self.undrawn.saturating_add(1);
         self.update_interval();
+        let processes_read = sample.processes_read;
         let fired = self.monitor.push(sample, &self.settings.alerts);
+        if processes_read {
+            self.apply_priorities(cx);
+            if self.screen == Screen::Processes {
+                self.refresh_rows();
+            }
+        }
         for event in fired {
             log::info!(
                 "alert: {:?} at {:.1} (threshold {:.1})",
@@ -235,7 +261,7 @@ impl AppView {
         let language = crate::state::locale::resolve(self.settings.language);
         crate::state::locale::apply(language);
         self.search.update(cx, |search, cx| {
-            search.set_placeholder(t!("processes.search_placeholder"), window, cx)
+            search.set_placeholder(t!("search.processes"), window, cx)
         });
         crate::theme::apply(cx, self.settings.color_theme);
         telaio_ui::ThemeChoice::from(self.settings.theme).apply(Some(window), cx);
@@ -265,6 +291,9 @@ impl AppView {
             self.screen = screen;
             if screen == Screen::Alerts {
                 self.monitor.unseen_alerts = 0;
+            }
+            if screen == Screen::Processes {
+                self.refresh_rows();
             }
             self.update_wants();
             self.content_scroll.set_offset(point(px(0.0), px(0.0)));
@@ -309,14 +338,7 @@ impl Render for AppView {
         let palette = cx.palette();
         let content = match self.screen {
             Screen::Charts => self.render_charts(window, cx),
-            // The table scrolls on its own and fills the height.
-            Screen::Processes => v_flex()
-                .size_full()
-                .px(px(CONTENT_PADDING_X))
-                .py(px(CONTENT_PADDING_Y))
-                .gap(px(GAP))
-                .child(self.render_processes(&palette, window, cx))
-                .into_any_element(),
+            Screen::Processes => self.render_processes(cx),
             Screen::Alerts => self.scrolling(self.render_alerts(&palette, cx)),
         };
         v_flex()
@@ -336,7 +358,7 @@ impl Render for AppView {
             )
             .on_action(
                 cx.listener(|view, _: &crate::actions::EndProcess, window, cx| {
-                    view.confirm_end(false, window, cx);
+                    view.confirm_end(window, cx);
                 }),
             )
             .on_action(
@@ -353,7 +375,10 @@ impl Render for AppView {
                 }),
             )
             .on_action(cx.listener(|view, _: &crate::actions::Back, _, cx| {
-                if view.lanes.clear_selection() {
+                if view.screen == Screen::Processes {
+                    view.selected = None;
+                    cx.notify();
+                } else if view.lanes.clear_selection() {
                     cx.notify();
                 } else {
                     view.open_lane(None, cx);

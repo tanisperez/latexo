@@ -1,7 +1,9 @@
-//! The process list: one [`ProcessInfo`] per process, and the sorting, filtering and searching of
-//! the Processes screen ([`ProcessQuery`]).
+//! The process list: one [`ProcessInfo`] per process, and the rows of the Processes view
+//! ([`ProcessQuery::rows`]): grouped by application, as a tree or one by one, sorted, filtered and
+//! searched.
 
 use std::cmp::Ordering;
+use std::collections::{HashMap, HashSet};
 
 /// One running process.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -15,12 +17,10 @@ pub struct ProcessInfo {
     /// The owner's user name, `None` when it cannot be read.
     pub user: Option<String>,
     /// CPU in percent of one logical processor, so a busy process with four threads can show
-    /// 400 % (as `top` and the design's "% of one thread").
+    /// 400 %.
     pub cpu_percent: f32,
     /// Resident memory in bytes.
     pub memory: u64,
-    /// Number of threads, when the platform reports it.
-    pub threads: Option<u32>,
     /// Bytes read per second over the last interval.
     pub disk_read_per_sec: f64,
     /// Bytes written per second over the last interval.
@@ -29,6 +29,10 @@ pub struct ProcessInfo {
     pub gpu: Option<f32>,
     /// Owned by the user running Latexo, so an app rather than a system process.
     pub own: bool,
+    /// When it started, in Unix seconds. With the PID, it names one process for good.
+    pub started: u64,
+    /// Stopped by a signal, until it is told to go on.
+    pub paused: bool,
 }
 
 impl ProcessInfo {
@@ -45,31 +49,20 @@ pub enum ProcessColumn {
     Name,
     /// The process id.
     Pid,
-    /// The owner.
-    User,
     /// CPU usage, the default.
     #[default]
     Cpu,
     /// Resident memory.
     Memory,
-    /// Threads.
-    Threads,
     /// Disk throughput.
     Disk,
+    /// The share of the graphics card.
+    Gpu,
+    /// The owner.
+    User,
 }
 
 impl ProcessColumn {
-    /// Every column, in the table's order.
-    pub const ALL: [ProcessColumn; 7] = [
-        ProcessColumn::Name,
-        ProcessColumn::Pid,
-        ProcessColumn::User,
-        ProcessColumn::Cpu,
-        ProcessColumn::Memory,
-        ProcessColumn::Threads,
-        ProcessColumn::Disk,
-    ];
-
     /// Whether a first click sorts ascending: text columns read A to Z, numbers biggest first.
     pub fn ascending_first(self) -> bool {
         matches!(
@@ -79,29 +72,101 @@ impl ProcessColumn {
     }
 }
 
-/// Which processes the table shows.
+/// How the processes are arranged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ProcessFilter {
-    /// Every process.
+pub enum ProcessView {
+    /// One row per application, with everything it started added up.
     #[default]
-    All,
-    /// The user's own processes.
     Apps,
-    /// Everyone else's: the system and its services.
-    System,
+    /// Each process under the one that started it.
+    Tree,
+    /// One row per process.
+    List,
 }
 
-/// How the table is sorted, filtered and searched.
+impl ProcessView {
+    /// Every view, in the order of the selector.
+    pub const ALL: [ProcessView; 3] = [ProcessView::Apps, ProcessView::Tree, ProcessView::List];
+}
+
+/// One row of the table: a process, or an application with all of its own.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Row {
+    /// The process, or the oldest one of the application.
+    pub pid: u32,
+    /// Its name.
+    pub name: String,
+    /// Its owner.
+    pub user: Option<String>,
+    /// How deep it hangs from another row.
+    pub depth: usize,
+    /// Whether other rows hang from it, and whether they show.
+    pub children: bool,
+    /// Whether the rows under it show.
+    pub open: bool,
+    /// Whether it stands for an application, with the processes of [`Row::members`] added up.
+    pub app: bool,
+    /// The processes it stands for, `pid` first.
+    pub members: Vec<u32>,
+    /// CPU, in percent of the whole machine.
+    pub cpu: f32,
+    /// Resident memory in bytes.
+    pub memory: u64,
+    /// Disk throughput, bytes per second.
+    pub disk: f64,
+    /// Share of the graphics card, 0 to 1.
+    pub gpu: Option<f32>,
+    /// When it started, in Unix seconds.
+    pub started: u64,
+    /// Whether every process of it is stopped.
+    pub paused: bool,
+}
+
+impl Row {
+    fn new(process: &ProcessInfo, threads: f32) -> Self {
+        Self {
+            pid: process.pid,
+            name: process.name.clone(),
+            user: process.user.clone(),
+            members: vec![process.pid],
+            cpu: process.cpu_percent / threads,
+            memory: process.memory,
+            disk: process.disk_per_sec(),
+            gpu: process.gpu,
+            started: process.started,
+            paused: process.paused,
+            ..Self::default()
+        }
+    }
+
+    fn add(&mut self, process: &ProcessInfo, threads: f32) {
+        self.members.push(process.pid);
+        self.cpu += process.cpu_percent / threads;
+        self.memory += process.memory;
+        self.disk += process.disk_per_sec();
+        self.gpu = match (self.gpu, process.gpu) {
+            (Some(a), Some(b)) => Some(a + b),
+            (a, b) => a.or(b),
+        };
+        self.paused &= process.paused;
+    }
+}
+
+/// How the table is arranged, sorted, filtered and searched.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ProcessQuery {
+    /// The arrangement.
+    pub view: ProcessView,
     /// The sorted column.
     pub column: ProcessColumn,
     /// Ascending order.
     pub ascending: bool,
-    /// The filter.
-    pub filter: ProcessFilter,
+    /// Leave out the processes of other users: the system and its services.
+    pub hide_system: bool,
     /// The search text: part of the name, or the start of the PID.
     pub search: String,
+    /// The rows opened (applications) or closed (tree) by the user, by PID.
+    pub toggled: HashSet<u32>,
 }
 
 impl ProcessQuery {
@@ -116,52 +181,202 @@ impl ProcessQuery {
         }
     }
 
-    /// Whether `process` passes the filter and the search.
-    pub fn matches(&self, process: &ProcessInfo) -> bool {
-        let filtered = match self.filter {
-            ProcessFilter::All => true,
-            ProcessFilter::Apps => process.own,
-            ProcessFilter::System => !process.own,
-        };
-        if !filtered {
-            return false;
+    /// Opens or closes a row.
+    pub fn toggle(&mut self, pid: u32) {
+        if !self.toggled.remove(&pid) {
+            self.toggled.insert(pid);
         }
-        let search = self.search.trim();
-        if search.is_empty() {
-            return true;
-        }
-        if search.chars().all(|c| c.is_ascii_digit()) && process.pid.to_string().starts_with(search)
-        {
-            return true;
-        }
-        process.name.to_lowercase().contains(&search.to_lowercase())
     }
 
-    /// The processes that match, sorted. Ties keep a stable order by PID.
-    pub fn apply<'a>(&self, processes: &'a [ProcessInfo]) -> Vec<&'a ProcessInfo> {
-        let mut rows: Vec<&ProcessInfo> = processes.iter().filter(|p| self.matches(p)).collect();
+    /// Whether the search finds `process`.
+    fn finds(&self, process: &ProcessInfo) -> bool {
+        let search = self.search.trim();
+        let digits = !search.is_empty() && search.chars().all(|c| c.is_ascii_digit());
+        search.is_empty()
+            || (digits && process.pid.to_string().starts_with(search))
+            || process.name.to_lowercase().contains(&search.to_lowercase())
+    }
+
+    /// The rows of the table on a machine with `threads` logical processors. A search shows the
+    /// processes it finds one by one.
+    pub fn rows(&self, processes: &[ProcessInfo], threads: usize) -> Vec<Row> {
+        let threads = threads.max(1) as f32;
+        let seen: Vec<&ProcessInfo> = processes
+            .iter()
+            .filter(|process| (process.own || !self.hide_system) && self.finds(process))
+            .collect();
+        if self.view == ProcessView::List || !self.search.trim().is_empty() {
+            let rows = seen.iter().map(|process| Row::new(process, threads));
+            return self.sorted(rows.collect());
+        }
+        match self.view {
+            ProcessView::Tree => self.tree_rows(&seen, threads),
+            _ => self.app_rows(&seen, threads),
+        }
+    }
+
+    fn sorted(&self, mut rows: Vec<Row>) -> Vec<Row> {
         rows.sort_by(|a, b| {
             let order = compare(self.column, a, b);
-            let order = if self.ascending {
-                order
-            } else {
-                order.reverse()
+            let order = match self.ascending {
+                true => order,
+                false => order.reverse(),
             };
             order.then(a.pid.cmp(&b.pid))
         });
         rows
     }
+
+    fn app_rows(&self, seen: &[&ProcessInfo], threads: f32) -> Vec<Row> {
+        let mut apps: Vec<Vec<&ProcessInfo>> = Vec::new();
+        let mut places: HashMap<(&str, Option<&str>), usize> = HashMap::new();
+        let by_pid: HashMap<u32, &ProcessInfo> = seen.iter().map(|p| (p.pid, *p)).collect();
+        for process in seen {
+            let root = app_of(process, &by_pid);
+            let place = *places
+                .entry((&root.name, root.user.as_deref()))
+                .or_insert_with(|| {
+                    apps.push(Vec::new());
+                    apps.len() - 1
+                });
+            // The oldest process that is an application by itself speaks for it.
+            let app = &mut apps[place];
+            app.push(process);
+            let first = app[0];
+            let is_root = |p: &ProcessInfo| p.pid == app_of(p, &by_pid).pid;
+            let last = app.len() - 1;
+            if is_root(process)
+                && (!is_root(first) || (process.started, process.pid) < (first.started, first.pid))
+            {
+                app.swap(0, last);
+            }
+        }
+        let rows = apps.iter().map(|app| {
+            let mut row = Row::new(app[0], threads);
+            for process in &app[1..] {
+                row.add(process, threads);
+            }
+            row.app = true;
+            row.children = app.len() > 1;
+            row.open = row.children && self.toggled.contains(&row.pid);
+            row
+        });
+        let mut out = Vec::new();
+        for row in self.sorted(rows.collect()) {
+            let members = match row.open {
+                true => row.members.clone(),
+                false => Vec::new(),
+            };
+            out.push(row);
+            let members = members
+                .iter()
+                .filter_map(|pid| Some(Row::new(by_pid.get(pid)?, threads)));
+            let members = self.sorted(members.collect());
+            out.extend(members.into_iter().map(|row| Row { depth: 1, ..row }));
+        }
+        out
+    }
+
+    fn tree_rows(&self, seen: &[&ProcessInfo], threads: f32) -> Vec<Row> {
+        let pids: HashSet<u32> = seen.iter().map(|process| process.pid).collect();
+        let mut children: HashMap<Option<u32>, Vec<Row>> = HashMap::new();
+        for process in seen {
+            let parent = process
+                .parent
+                .filter(|parent| *parent != process.pid && pids.contains(parent));
+            children
+                .entry(parent)
+                .or_default()
+                .push(Row::new(process, threads));
+        }
+        let mut out = Vec::new();
+        // The rows still to show, the next one last.
+        let mut pending = self.sorted(children.remove(&None).unwrap_or_default());
+        pending.reverse();
+        while let Some(mut row) = pending.pop() {
+            let under = children.remove(&Some(row.pid)).unwrap_or_default();
+            row.children = !under.is_empty();
+            row.open = row.children && !self.toggled.contains(&row.pid);
+            if row.open {
+                let depth = row.depth + 1;
+                let under = self.sorted(under).into_iter().rev();
+                pending.extend(under.map(|child| Row { depth, ..child }));
+            }
+            out.push(row);
+        }
+        out
+    }
 }
 
-fn compare(column: ProcessColumn, a: &ProcessInfo, b: &ProcessInfo) -> Ordering {
+/// The programs that start others without being part of them: what they start is an application of
+/// its own.
+const LAUNCHERS: [&str; 32] = [
+    "systemd",
+    "init",
+    "login",
+    "sshd",
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "dash",
+    "nu",
+    "tmux",
+    "tmux: server",
+    "screen",
+    "plasmashell",
+    "plasma_session",
+    "kwin_wayland",
+    "kwin_x11",
+    "krunner",
+    "gnome-shell",
+    "gnome-session-binary",
+    "sway",
+    "Hyprland",
+    "explorer.exe",
+    "services.exe",
+    "svchost.exe",
+    "winlogon.exe",
+    "wininit.exe",
+    "userinit.exe",
+    "cmd.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "pwsh",
+];
+
+/// The process at the top of the application `process` is part of.
+fn app_of<'a>(process: &'a ProcessInfo, by_pid: &HashMap<u32, &'a ProcessInfo>) -> &'a ProcessInfo {
+    let mut app = process;
+    // A chain of parents is short; the limit is for a broken one that turns in circles.
+    for _ in 0..64 {
+        let parent = app.parent.and_then(|parent| by_pid.get(&parent).copied());
+        match parent {
+            // The threads of the kernel and the processes the system started.
+            Some(parent) if parent.pid <= 2 => break,
+            Some(parent) if parent.name != app.name && is_launcher(&parent.name) => break,
+            // Another user's: a service, or a program started as root.
+            Some(parent) if parent.user != app.user => break,
+            Some(parent) => app = parent,
+            None => break,
+        }
+    }
+    app
+}
+
+fn is_launcher(name: &str) -> bool {
+    LAUNCHERS.contains(&name)
+}
+
+fn compare(column: ProcessColumn, a: &Row, b: &Row) -> Ordering {
     match column {
         ProcessColumn::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
         ProcessColumn::Pid => a.pid.cmp(&b.pid),
         ProcessColumn::User => a.user.cmp(&b.user),
-        ProcessColumn::Cpu => a.cpu_percent.total_cmp(&b.cpu_percent),
+        ProcessColumn::Cpu => a.cpu.total_cmp(&b.cpu),
         ProcessColumn::Memory => a.memory.cmp(&b.memory),
-        ProcessColumn::Threads => a.threads.cmp(&b.threads),
-        ProcessColumn::Disk => a.disk_per_sec().total_cmp(&b.disk_per_sec()),
+        ProcessColumn::Disk => a.disk.total_cmp(&b.disk),
+        ProcessColumn::Gpu => a.gpu.unwrap_or(-1.0).total_cmp(&b.gpu.unwrap_or(-1.0)),
     }
 }
 
@@ -186,76 +401,151 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
 
-    fn process(pid: u32, name: &str, cpu: f32, own: bool) -> ProcessInfo {
+    fn process(pid: u32, parent: u32, name: &str, cpu: f32) -> ProcessInfo {
         ProcessInfo {
             pid,
+            parent: Some(parent),
             name: name.to_string(),
             cpu_percent: cpu,
             memory: u64::from(pid) * 10,
-            own,
+            own: true,
+            started: u64::from(pid),
             ..ProcessInfo::default()
         }
     }
 
-    fn pids(rows: &[&ProcessInfo]) -> Vec<u32> {
-        rows.iter().map(|p| p.pid).collect()
+    fn names(rows: &[Row]) -> Vec<(&str, usize)> {
+        rows.iter()
+            .map(|row| (row.name.as_str(), row.depth))
+            .collect()
+    }
+
+    fn list(search: &str) -> ProcessQuery {
+        ProcessQuery {
+            view: ProcessView::List,
+            search: search.into(),
+            ..ProcessQuery::default()
+        }
     }
 
     #[test]
-    fn sorts_by_cpu_descending_by_default() {
-        let list = [
-            process(1, "a", 5.0, true),
-            process(2, "b", 50.0, false),
-            process(3, "c", 20.0, true),
+    fn a_list_sorts_by_the_share_of_the_whole_machine() {
+        let processes = [
+            process(10, 1, "a", 5.0),
+            process(20, 1, "b", 50.0),
+            process(30, 1, "c", 20.0),
         ];
-        let query = ProcessQuery::default();
-        assert_eq!(pids(&query.apply(&list)), vec![2, 3, 1]);
+        let rows = list("").rows(&processes, 4);
+        assert_eq!(names(&rows), [("b", 0), ("c", 0), ("a", 0)]);
+        assert_eq!(rows[0].cpu, 12.5);
     }
 
     #[test]
     fn clicking_a_header_flips_or_starts_in_its_natural_order() {
         let mut query = ProcessQuery::default();
-        query.clicked(ProcessColumn::Name);
-        assert_eq!(query.column, ProcessColumn::Name);
+        query.clicked(ProcessColumn::Cpu);
         assert!(query.ascending);
         query.clicked(ProcessColumn::Name);
-        assert!(!query.ascending);
+        assert_eq!((query.column, query.ascending), (ProcessColumn::Name, true));
         query.clicked(ProcessColumn::Memory);
         assert!(!query.ascending);
     }
 
     #[test]
-    fn filters_and_searches() {
-        let list = [
-            process(10, "Firefox", 1.0, true),
-            process(102, "systemd", 1.0, false),
-            process(7, "firewalld", 1.0, false),
+    fn a_search_finds_names_and_pids_in_any_view() {
+        let processes = [
+            process(410, 1, "Firefox", 0.0),
+            process(4100, 410, "Web Content", 0.0),
+            process(7, 1, "code", 0.0),
         ];
-        let mut query = ProcessQuery {
-            filter: ProcessFilter::Apps,
+        assert_eq!(names(&list("fire").rows(&processes, 1)), [("Firefox", 0)]);
+        assert_eq!(list("41").rows(&processes, 1).len(), 2);
+        let query = ProcessQuery {
+            view: ProcessView::Apps,
+            ..list("web")
+        };
+        assert_eq!(names(&query.rows(&processes, 1)), [("Web Content", 0)]);
+    }
+
+    #[test]
+    fn the_system_can_be_hidden() {
+        let mut processes = [process(10, 1, "mine", 0.0), process(20, 1, "root", 0.0)];
+        processes[1].own = false;
+        let query = ProcessQuery {
+            hide_system: true,
             ..ProcessQuery::default()
         };
-        assert_eq!(pids(&query.apply(&list)), vec![10]);
-        query.filter = ProcessFilter::System;
-        assert_eq!(pids(&query.apply(&list)), vec![7, 102]);
-        query.filter = ProcessFilter::All;
-        query.search = "FIRE".to_string();
-        assert_eq!(pids(&query.apply(&list)), vec![7, 10]);
-        query.search = "10".to_string();
-        assert_eq!(pids(&query.apply(&list)), vec![10, 102]);
+        assert_eq!(names(&query.rows(&processes, 1)), [("mine", 0)]);
+    }
+
+    #[test]
+    fn an_application_adds_up_what_it_started_but_not_what_a_shell_did() {
+        let processes = [
+            process(10, 1, "terminal", 1.0),
+            process(11, 10, "zsh", 1.0),
+            process(12, 11, "cargo", 10.0),
+            process(13, 12, "rustc", 90.0),
+            process(20, 1, "chrome", 5.0),
+            process(21, 20, "chrome", 5.0),
+            // The same program opened again.
+            process(30, 1, "chrome", 5.0),
+        ];
+        let mut query = ProcessQuery::default();
+        let rows = query.rows(&processes, 1);
+        assert_eq!(names(&rows), [("cargo", 0), ("chrome", 0), ("terminal", 0)]);
+        assert_eq!(rows[0].cpu, 100.0);
+        assert_eq!(rows[1].members, [20, 21, 30]);
+        assert!(rows[1].children && !rows[1].open);
+
+        query.toggle(12);
+        let rows = query.rows(&processes, 1);
+        assert_eq!(
+            names(&rows)[..3],
+            [("cargo", 0), ("rustc", 1), ("cargo", 1)]
+        );
+        assert_eq!(rows[2].cpu, 10.0);
+    }
+
+    #[test]
+    fn the_oldest_process_speaks_for_its_application() {
+        let mut processes = [process(50, 1, "app", 0.0), process(60, 1, "app", 0.0)];
+        processes[1].started = 5;
+        let rows = ProcessQuery::default().rows(&processes, 1);
+        assert_eq!(rows[0].members, [60, 50]);
+    }
+
+    #[test]
+    fn a_tree_hangs_each_process_from_its_parent_until_it_is_closed() {
+        let processes = [
+            process(10, 1, "root", 0.0),
+            process(11, 10, "small", 1.0),
+            process(12, 10, "big", 9.0),
+            process(13, 12, "leaf", 0.0),
+        ];
+        let mut query = ProcessQuery {
+            view: ProcessView::Tree,
+            ..ProcessQuery::default()
+        };
+        let rows = query.rows(&processes, 1);
+        assert_eq!(
+            names(&rows),
+            [("root", 0), ("big", 1), ("leaf", 2), ("small", 1)]
+        );
+        query.toggle(12);
+        let rows = query.rows(&processes, 1);
+        assert_eq!(names(&rows), [("root", 0), ("big", 1), ("small", 1)]);
+        assert!(rows[1].children);
     }
 
     #[test]
     fn the_tree_holds_every_descendant() {
-        let mut list = vec![
-            process(1, "root", 0.0, true),
-            process(2, "child", 0.0, true),
-            process(3, "grandchild", 0.0, true),
-            process(4, "other", 0.0, true),
+        let processes = [
+            process(10, 1, "root", 0.0),
+            process(11, 10, "child", 0.0),
+            process(12, 11, "grandchild", 0.0),
+            process(20, 1, "other", 0.0),
         ];
-        list[1].parent = Some(1);
-        list[2].parent = Some(2);
-        assert_eq!(tree(&list, 1), vec![1, 2, 3]);
-        assert_eq!(tree(&list, 4), vec![4]);
+        assert_eq!(tree(&processes, 10), vec![10, 11, 12]);
+        assert_eq!(tree(&processes, 20), vec![20]);
     }
 }

@@ -1,110 +1,145 @@
 # The processes area. Glossary and rules: docs/i18n.md
 _version: 2
-"processes.none_match":
-  en: "No process matches"
-  es: "Ningún proceso coincide"
-  gl: "Ningún proceso coincide"
-  it: "Nessun processo corrisponde"
-"processes.search_placeholder":
-  en: "Search process or PID"
-  es: "Buscar proceso o PID"
-  gl: "Buscar proceso ou PID"
-  it: "Cerca processo o PID"
-"processes.filter_all":
-  en: "All"
-  es: "Todos"
-  gl: "Todos"
-  it: "Tutti"
-"processes.filter_apps":
-  en: "Mine"
-  es: "Míos"
-  gl: "Meus"
-  it: "Miei"
-"processes.filter_system":
-  en: "System"
-  es: "Sistema"
-  gl: "Sistema"
-  it: "Sistema"
+"processes.apps":
+  en: "Applications"
+  es: "Aplicaciones"
+  gl: "Aplicacións"
+  it: "Applicazioni"
+"processes.tree":
+  en: "Tree"
+  es: "Árbol"
+  gl: "Árbore"
+  it: "Albero"
+"processes.list":
+  en: "List"
+  es: "Lista"
+  gl: "Lista"
+  it: "Elenco"
+"processes.hide_system":
+  en: "Hide the system's"
+  es: "Ocultar los del sistema"
+  gl: "Ocultar os do sistema"
+  it: "Nascondi quelli di sistema"
 "processes.name":
-  en: "Name"
-  es: "Nombre"
-  gl: "Nome"
-  it: "Nome"
+  en: "Process"
+  es: "Proceso"
+  gl: "Proceso"
+  it: "Processo"
 "processes.pid":
   en: "PID"
   es: "PID"
   gl: "PID"
   it: "PID"
+"processes.last_minute":
+  en: "CPU, last minute"
+  es: "CPU, último minuto"
+  gl: "CPU, último minuto"
+  it: "CPU, ultimo minuto"
 "processes.user":
   en: "User"
   es: "Usuario"
   gl: "Usuario"
   it: "Utente"
-"processes.cpu":
-  en: "CPU"
-  es: "CPU"
-  gl: "CPU"
-  it: "CPU"
-"processes.memory":
-  en: "Memory"
-  es: "Memoria"
-  gl: "Memoria"
-  it: "Memoria"
-"processes.threads":
-  en: "Threads"
-  es: "Hilos"
-  gl: "Fíos"
-  it: "Thread"
-"processes.disk":
-  en: "Disk"
-  es: "Disco"
-  gl: "Disco"
-  it: "Disco"
-"processes.footer_count":
-  en: "%{shown} of %{total} processes"
-  es: "%{shown} de %{total} procesos"
-  gl: "%{shown} de %{total} procesos"
-  it: "%{shown} di %{total} processi"
-"processes.footer_sort":
-  en: "Sorted by %{column}"
-  es: "Ordenado por %{column}"
-  gl: "Ordenado por %{column}"
-  it: "Ordinati per %{column}"
+"processes.none_match":
+  en: "No process matches"
+  es: "Ningún proceso coincide"
+  gl: "Ningún proceso coincide"
+  it: "Nessun processo corrisponde"
+"processes.paused":
+  en: "paused"
+  es: "en pausa"
+  gl: "en pausa"
+  it: "in pausa"
+"processes.leak":
+  en: "possible leak"
+  es: "posible fuga"
+  gl: "posible fuga"
+  it: "possibile perdita"
+"processes.about":
+  en: "PID %{pid}, by %{user}, open for %{time}"
+  es: "PID %{pid}, de %{user}, abierto hace %{time}"
+  gl: "PID %{pid}, de %{user}, aberto hai %{time}"
+  it: "PID %{pid}, di %{user}, aperto da %{time}"
+"processes.about_app":
+  en: "%{count} processes, by %{user}, open for %{time}"
+  es: "%{count} procesos, de %{user}, abierto hace %{time}"
+  gl: "%{count} procesos, de %{user}, aberto hai %{time}"
+  it: "%{count} processi, di %{user}, aperto da %{time}"
+"processes.pause":
+  en: "Pause"
+  es: "Pausar"
+  gl: "Pausar"
+  it: "Metti in pausa"
+"processes.resume":
+  en: "Resume"
+  es: "Seguir"
+  gl: "Continuar"
+  it: "Riprendi"
+"processes.pause_denied":
+  en: "The system did not allow pausing the process. It may belong to another user."
+  es: "El sistema no ha permitido pausar el proceso. Puede que sea de otro usuario."
+  gl: "O sistema non permitiu pausar o proceso. Pode que sexa doutro usuario."
+  it: "Il sistema non ha permesso di mettere in pausa il processo. Potrebbe appartenere a un altro utente."
+"processes.priority":
+  en: "Priority"
+  es: "Prioridad"
+  gl: "Prioridade"
+  it: "Priorità"
+"processes.priority_high":
+  en: "High"
+  es: "Alta"
+  gl: "Alta"
+  it: "Alta"
+"processes.priority_normal":
+  en: "Normal"
+  es: "Normal"
+  gl: "Normal"
+  it: "Normale"
+"processes.priority_low":
+  en: "Low"
+  es: "Baja"
+  gl: "Baixa"
+  it: "Bassa"
+"processes.priority_always":
+  en: "Apply every time it opens"
+  es: "Aplicar siempre que se abra"
+  gl: "Aplicar sempre que se abra"
+  it: "Applica ogni volta che si apre"
+"processes.priority_denied":
+  en: "The system did not allow that priority. On Linux only the administrator can raise it, even back to normal."
+  es: "El sistema no ha permitido esa prioridad. En Linux solo el administrador puede subirla, aunque sea para volver a la normal."
+  gl: "O sistema non permitiu esa prioridade. En Linux só o administrador pode subila, aínda que sexa para volver á normal."
+  it: "Il sistema non ha permesso quella priorità. Su Linux solo l'amministratore può alzarla, anche per tornare a quella normale."
+"processes.open_folder":
+  en: "Open its folder"
+  es: "Abrir su carpeta"
+  gl: "Abrir o seu cartafol"
+  it: "Apri la sua cartella"
 "processes.end":
-  en: "End process"
-  es: "Finalizar proceso"
-  gl: "Finalizar proceso"
-  it: "Termina processo"
-"processes.end_tree":
-  en: "End process tree"
-  es: "Finalizar árbol de procesos"
-  gl: "Finalizar árbore de procesos"
-  it: "Termina albero dei processi"
+  en: "End…"
+  es: "Finalizar…"
+  gl: "Finalizar…"
+  it: "Termina…"
 "processes.end_title":
-  en: "End «%{name}»"
-  es: "Finalizar «%{name}»"
-  gl: "Finalizar «%{name}»"
-  it: "Termina «%{name}»"
+  en: "End %{name}?"
+  es: "¿Finalizar %{name}?"
+  gl: "Finalizar %{name}?"
+  it: "Terminare %{name}?"
 "processes.end_text":
-  en: "The process with PID %{pid} will stop running and any unsaved changes it has will be lost."
-  es: "El proceso con PID %{pid} dejará de ejecutarse y los cambios sin guardar que tenga se perderán."
-  gl: "O proceso co PID %{pid} deixará de executarse e os cambios sen gardar que teña perderanse."
-  it: "Il processo con PID %{pid} smetterà di funzionare e le modifiche non salvate andranno perse."
-"processes.end_usage":
-  en: "%{name} uses %{cpu} of one thread and %{memory} of memory."
-  es: "%{name} usa el %{cpu} de un hilo y %{memory} de memoria."
-  gl: "%{name} usa o %{cpu} dun fío e %{memory} de memoria."
-  it: "%{name} usa il %{cpu} di un thread e %{memory} di memoria."
-"processes.end_tree_option.one":
-  en: "End the process tree too (%{count} child process)"
-  es: "Finalizar también el árbol de procesos (%{count} proceso hijo)"
-  gl: "Finalizar tamén a árbore de procesos (%{count} proceso fillo)"
-  it: "Termina anche l'albero dei processi (%{count} processo figlio)"
-"processes.end_tree_option.other":
-  en: "End the process tree too (%{count} child processes)"
-  es: "Finalizar también el árbol de procesos (%{count} procesos hijos)"
-  gl: "Finalizar tamén a árbore de procesos (%{count} procesos fillos)"
-  it: "Termina anche l'albero dei processi (%{count} processi figli)"
+  en: "Anything not saved in this process is lost."
+  es: "Lo que no esté guardado en este proceso se pierde."
+  gl: "O que non estea gardado neste proceso pérdese."
+  it: "Ciò che non è salvato in questo processo va perso."
+"processes.end_others.one":
+  en: "End its other process too"
+  es: "Finalizar también su otro proceso"
+  gl: "Finalizar tamén o seu outro proceso"
+  it: "Termina anche l'altro suo processo"
+"processes.end_others.other":
+  en: "End its other %{count} processes too"
+  es: "Finalizar también sus otros %{count} procesos"
+  gl: "Finalizar tamén os seus outros %{count} procesos"
+  it: "Termina anche gli altri suoi %{count} processi"
 "processes.cancel":
   en: "Cancel"
   es: "Cancelar"
