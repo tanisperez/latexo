@@ -4,6 +4,7 @@
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::DropdownMenu as _;
@@ -13,7 +14,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use latexo_core::process::{Row, tree};
 use latexo_core::units::{nice_bytes, nice_ceiling};
-use latexo_sensors::control::{self, CAN_PAUSE, ControlError, Details, Priority};
+use latexo_sensors::control::{self, CAN_PAUSE, ControlError, Details, KNOWS_FROZEN, Priority};
 use rust_i18n::t;
 use telaio_ui::components::{
     DangerButton, MenuEntries, MenuItem, ModalPlacement, OpenOnClickExt as _, SecondaryButton,
@@ -36,6 +37,8 @@ use super::widgets::palette_mono;
 
 /// The width of the dialog that ends a process.
 const END_WIDTH: f32 = 448.0;
+/// How often the programs that do not answer are asked for.
+const FROZEN_EVERY: Duration = Duration::from_secs(10);
 
 /// What can be done to a row, for its menu.
 pub(super) fn row_menu(row: &Row, view: &WeakEntity<AppView>) -> MenuEntries {
@@ -376,6 +379,24 @@ impl AppView {
             })
             .detach();
         }
+    }
+
+    /// Asks which programs do not answer, now and then while the table shows.
+    pub(super) fn check_frozen(&mut self, cx: &mut Context<Self>) {
+        let recent = |at: Instant| at.elapsed() < FROZEN_EVERY;
+        if !KNOWS_FROZEN || self.frozen_read.is_some_and(recent) {
+            return;
+        }
+        self.frozen_read = Some(Instant::now());
+        let read = cx.background_spawn(async { control::frozen() });
+        cx.spawn(async move |view, cx| {
+            let frozen = read.await;
+            let _ = view.update(cx, |view, cx| {
+                view.frozen = frozen;
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn pause_selected(&mut self, paused: bool, window: &mut Window, cx: &mut Context<Self>) {

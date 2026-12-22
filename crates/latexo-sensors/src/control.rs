@@ -6,8 +6,16 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, Signal, System, UpdateKind};
 
+/// The flag that starts a command without a console flashing for a moment.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 /// Whether this platform can pause a process. Windows has no public way to.
 pub const CAN_PAUSE: bool = cfg!(target_os = "linux");
+
+/// Whether this platform tells which programs do not answer. On Linux only the compositor knows,
+/// and it keeps it to itself.
+pub const KNOWS_FROZEN: bool = cfg!(windows);
 
 /// Why something could not be done to a process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,6 +141,38 @@ pub fn details(pid: u32) -> Option<Details> {
     })
 }
 
+/// The programs whose window does not answer, asked to the `tasklist` every Windows has. It takes
+/// a moment: never call it on the interface's thread.
+#[cfg(windows)]
+pub fn frozen() -> Vec<u32> {
+    use std::os::windows::process::CommandExt;
+    let output = std::process::Command::new("tasklist")
+        .args(["/FI", "STATUS eq NOT RESPONDING", "/FO", "CSV", "/NH"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    match output {
+        Ok(output) => listed(&String::from_utf8_lossy(&output.stdout)),
+        Err(error) => {
+            log::debug!("could not ask which programs do not answer: {error}");
+            Vec::new()
+        }
+    }
+}
+
+/// Nobody can tell here, see [`KNOWS_FROZEN`].
+#[cfg(not(windows))]
+pub fn frozen() -> Vec<u32> {
+    Vec::new()
+}
+
+/// The PIDs of a `tasklist` in CSV: the second column. Its "no tasks" message has none.
+#[cfg(any(windows, test))]
+fn listed(csv: &str) -> Vec<u32> {
+    csv.lines()
+        .filter_map(|line| line.split("\",\"").nth(1)?.parse().ok())
+        .collect()
+}
+
 #[cfg(target_os = "linux")]
 fn priority(pid: u32) -> Option<Priority> {
     let nice = rustix::process::getpriority_process(Some(linux_pid(pid)?)).ok()?;
@@ -185,8 +225,6 @@ fn priority(_pid: u32) -> Option<Priority> {
 #[cfg(windows)]
 pub fn set_priority(pids: &[u32], priority: Priority) -> Result<(), ControlError> {
     use std::os::windows::process::CommandExt;
-    // CREATE_NO_WINDOW: no console flashes for a moment.
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let class = match priority {
         Priority::High => "High",
         Priority::Normal => "Normal",
@@ -231,6 +269,15 @@ mod tests {
         // The state follows the name, which ends in a parenthesis.
         let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
         stat.rsplit(") ").next().unwrap().starts_with('T')
+    }
+
+    #[test]
+    fn the_programs_that_do_not_answer_are_listed_by_pid() {
+        let csv = "\"gimp.exe\",\"3620\",\"Console\",\"1\",\"655,360 K\"\r\n\"a, b.exe\",\"12\",\"Console\",\"1\",\"8 K\"\r\n";
+        assert_eq!(listed(csv), [3620, 12]);
+        assert!(
+            listed("INFO: No tasks are running which match the specified criteria.").is_empty()
+        );
     }
 
     #[test]

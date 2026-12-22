@@ -50,6 +50,11 @@ _version: 2
   es: "en pausa"
   gl: "en pausa"
   it: "in pausa"
+"processes.frozen":
+  en: "not responding"
+  es: "no responde"
+  gl: "non responde"
+  it: "non risponde"
 "processes.leak":
   en: "possible leak"
   es: "posible fuga"

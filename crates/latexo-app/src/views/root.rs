@@ -44,6 +44,9 @@ pub struct AppView {
     pub(super) selected: Option<Selected>,
     /// What the list does not know about it.
     pub(super) details: Option<Details>,
+    /// The programs that do not answer, and when they were asked for.
+    pub(super) frozen: Vec<u32>,
+    pub(super) frozen_read: Option<Instant>,
     /// The search box of the process table.
     pub search: Entity<InputState>,
     /// The scroll of the process table.
@@ -108,6 +111,8 @@ impl AppView {
             table: ProcessRows::default(),
             selected: None,
             details: None,
+            frozen: Vec::new(),
+            frozen_read: None,
             search,
             process_scroll: UniformListScrollHandle::new(),
             updater,
@@ -205,6 +210,7 @@ impl AppView {
         if processes_read {
             self.apply_priorities(cx);
             if self.screen == Screen::Processes {
+                self.check_frozen(cx);
                 self.refresh_rows();
             }
         }

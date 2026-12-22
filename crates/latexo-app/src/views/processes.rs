@@ -475,6 +475,8 @@ impl AppView {
             });
         let mark = if row.paused {
             Some(t!("processes.paused"))
+        } else if row.members.iter().any(|pid| self.frozen.contains(pid)) {
+            Some(t!("processes.frozen"))
         } else if row
             .members
             .iter()
