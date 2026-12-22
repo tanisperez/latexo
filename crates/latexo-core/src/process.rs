@@ -139,6 +139,12 @@ impl Row {
         }
     }
 
+    /// Whether the system told nothing but its name: Windows keeps its own processes to the
+    /// administrator. Their zeros are not readings.
+    pub fn unread(&self) -> bool {
+        self.user.is_none() && self.memory == 0
+    }
+
     fn add(&mut self, process: &ProcessInfo, threads: f32) {
         self.members.push(process.pid);
         self.cpu += process.cpu_percent / threads;
@@ -547,5 +553,21 @@ mod tests {
         ];
         assert_eq!(tree(&processes, 10), vec![10, 11, 12]);
         assert_eq!(tree(&processes, 20), vec![20]);
+    }
+
+    #[test]
+    fn a_process_with_only_a_name_is_unread() {
+        let hidden = ProcessInfo {
+            memory: 0,
+            ..process(10, 1, "lsass.exe", 0.0)
+        };
+        assert!(Row::new(&hidden, 1.0).unread());
+        // A thread of the kernel of Linux has no memory, but it has an owner.
+        let kernel = ProcessInfo {
+            user: Some("root".to_string()),
+            ..hidden
+        };
+        assert!(!Row::new(&kernel, 1.0).unread());
+        assert!(!Row::new(&process(10, 1, "app", 0.0), 1.0).unread());
     }
 }

@@ -363,6 +363,12 @@ impl AppView {
         match column {
             Column::Name => self.process_name(row, palette, cx),
             Column::Pid => number(row.pid.to_string(), true),
+            Column::Cpu | Column::Memory if row.unread() => {
+                number(t!("common.dash").into_owned(), true)
+            }
+            Column::LastMinute | Column::MemoryBar | Column::Disk | Column::Gpu if row.unread() => {
+                div().into_any_element()
+            }
             Column::LastMinute => {
                 let top = self.table.cpu_top;
                 let points = self.track(&row.members, SPAN as usize, |point| point.cpu / top);

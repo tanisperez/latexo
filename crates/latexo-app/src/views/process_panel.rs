@@ -225,23 +225,27 @@ impl AppView {
                 .fold(0.0, f32::max)
         };
         let cpu = lane == Lane::Cpu;
+        let or_missing = |value: String| match row.unread() {
+            true => t!("common.dash").into_owned(),
+            false => value,
+        };
         let (first, label, value) = if cpu {
             let top = nice_ceiling(f64::from(highest(|point| point.cpu)) * 1.2, 5.0) as f32;
             (
                 self.track(&row.members, points, |point| point.cpu / top),
                 t!("lane.cpu"),
-                format::percent_value(f64::from(row.cpu), 1),
+                or_missing(format::percent_value(f64::from(row.cpu), 1)),
             )
         } else {
             let top = nice_bytes(f64::from(highest(|point| point.memory)) * 1.2, 1024.0) as f32;
             (
                 self.track(&row.members, points, |point| point.memory / top),
                 t!("lane.memory"),
-                format::bytes(row.memory),
+                or_missing(format::bytes(row.memory)),
             )
         };
         let plot = Plot {
-            first,
+            first: if row.unread() { Vec::new() } else { first },
             second: Vec::new(),
             mirrored: false,
             color: palette.lane(lane),
