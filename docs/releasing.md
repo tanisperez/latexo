@@ -1,7 +1,7 @@
 # Releasing Latexo
 
 Publishing a version means pushing a tag. The `Release` workflow
-(`.github/workflows/release.yml`, ted's without macOS) builds Latexo for Linux and Windows,
+(`.github/workflows/release.yml`) builds Latexo for Linux and Windows,
 attaches the packages to the GitHub release of that tag and publishes it, with `latest.json`, the
 manifest of the in-app updater. To try an update between pre-releases, start a release build with
 `LATEXO_UPDATE_URL` set to the address of another `latest.json`.
@@ -23,7 +23,7 @@ manifest of the in-app updater. To try an update between pre-releases, start a r
 
 The work of a version is tracked by its GitHub milestone (`gh issue list --milestone X.Y.Z`).
 
-1. Check that every issue of the milestone is closed and `make format`, `make lint` and
+1. Check the dependencies (`cargo audit`), that every issue of the milestone is closed and that `make format`, `make lint` and
    `make test` pass on `main`.
 2. Optionally, run the workflow by hand on `main` first (`gh workflow run release.yml`): a dry
    run builds every package and keeps them as the run's artifacts.
@@ -43,20 +43,26 @@ Targets: Linux x86_64 (built on Ubuntu 22.04, glibc 2.35) and Windows x86_64. No
 
 | Asset | Content |
 | --- | --- |
-| `latexo-X.Y.Z-linux-x86_64.tar.gz` | `bin/latexo`, the desktop entry and the icons in a `/usr`-like layout |
-| `latexo_X.Y.Z_amd64.deb`, `latexo-X.Y.Z-1.x86_64.rpm` | built with `nfpm` from `packaging/linux/nfpm.yaml` |
-| `latexo-X.Y.Z-1-x86_64.pkg.tar.zst` | Arch package, written by `package.sh` with `bsdtar` and `zstd` |
-| `latexo-X.Y.Z-x86_64.AppImage` | the same files in an AppImage |
+| `latexo-X.Y.Z-linux-x86_64.tar.gz` | `bin/latexo`, the desktop entry, the icons and `install.sh`, in a `/usr`-like layout |
 | `latexo-X.Y.Z-windows-x86_64-setup.exe` | Inno Setup, **per-user** install, no administrator rights |
 | `latexo-X.Y.Z-windows-x86_64-portable.zip` | `latexo.exe`, `LICENSE` and `NOTICE` |
 | `latest.json`, `SHA256SUMS` | the updater manifest and the checksums |
 
-Locally, on Linux, with `nfpm`, `bsdtar` and `zstd` on the `PATH`: `make dist`.
+There is no deb, rpm, Arch package or AppImage: on Linux the install script puts the tarball under
+`~/.local`, and the in-app updater runs the `install.sh` of the new tarball.
+
+Locally, on Linux: `make dist`, and `make install` installs that same tarball.
+
+## Website
+
+https://latexo.tanis.codes is `site/`, published by the `Website` workflow on GitHub Pages: on every
+push to `main` that touches it, and by the `Release` workflow after a stable release, so its
+download links point at the files of that release. `site/README.md` tells what is in it.
 
 ## Desktop integration
 
-- **Icons:** one master, `packaging/icons/latexo.svg`; the PNGs and `latexo.ico` are generated
-  from it and committed (`packaging/icons/README.md`).
+- **Icons:** two drawings, `packaging/icons/latexo.svg` and `latexo-small.svg`; the PNGs and `latexo.ico` are generated
+  from them and committed (`packaging/icons/README.md`).
 - **Linux:** `codes.tanis.latexo.desktop` (the Wayland `app_id` and X11 `WM_CLASS`), in the
   System and Monitor categories.
 - **Windows:** a Start menu entry with the AppUserModelID `codes.tanis.latexo` and an optional

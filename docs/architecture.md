@@ -19,12 +19,17 @@ The domain model, plain data and plain functions, no IO:
   cannot read is `None` or an empty list, never zero.
 - `history`: `History`, every series (`SeriesKey`) aligned on one ring of times. Entry `i` of
   every series was read at `times[i]`; a series that appears later is padded with `NaN`, and a
-  sample that misses it adds a `NaN`, drawn as a gap. `downsample` reduces a series to the
-  points a chart has room for.
-- `process`: `ProcessInfo`, `ProcessQuery` (sort by any column, filter by owner, search by name
-  or PID) and `tree` (a process and its descendants).
-- `alerts`: `Rule` (metric, threshold, above or below, duration, action) and `Watcher`, which
-  fires a rule once when its condition has held for its duration and rearms it when it clears.
+  sample that misses it adds a `NaN`, drawn as a gap.
+- `process`: `ProcessInfo` and `ProcessQuery`, which turns the processes into the rows of the table:
+  as applications (`app_of` climbs to the last ancestor that is not a launcher), as a tree or as a
+  list, sorted, searched and with the system's left out.
+- `tracks`: the last minute of each process, and whether its memory only grows (a possible leak).
+- `busiest`: the processes that used each resource most, reading by reading and minute by minute.
+- `connections`: `Connection` and the query of the Connections view.
+- `trace`: turns a series into the points a chart has room for, with its gaps.
+- `alerts`: `Rule` (metric, threshold, above or below, duration, action), `Watcher`, which fires a
+  rule once when its condition has held for its duration and rearms it when it clears, and
+  `AlertLog`, what fired, how far it went and how long it lasted.
 - `energy`: `EnergyAccount`, watt hours today and this month, reset when the local day or month
   changes. Gaps over a minute (a suspended laptop) are not counted.
 - `minutes`: the minute history of the long ranges: `Aggregator` turns samples into the average
@@ -35,8 +40,11 @@ The domain model, plain data and plain functions, no IO:
 
 ## latexo-sensors
 
-`Sampler::new` opens the platform handles and takes the first readings; `Sampler::sample`
-returns one `Sample` whose rates cover the time since the previous call.
+`Sampler::new` opens the processor and the memory, so the first values show at once, and
+`Sampler::open_next` opens the rest one part at a time (sensors, processes, graphics cards, the
+slowest). `Sampler::sample` returns one `Sample` whose rates cover the time since the previous call.
+It takes a `Wants`: a lane that is hidden is not read, and the processes are read less often in the
+views that do not list them.
 
 | Reading | Linux | Windows |
 | --- | --- | --- |
@@ -52,10 +60,19 @@ returns one `Sample` whose rates cover the time since the previous call.
 | Package power | `powercap` `intel-rapl:0` (root only on most systems) | none without a driver |
 | Battery | `power_supply` (charge, power, mains) | `starship-battery` |
 | GPUs, usage per process | sysinfo (NVML, Vulkan, `gpu_busy_percent`); without a device reading, the processes' share added up | sysinfo (performance counters) |
-| GPU engines (3D, video, copy) | the DRM `fdinfo` of the processes this user can read, only on the GPU screen | none |
+| GPU engines (3D, video, copy) | the DRM `fdinfo` of the processes this user can read, only while the GPU lane is open | none |
 | Processes | sysinfo; kernel threads left out; names cut at 15 characters take the executable's name | sysinfo |
 
-`end_processes` ends processes by PID: `SIGTERM` on Linux, `TerminateProcess` on Windows.
+What can be done to the machine or asked about it:
+
+| Module | Linux | Windows |
+| --- | --- | --- |
+| `control`: end | `SIGTERM` | `TerminateProcess` |
+| `control`: pause, resume | `SIGSTOP`, `SIGCONT` | none without `unsafe` |
+| `control`: priority | `setpriority`, only root can raise it | PowerShell |
+| `control`: programs that do not respond | none, only the compositor knows | `tasklist` |
+| `connections`: ports and their process | `/proc/net` and `/proc/<pid>/fd` | `netstat -ano` |
+| `files`: who uses a file | `/proc/<pid>` (`fd`, `maps`, `cwd`) | none without `unsafe` |
 
 The `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.
 
@@ -63,21 +80,27 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
 
 - `main.rs`: the command line, the settings, the logger, the language, the theme and the window,
   as ted.
-- `views/root.rs`: `AppView` owns the settings and the `Monitor`. It starts the **sampling
-  thread** (`latexo-sampler`): the thread opens the `Sampler`, sends the `SystemInfo`, then reads
-  the machine, sends the `Sample` through a bounded `async-channel` and sleeps for the rest of the
-  interval. The interval is an `AtomicU64` that Settings updates. A task on the window waits on
-  the channel and pushes each sample into the `Monitor` (history, energy, alerts), then
-  notifies: an idle Latexo redraws once per sample and does nothing else. The sampler stays on
-  its thread because sysinfo's GPU handles are not `Send`.
-- `views/chart.rs`: the chart widget, painted with a `canvas`. One series or two stacked, in four
-  styles (line with its area, bars, steps, dots). Values are bucketed at paint time to at most
-  one point per two pixels, the newest at the right edge.
-- One module per screen: `overview`, `processes` (a `uniform_list`, only the visible rows are
-  built), `resources` (CPU, Memory, Disk, Network, Temperatures, Energy share one layout),
-  `cores`, `gpu` (GPU and Fans), `alerts`, `settings`, `about`.
-- `state/`: settings, monitor, formatting in the active language, navigation, autostart, the
-  updater gate and the tests of the translations.
+- `state/sampling.rs`: the **sampling thread** (`latexo-sampler`). It opens the `Sampler`, sends the
+  `SystemInfo`, then reads the machine, sends the `Sample` through a bounded `async-channel` and
+  sleeps for the rest of the interval. The interval and the `Wants` are shared values the views
+  update. The sampler stays on its thread because sysinfo's GPU handles are not `Send`.
+- `state/monitor.rs`: `Monitor`, what has been read: the history, the minutes, the tracks, the
+  busiest processes, the energy and the alerts.
+- `state/needs.rs`: what the view shown, the lanes and the alert rules need read.
+- `views/root.rs`: `AppView` owns the settings and the `Monitor`. A task on the window waits on the
+  channel, pushes each sample and notifies: an idle Latexo draws once per sample and does nothing
+  else. After three samples without a frame the window is out of sight, and the machine is read
+  every 5 seconds.
+- `views/title_bar.rs`, `views/status_bar.rs`: the views, the search, the ranges and the state.
+- `views/lanes.rs`, `views/open_lane.rs`: the charts, and the lane that is open with its parts.
+- `views/chart.rs`: one chart, painted with a `canvas` in four styles.
+- `views/processes.rs`, `views/process_panel.rs`, `views/connections.rs`, `views/file_users.rs`,
+  `views/alerts.rs`: the other views. The tables are `uniform_list`s: only the visible rows exist.
+- `views/settings.rs`: the Settings modal. `views/palette.rs`: the search of `Ctrl+K`.
+- `views/tray.rs`, `views/tray_icon.rs`, `views/flyout.rs`, `views/pill.rs`: the tray icon with its
+  menu, its picture, its flyout, and the pill.
+- `state/` also has the formatting in the active language, autostart, the updater gate and the tests
+  of the translations.
 
 ## Files Latexo writes
 
@@ -86,6 +109,8 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
 | `settings.toml` | config folder (`~/.config/latexo`, `%APPDATA%\latexo`) | every setting and the alert rules |
 | `energy.toml` | config folder | watt hours today and this month |
 | `history.tsv` | config folder | the average of every series per minute, for 24 h or 7 days (none with "1 h") |
+| `processes.tsv` | config folder | the most active processes of each minute, with "Keep the most active processes" |
+| `alerts.toml` | config folder | the last alerts, with how long they lasted |
 | `window.toml` | config folder | the window size and whether it was maximized |
 | `latexo.log` | `~/.local/state/latexo`, `%LOCALAPPDATA%\Latexo\logs` | the log, rotated at 5 MB, 10 files |
 | `codes.tanis.latexo.desktop` | `~/.config/autostart` (Linux) | only with "Start when I log in" |

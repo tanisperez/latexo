@@ -11,10 +11,11 @@ only adds what is specific to Latexo, and wins where the two differ.
 ## Project
 
 Latexo ("heartbeat" in Galician) is a native system monitor for **Linux and Windows**, written in
-Rust with `gpui` (through `gpui-kit`) and telaio. It shows the CPU and each core, the GPU,
-memory, disks, network, temperatures, fans, power and energy, the processes, and alert rules,
-with charts in four styles. Postino (`~/dev/postino`) is the reference implementation and ted
-(`~/dev/ted`) the closest sibling: copy their skeleton, conventions and patterns, and rename.
+Rust with `gpui` (through `gpui-kit`) and telaio. It draws the CPU, memory, GPU, disks, network,
+temperatures and energy as lanes on one ruler of time, and has views for the processes, the
+connections and the alerts. Postino (`~/dev/postino`) is the reference implementation and ted
+(`~/dev/ted`) and Hórreo (`~/dev/horreo`) the closest siblings: copy their skeleton, conventions and
+patterns, and rename.
 
 **The UI is the product.** It must look as good as the design and stay light: a monitor that
 costs noticeable CPU defeats its purpose.
@@ -25,7 +26,11 @@ Expo/React Native conventions here.
 ## Decisions taken
 
 - Name: **Latexo**. Binary `latexo`, app id `codes.tanis.latexo`, env prefix `LATEXO_`,
-  repository `tanisperez/latexo`, website `latexo.tanis.codes` (not built yet).
+  repository `tanisperez/latexo`.
+- Website: https://latexo.tanis.codes, made from Hórreo's: `site/`, in English. It serves
+  `install.sh`.
+- Downloads (decided on 2026-12-22): on Linux only the tarball with the binary and the install
+  script, no deb, rpm, Arch package or AppImage. On Windows the installer and the portable zip.
 - Platforms: **Linux and Windows only** (decided on 2026-11-25). No macOS build, bundle or
   workflow job; where the shared rules mention macOS, skip it.
 - License: Apache-2.0, as Postino.
@@ -41,8 +46,18 @@ Expo/React Native conventions here.
 - **Sampling runs on a thread of its own** (`latexo-sampler`), not on gpui's background
   executor: sysinfo's GPU handles are not `Send`. It sends one sample per interval through an
   `async-channel`; the interval is an `AtomicU64` the settings update.
-- **Settings inside the window**, as a screen of the side bar, not the usual modal (asked by the
-  user on 2026-11-25). About is a screen too.
+- **Settings is a modal**, as in the other apps (decided on 2026-12-22), with five pages: General,
+  Charts, Reading and history, System and About.
+- **No side bar and no cards.** The views are in the title bar: Charts, Processes, Connections and
+  Alerts. The interface uses telaio's Blue Moon by default; the colors of the charts belong to the
+  data and no theme changes them.
+- **What is not shown is not read** (`state/needs.rs`): a hidden lane costs nothing, unless an alert
+  rule looks at it.
+- Ideas came from Argus (https://github.com/Ray-lea/Argus). It is AGPL-3.0 and Latexo is Apache-2.0:
+  **never copy its code**. Services, startup programs, SMART and AI access were left out on purpose.
+- Limits of each platform, because `unsafe` is forbidden and nothing runs elevated: pausing a process
+  and "who uses a file" are only on Linux, "not responding" is only on Windows, and on Linux only
+  root can raise a priority.
 - Languages of the UI: **English** (source and fallback), **Spanish**, **Galician** and
   **Italian**.
 - History: the last hour in memory, sample by sample (7200 samples, the longest range at 0.5 s),
@@ -56,27 +71,28 @@ Expo/React Native conventions here.
   `energy.toml`, priced with the `energy_price` setting. Nothing is estimated.
 - Alerts: rules in `settings.toml` (`[[alert]]`), checked on every sample by
   `latexo_core::alerts::Watcher`; a rule fires once when its condition holds for its duration
-  and again only after it clears. They show as in-window notifications and in the history of the
-  Alerts screen, and as system notifications (`notify-rust`, which gpui already builds on Linux;
-  toasts on Windows) while the window is not active.
+  and again only after it clears. They show as in-window notifications, in the Alerts view (kept
+  in `alerts.toml`) and as system notifications (`notify-rust`, which gpui already builds on
+  Linux; toasts on Windows) while the window is not active.
 - Tray flyout: a click on the tray icon opens `views/flyout.rs` at the bottom right of the
-  primary display (a layer shell surface on Wayland, a pop-up elsewhere), with the newest alert,
-  a row per resource with a small chart, and Open Latexo and Pill. It closes when it loses the
-  focus or on a second click.
-- Tray icon: a StatusNotifierItem on Linux (`ksni` without tokio, on the zbus and async-io gpui
-  already builds; GNOME needs its AppIndicator extension, and without a watcher the icon is only
-  logged as missing) and `tray-icon` on Windows, driven by the main thread's message loop. Both
-  send the menu choices through a channel the window waits on. Closing the window still quits.
+  primary display (a layer shell surface on Wayland, a pop-up elsewhere). It closes when it loses
+  the focus or on a second click.
+- Tray icon: drawn by `views/tray_icon.rs` from the last readings of the processor, and sent only
+  when the picture changes. A StatusNotifierItem on Linux (`ksni` without tokio, on the zbus and
+  async-io gpui already builds; GNOME needs its AppIndicator extension, and without a watcher the
+  icon is only logged as missing) and `tray-icon` on Windows, driven by the main thread's message
+  loop. Both send the menu choices through a channel the window waits on. Closing the window still
+  quits.
 - Floating pill: `views/pill.rs`, a layer shell overlay on Wayland, an always-on-top pop-up
   dragged by its logo on Windows and X11.
-- Keyboard: `Ctrl+F` (search the processes), `Up`/`Down` (move the selection) and `Delete` (end
-  the selected process), both only on the Processes screen, `Ctrl+,` (Settings), in
-  `actions.rs`.
+- Keyboard: `Ctrl+K` (the palette: processes, views, lanes and actions), `Ctrl+F` (the search of the
+  table shown), `Up`/`Down` (move the selection) and `Delete` (end the selected process), both only
+  in Processes, `Escape` (back), `Ctrl+,` (Settings), in `actions.rs`.
 - Start with the session: an XDG autostart entry on Linux, an `HKCU\...\Run` value written with
   `reg.exe` on Windows (no registry crate, no `unsafe`).
 - Design: the prototype lives in a claude.ai Artifact (Design canvas),
-  https://claude.ai/artifact/0cb8a17c-326b-4bd6-a813-e8d2f0e6212a (all screens in light and
-  dark, the four core views, the chart styles, the tray and the floating pill). UI changes are
+  https://claude.ai/artifact/BBz9jnvQ18edWBrTdvJwki (every view in light and dark, the open lanes,
+  the chart styles, the settings, the tray, the pill and the icon). UI changes are
   designed there first; read its pages with the Artifact tool, never a local copy.
 
 ## Pending decisions (ask before choosing)
@@ -86,9 +102,9 @@ Expo/React Native conventions here.
   estimated today.
 - **Windows sensors beyond sysinfo** (CPU package power, fans, more temperatures) need a kernel
   driver such as the one of LibreHardwareMonitor. Not planned without the user.
-- **Running elevated** to read root-only counters (RAPL on Linux): not done; the Sensors section
-  of Settings explains it.
-- Website, user docs and package repositories: copy Postino's `site/` when the user asks.
+- **Running elevated** to read root-only counters (RAPL on Linux): not done; Settings
+  explains it.
+- **Code signing on Windows**, and an AUR package.
 
 ## Architecture
 
@@ -104,24 +120,25 @@ latexo-app ──> latexo-sensors ──> latexo-core
 
 - `latexo-core`: the domain model, no IO and no gpui. `Sample` (one reading of the whole
   machine), `History` (every series aligned on one ring of times, `NaN` for gaps), the minute
-  history (`minutes`: averages per minute, gaps, the `history.tsv` text format), the process
-  query (sort, filter, search, process tree), the alert rules and their `Watcher`, the energy
-  account and the units.
+  history (`minutes`: averages per minute, gaps, the `history.tsv` text format), the processes as
+  rows (`process`), their last minute (`tracks`), the busiest ones (`busiest`), the connections, the
+  alert rules, their `Watcher` and `AlertLog`, the energy account and the units.
 - `latexo-sensors`: reads the machine. `Sampler::new` opens the handles, `Sampler::sample`
   returns one `Sample` with rates over the time since the previous call. `linux` holds the `/sys`
   readers (each takes the root folder, so tests use fixtures), `classify` groups sensors by their
-  label. `end_processes` ends processes (SIGTERM on Linux, TerminateProcess on Windows). The
+  label, `control` ends, pauses and gives priority to processes, `connections` reads the ports and
+  `files` who uses a file. The
   `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.
 - `latexo-cli`: `-h/--help`, `-V/--version`, `IDENTITY`, `build.rs` with the commit, as
   `ted-cli`, without paths (Latexo opens no files).
 - `latexo-app`: the gpui binary (`latexo`).
-  - `state/`: settings, the `Monitor` (info, newest sample, history, energy, alert log), value
-    formatting in the active language, navigation, autostart, the updater gate, locale tests.
-  - `theme/`: telaio's default tokens (the design uses them unchanged), `LatexoColors` (the
-    translucent second series, the empty dot, the temperature colors) and `metrics`.
-  - `views/`: `root` (title bar, side bar, header, sampling), `chart` (the domain chart widget,
-    painted with `canvas`), `charts` (how screens build charts), one module per screen and
-    `widgets` (card, rows, legend, badges).
+  - `state/`: settings, the sampling thread, the `Monitor` (everything that has been read), `needs`
+    (what has to be read), value formatting in the active language, navigation, autostart, the
+    updater gate, locale tests.
+  - `theme/`: telaio's themes, `LatexoColors` (the colors of the data) and `metrics`.
+  - `views/`: `root`, `title_bar` and `status_bar`; `lanes`, `open_lane` and `chart` (the charts);
+    `processes`, `process_panel`, `connections`, `file_users` and `alerts`; `settings`, `palette`,
+    `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).
 
 Everything except `latexo-app` is testable with `cargo test`, with no window and no GPU.
 
@@ -133,29 +150,29 @@ Everything except `latexo-app` is testable with `cargo test`, with no window and
   The sampling thread sleeps between samples; the UI task sleeps on the channel. Charts never
   draw more points than pixels (`views/chart.rs` buckets at paint time).
 - **Never a made up value**: a reading the platform does not give is `None` and shows as "Not
-  available" or is left out, with a note that explains why when it helps (Fans on Windows, the
-  package power on Linux).
+  available" or is left out, with a note that explains why when it helps (the package power).
+- A change the user sees updates `site/docs-src/pages/` in the same commit, and `make docs` passes.
 - New strings go to `crates/latexo-app/locales/<area>.yml` in the four languages at once.
 
 ## Testing and debug hooks
 
 - Unit tests in every crate; `/sys` readers with fixtures in a temporary folder.
 - Visual checks in the headless sway of the shared rules (section 17), with isolated
-  `XDG_CONFIG_HOME` and `XDG_STATE_HOME`. The window opens at 1280x760 in the 1600x1000 output;
-  the side bar entries are at x 230.
+  `XDG_CONFIG_HOME` and `XDG_STATE_HOME`. The window opens at 1280x800 in the 1600x1000 output.
+- In a test that ends or pauses a process, use one of its own with a name nobody else has.
 - Windows: cross-build with `cargo xwin build --release --target x86_64-pc-windows-msvc -p
   latexo-app` (an isolated rustup, see the Windows VM notes in Postino's memory) into
   `target/xwin`, copy `latexo.exe` to the `windows11` VM and run it there.
-- Debug hooks, read once at startup: `LATEXO_LOG=<level>`, `LATEXO_OPEN=<screen>` (`overview`,
-  `processes`, `cpu`, `cores`, `gpu`, `memory`, `disk`, `network`, `temperatures`, `fans`,
-  `energy`, `alerts`, `settings`, `about`, or `flyout` for the tray flyout over the
-  Overview), `LATEXO_UPDATE_URL` (updater manifest).
+- Debug hooks, read once at startup: `LATEXO_LOG=<level>`, `LATEXO_UPDATE_URL` (updater manifest)
+  and `LATEXO_OPEN=<view>`: `charts`, `processes`, `connections`, `alerts`, a lane open in the charts
+  (`cpu`, `memory`, `gpu`, `disk`, `network`, `temperature`, `energy`), `settings`,
+  `settings-charts`, `settings-reading`, `settings-system`, `about` or `flyout`.
 
 ## Working rules
 
 - Git remote `origin` is `tanisperez/latexo`. Commits are fine; never `git push` unless the user
   says so explicitly. Commit messages, issues and pull requests in English.
-- Work is tracked in the GitHub milestone of each version (`gh issue list --milestone 0.1.0`).
+- Work is tracked in the GitHub milestone of each version (`gh issue list --milestone X.Y.Z`).
   Complex issues go on a branch.
 - Keep changes small and traceable to the request. Do not refactor unrelated code.
 - Run `make format`, `make lint` and `make test` before considering a task done.
@@ -167,4 +184,4 @@ Everything except `latexo-app` is testable with `cargo test`, with no window and
 ## Commands
 
 See `make help`. Main targets: `run`, `build`, `release`, `check`, `lint`, `format`, `test`,
-`dist`, `install`.
+`dist`, `install`, `docs`, `site`, `screenshots`.
