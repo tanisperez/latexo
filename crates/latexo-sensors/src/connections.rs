@@ -2,10 +2,12 @@
 //! on Linux, the `netstat` every Windows has. Only what listens and what is connected: a
 //! connection being opened or closed is gone before anyone reads its row.
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 use std::collections::HashMap;
-use std::net::{IpAddr, SocketAddr};
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
+use std::net::IpAddr;
+use std::net::SocketAddr;
+#[cfg(target_os = "linux")]
 use std::path::Path;
 
 use latexo_core::connections::{Connection, Protocol};
@@ -52,7 +54,7 @@ fn other_side(address: SocketAddr) -> Option<SocketAddr> {
     (address.port() != 0).then(|| plain(address))
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn linux(proc: &Path) -> Vec<Connection> {
     // The sockets by inode; the processes that hold them are looked up after.
     let mut sockets: HashMap<u64, Connection> = HashMap::new();
@@ -99,7 +101,7 @@ fn linux(proc: &Path) -> Vec<Connection> {
 }
 
 /// One line of a table of `/proc/net`: the inode of the socket and its connection.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn socket(line: &str, protocol: Protocol) -> Option<(u64, Connection)> {
     const ESTABLISHED: &str = "01";
     const LISTEN: &str = "0A";
@@ -123,7 +125,7 @@ fn socket(line: &str, protocol: Protocol) -> Option<(u64, Connection)> {
 }
 
 /// An address of `/proc/net`: groups of 32 bits in the order of the processor, then the port.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn address(text: &str) -> Option<SocketAddr> {
     let (ip, port) = text.split_once(':')?;
     let port = u16::from_str_radix(port, 16).ok()?;
@@ -185,7 +187,7 @@ mod tests {
         )
     }
 
-    #[cfg(all(unix, target_endian = "little"))]
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_tables_of_linux_are_joined_with_the_open_files() {
         let proc = std::env::temp_dir().join(format!("latexo-connections-{}", std::process::id()));
