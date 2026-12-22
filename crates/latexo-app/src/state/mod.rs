@@ -7,6 +7,7 @@ pub mod lane;
 pub mod locale;
 pub mod monitor;
 pub mod nav;
+pub mod needs;
 pub mod notify;
 pub mod readings;
 pub mod sampling;

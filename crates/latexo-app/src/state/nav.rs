@@ -12,23 +12,11 @@ pub enum Screen {
     Processes,
     /// Alert rules and their history.
     Alerts,
-    /// Settings, inside the window.
-    Settings,
-    /// About Latexo.
-    About,
 }
 
 impl Screen {
-    /// The views of the title bar.
-    pub const NAV: [Screen; 3] = [Screen::Charts, Screen::Processes, Screen::Alerts];
-    /// Every view.
-    const ALL: [Screen; 5] = [
-        Screen::Charts,
-        Screen::Processes,
-        Screen::Alerts,
-        Screen::Settings,
-        Screen::About,
-    ];
+    /// Every view, in the order of the title bar.
+    pub const ALL: [Screen; 3] = [Screen::Charts, Screen::Processes, Screen::Alerts];
 
     /// The name used by the debug hook and in the logs.
     pub fn code(self) -> &'static str {
@@ -36,8 +24,6 @@ impl Screen {
             Screen::Charts => "charts",
             Screen::Processes => "processes",
             Screen::Alerts => "alerts",
-            Screen::Settings => "settings",
-            Screen::About => "about",
         }
     }
 
@@ -46,6 +32,49 @@ impl Screen {
         let code = code.trim().to_ascii_lowercase();
         Self::ALL.into_iter().find(|screen| screen.code() == code)
     }
+}
+
+/// One category of the Settings modal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SettingsCategory {
+    /// The appearance and the language.
+    #[default]
+    General,
+    /// The style and the lanes.
+    Charts,
+    /// The interval and the history.
+    Reading,
+    /// The start, the tray and the notifications.
+    System,
+    /// About Latexo.
+    About,
+}
+
+impl SettingsCategory {
+    /// Every category, from top to bottom.
+    pub const ALL: [SettingsCategory; 5] = [
+        SettingsCategory::General,
+        SettingsCategory::Charts,
+        SettingsCategory::Reading,
+        SettingsCategory::System,
+        SettingsCategory::About,
+    ];
+
+    fn parse(code: &str) -> Option<Self> {
+        Some(match code.trim().to_ascii_lowercase().as_str() {
+            "settings" => SettingsCategory::General,
+            "settings-charts" => SettingsCategory::Charts,
+            "settings-reading" => SettingsCategory::Reading,
+            "settings-system" => SettingsCategory::System,
+            "about" => SettingsCategory::About,
+            _ => return None,
+        })
+    }
+}
+
+/// The category of the `LATEXO_OPEN` debug hook, which starts with the Settings modal open.
+pub fn startup_settings() -> Option<SettingsCategory> {
+    SettingsCategory::parse(&std::env::var("LATEXO_OPEN").ok()?)
 }
 
 /// The lane of the `LATEXO_OPEN` debug hook, which starts open in the charts.
@@ -57,7 +86,8 @@ pub fn startup_lane() -> Option<Lane> {
 pub fn startup_screen() -> Option<Screen> {
     let value = std::env::var("LATEXO_OPEN").ok()?;
     let screen = Screen::parse(&value);
-    if screen.is_none() && startup_lane().is_none() && !opens_flyout() {
+    let known = startup_lane().is_some() || startup_settings().is_some() || opens_flyout();
+    if screen.is_none() && !known {
         log::warn!("ignoring LATEXO_OPEN={value:?}: not a view");
     }
     screen

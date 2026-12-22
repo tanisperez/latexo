@@ -211,7 +211,12 @@ impl Plot {
         let height = f32::from(bounds.size.height);
         let base = half.base() * height;
         let color = self.color.opacity(if second { BARS_SECOND } else { 1.0 });
-        let width = CHART_BAR.min(f32::from(bounds.size.width) / CHART_COLUMNS as f32 * 0.8);
+        let step = runs
+            .iter()
+            .flat_map(|run| run.windows(2))
+            .map(|pair| pair[1].0 - pair[0].0)
+            .fold(1.0, f32::min);
+        let width = CHART_BAR.min(f32::from(bounds.size.width) * step * 0.8);
         let mut quad = |x: f32, top: f32, bottom: f32, color: Hsla| {
             window.paint_quad(fill(
                 Bounds::new(

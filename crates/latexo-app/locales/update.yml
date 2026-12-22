@@ -10,3 +10,8 @@ _version: 2
   es: "Comprobar ahora"
   gl: "Comprobar agora"
   it: "Controlla ora"
+"update.look":
+  en: "Updates"
+  es: "Actualizaciones"
+  gl: "Actualizacións"
+  it: "Aggiornamenti"

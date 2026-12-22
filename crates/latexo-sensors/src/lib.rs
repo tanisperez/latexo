@@ -110,6 +110,17 @@ pub struct Wants {
     pub power: bool,
 }
 
+impl Wants {
+    /// Whether a sample needs `part` open.
+    pub fn needs(self, part: Part) -> bool {
+        match part {
+            Part::Sensors => self.sensors || self.power,
+            Part::Processes => true,
+            Part::Gpu => self.gpu,
+        }
+    }
+}
+
 impl Default for Wants {
     fn default() -> Self {
         Self {
@@ -206,9 +217,10 @@ impl Sampler {
         Ok(sampler)
     }
 
-    /// Opens the next part, and returns it. `None` once everything is open.
-    pub fn open_next(&mut self) -> Option<Part> {
-        let part = self.pending.pop_front()?;
+    /// Opens the next part that `wants` needs, and returns it. `None` once they all are open.
+    pub fn open_next(&mut self, wants: Wants) -> Option<Part> {
+        let next = self.pending.iter().position(|part| wants.needs(*part))?;
+        let part = self.pending.remove(next)?;
         match part {
             Part::Sensors => {
                 self.components = optional("sensors", Components::new_with_refreshed_list());
@@ -233,6 +245,11 @@ impl Sampler {
             Part::Gpu => self.gpus = optional("GPUs", Gpus::new_with_refreshed_list()),
         }
         Some(part)
+    }
+
+    /// Whether everything `wants` needs is open.
+    pub fn is_open(&self, wants: Wants) -> bool {
+        !self.pending.iter().any(|part| wants.needs(*part))
     }
 
     /// Whether `part` is not open yet, so the app can tell "looking for it" from "not there".

@@ -10,19 +10,19 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use latexo_core::process::ProcessQuery;
 use latexo_core::{Range, Sample};
-use latexo_sensors::Wants;
 use rust_i18n::t;
 use telaio_ui::components::ScrollbarOverlay;
 
-use crate::state::lane::Lane;
 use crate::state::monitor::{AlertEvent, Monitor};
 use crate::state::nav::Screen;
+use crate::state::needs::needs;
 use crate::state::sampling::{Message, Sampling};
-use crate::state::settings::{ChartStyle, Settings, ThemeChoice, save_settings};
+use crate::state::settings::{Settings, ThemeChoice, save_settings};
 use crate::theme::PaletteExt;
 use crate::theme::metrics::{CONTENT_PADDING_X, CONTENT_PADDING_Y, GAP, TEXT_BASE};
 
 use super::lanes::LanesState;
+use super::settings::SettingsPage;
 
 /// The window's root view.
 pub struct AppView {
@@ -50,6 +50,10 @@ pub struct AppView {
     pub flyout: Option<AnyWindowHandle>,
     /// The tray icon, while it is shown.
     pub tray: Option<super::tray::TrayIcon>,
+    /// The Settings modal, while it is open.
+    pub(super) settings_page: SettingsPage,
+    /// The samples since the last frame: a window out of sight is not asked for any.
+    undrawn: u32,
     content_scroll: ScrollHandle,
     focus_handle: FocusHandle,
     sampling: Sampling,
@@ -91,6 +95,8 @@ impl AppView {
             pill: None,
             tray: None,
             flyout: None,
+            settings_page: SettingsPage::default(),
+            undrawn: 0,
             content_scroll: ScrollHandle::new(),
             focus_handle: cx.focus_handle(),
             sampling,
@@ -98,7 +104,6 @@ impl AppView {
             _subscriptions: vec![subscription],
         };
         view.open_lane(crate::state::nav::startup_lane(), cx);
-        view.update_wants();
         view.focus_handle.focus(window, cx);
         view._samples = view.receive_samples(started, window, cx);
         if view.settings.floating_pill {
@@ -109,6 +114,12 @@ impl AppView {
         }
         if crate::state::nav::opens_flyout() {
             view.toggle_flyout(window, cx);
+        }
+        if let Some(category) = crate::state::nav::startup_settings() {
+            // The dialogs belong to the window's root, which exists after this view does.
+            cx.on_next_frame(window, move |view, window, cx| {
+                view.open_settings(Some(category), window, cx)
+            });
         }
         view
     }
@@ -156,7 +167,20 @@ impl AppView {
         })
     }
 
+    /// How often the machine has to be read: less while no chart is in sight.
+    fn update_interval(&self) {
+        let interval = self.settings.interval.secs();
+        let watched = self.undrawn < HIDDEN_AFTER || self.pill.is_some() || self.flyout.is_some();
+        self.sampling
+            .set_interval(match watched || !self.settings.slow_when_hidden {
+                true => interval,
+                false => interval.max(HIDDEN_INTERVAL),
+            });
+    }
+
     fn push_sample(&mut self, sample: Sample, window: &mut Window, cx: &mut Context<Self>) {
+        self.undrawn = self.undrawn.saturating_add(1);
+        self.update_interval();
         let fired = self.monitor.push(sample, &self.settings.alerts);
         for event in fired {
             log::info!(
@@ -168,7 +192,7 @@ impl AppView {
             if event.rule.action == latexo_core::alerts::AlertAction::Notify {
                 let text = self.alert_text(&event);
                 // Out of sight (minimized, behind other windows), the system shows it too.
-                if !window.is_window_active() {
+                if self.settings.system_notifications && !window.is_window_active() {
                     crate::state::notify::send(
                         t!("alerts.notification_title").into_owned(),
                         text.clone(),
@@ -200,7 +224,13 @@ impl AppView {
         self.monitor
             .set_keep_processes(self.settings.keep_processes);
         save_settings(&self.settings);
-        self.sampling.set_interval(self.settings.interval.secs());
+        self.update_interval();
+        if let Some(lane) = self.lanes.open()
+            && self.settings.hidden_lanes.contains(&lane)
+        {
+            self.open_lane(None, cx);
+        }
+        self.update_wants();
         telaio_app::logging::set_level(self.settings.log_level.to_filter());
         let language = crate::state::locale::resolve(self.settings.language);
         crate::state::locale::apply(language);
@@ -244,16 +274,8 @@ impl AppView {
 
     /// Tells the sampling thread what the view shown needs.
     pub(super) fn update_wants(&self) {
-        let wants = Wants {
-            processes_every: match self.screen {
-                Screen::Processes => 0.0,
-                Screen::Charts => PROCESSES_WITH_CHARTS,
-                _ => PROCESSES_HIDDEN,
-            },
-            gpu_engines: self.screen == Screen::Charts && self.lanes.open() == Some(Lane::Gpu),
-            ..Wants::default()
-        };
-        self.sampling.set_wants(wants);
+        self.sampling
+            .set_wants(needs(&self.settings, self.screen, self.lanes.open()));
     }
 
     /// The chart range of the settings.
@@ -282,6 +304,8 @@ impl AppView {
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         log::trace!("render root, view {}", self.screen.code());
+        self.undrawn = 0;
+        self.update_interval();
         let palette = cx.palette();
         let content = match self.screen {
             Screen::Charts => self.render_charts(window, cx),
@@ -294,8 +318,6 @@ impl Render for AppView {
                 .child(self.render_processes(&palette, window, cx))
                 .into_any_element(),
             Screen::Alerts => self.scrolling(self.render_alerts(&palette, cx)),
-            Screen::Settings => self.scrolling(self.render_settings(&palette, window, cx)),
-            Screen::About => self.scrolling(self.render_about(&palette, cx)),
         };
         v_flex()
             .size_full()
@@ -326,8 +348,8 @@ impl Render for AppView {
                 view.move_selection(1, cx);
             }))
             .on_action(
-                cx.listener(|view, _: &crate::actions::OpenSettings, _, cx| {
-                    view.show(Screen::Settings, cx);
+                cx.listener(|view, _: &crate::actions::OpenSettings, window, cx| {
+                    view.open_settings(None, window, cx);
                 }),
             )
             .on_action(cx.listener(|view, _: &crate::actions::Back, _, cx| {
@@ -368,18 +390,7 @@ impl AppView {
     }
 }
 
-/// The name of a chart style.
-pub fn chart_style_label(style: ChartStyle) -> String {
-    match style {
-        ChartStyle::Line => t!("charts.line"),
-        ChartStyle::Bars => t!("charts.bars"),
-        ChartStyle::Steps => t!("charts.steps"),
-        ChartStyle::Dots => t!("charts.dots"),
-    }
-    .into_owned()
-}
-
-/// How often the processes are read, in seconds: with the charts, which only name the most active
-/// ones, and without anything that shows them.
-const PROCESSES_WITH_CHARTS: f64 = 2.0;
-const PROCESSES_HIDDEN: f64 = 10.0;
+/// The samples in a row without a frame after which the window is out of sight.
+const HIDDEN_AFTER: u32 = 3;
+/// The least time between two samples then, in seconds.
+const HIDDEN_INTERVAL: f64 = 5.0;

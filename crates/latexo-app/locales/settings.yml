@@ -1,45 +1,50 @@
 # The settings area. Glossary and rules: docs/i18n.md
 _version: 2
-"settings.sampling":
-  en: "Sampling"
-  es: "Muestreo"
-  gl: "Mostraxe"
-  it: "Campionamento"
-"settings.interval":
-  en: "Sampling interval"
-  es: "Intervalo de muestreo"
-  gl: "Intervalo de mostraxe"
-  it: "Intervallo di campionamento"
-"settings.interval_description":
-  en: "Less time, more CPU"
-  es: "Menos tiempo, más gasto de CPU"
-  gl: "Menos tempo, máis gasto de CPU"
-  it: "Meno tempo, più CPU"
-"settings.history_keep":
-  en: "History kept"
-  es: "Historial conservado"
-  gl: "Historial conservado"
-  it: "Cronologia conservata"
-"settings.history_keep_description":
-  en: "Minute averages, saved on this computer"
-  es: "Medias por minuto, guardadas en este equipo"
-  gl: "Medias por minuto, gardadas neste equipo"
-  it: "Medie al minuto, salvate su questo computer"
-"settings.week":
-  en: "7 days"
-  es: "7 días"
-  gl: "7 días"
-  it: "7 giorni"
-"settings.appearance":
-  en: "Appearance"
-  es: "Apariencia"
-  gl: "Aparencia"
-  it: "Aspetto"
+"settings.category.general":
+  en: "General"
+  es: "General"
+  gl: "Xeral"
+  it: "Generale"
+"settings.category.reading":
+  en: "Reading and history"
+  es: "Lectura e historial"
+  gl: "Lectura e historial"
+  it: "Lettura e cronologia"
+"settings.category.system":
+  en: "System"
+  es: "Sistema"
+  gl: "Sistema"
+  it: "Sistema"
+"settings.category.about":
+  en: "About"
+  es: "Acerca de"
+  gl: "Acerca de"
+  it: "Informazioni"
+"settings.saved_in":
+  en: "Saved in"
+  es: "Se guardan en"
+  gl: "Gárdanse en"
+  it: "Salvate in"
+"settings.applied":
+  en: "Changes apply at once."
+  es: "Los cambios se aplican al momento."
+  gl: "Os cambios aplícanse ao momento."
+  it: "Le modifiche si applicano subito."
+"settings.reset":
+  en: "Reset"
+  es: "Restablecer"
+  gl: "Restablecer"
+  it: "Ripristina"
 "settings.theme":
-  en: "Theme"
-  es: "Tema"
-  gl: "Tema"
-  it: "Tema"
+  en: "Appearance"
+  es: "Aspecto"
+  gl: "Aspecto"
+  it: "Aspetto"
+"settings.theme_detail":
+  en: "With System, it changes with the desktop."
+  es: "Con Sistema, cambia a la vez que el escritorio."
+  gl: "Con Sistema, cambia á vez que o escritorio."
+  it: "Con Sistema, cambia insieme al desktop."
 "settings.theme_system":
   en: "System"
   es: "Sistema"
@@ -55,151 +60,126 @@ _version: 2
   es: "Oscuro"
   gl: "Escuro"
   it: "Scuro"
+"settings.color_theme":
+  en: "Interface color"
+  es: "Color de la interfaz"
+  gl: "Cor da interface"
+  it: "Colore dell'interfaccia"
+"settings.color_theme_detail":
+  en: "The colors of the charts do not change."
+  es: "Los colores de las gráficas no cambian."
+  gl: "As cores das gráficas non cambian."
+  it: "I colori dei grafici non cambiano."
 "settings.language":
   en: "Language"
   es: "Idioma"
   gl: "Idioma"
   it: "Lingua"
+"settings.language_detail":
+  en: "Automatic uses the one of the system."
+  es: "Automático usa el del sistema."
+  gl: "Automático usa o do sistema."
+  it: "Automatico usa quella del sistema."
 "settings.language_auto":
-  en: "Auto"
-  es: "Auto"
-  gl: "Auto"
-  it: "Auto"
-"settings.chart_style":
-  en: "Chart style"
-  es: "Estilo de gráfica"
-  gl: "Estilo de gráfica"
-  it: "Stile dei grafici"
+  en: "Automatic"
+  es: "Automático"
+  gl: "Automático"
+  it: "Automatico"
 "settings.temperature":
-  en: "Temperature"
-  es: "Temperatura"
-  gl: "Temperatura"
-  it: "Temperatura"
-"settings.energy":
-  en: "Energy"
-  es: "Energía"
-  gl: "Enerxía"
-  it: "Energia"
-"settings.price":
-  en: "Price of a kWh"
-  es: "Precio del kWh"
-  gl: "Prezo do kWh"
-  it: "Prezzo del kWh"
-"settings.price_description":
-  en: "To work out the cost"
-  es: "Para calcular el coste"
-  gl: "Para calcular o custo"
-  it: "Per calcolare il costo"
-"settings.startup":
-  en: "Startup"
-  es: "Arranque"
-  gl: "Arranque"
-  it: "Avvio"
-"settings.start_with_windows":
-  en: "Start with Windows"
-  es: "Iniciar con Windows"
-  gl: "Iniciar con Windows"
-  it: "Avvia con Windows"
-"settings.start_with_session":
-  en: "Start when I log in"
-  es: "Iniciar al entrar en la sesión"
-  gl: "Iniciar ao entrar na sesión"
-  it: "Avvia all'accesso"
-"settings.tray_icon":
-  en: "Icon in the tray"
-  es: "Icono en la bandeja"
-  gl: "Icona na bandexa"
-  it: "Icona nell'area di notifica"
-"settings.tray_icon_description":
-  en: "Opens Latexo, the floating pill or quits"
-  es: "Abre Latexo, la pastilla flotante o sale"
-  gl: "Abre Latexo, a pastilla flotante ou sae"
-  it: "Apre Latexo, la pillola fluttuante o esce"
-"settings.floating_pill":
-  en: "Floating pill"
-  es: "Pastilla flotante"
-  gl: "Pastilla flotante"
-  it: "Pillola fluttuante"
-"settings.floating_pill_description":
-  en: "Always visible above the windows; double click opens Latexo"
-  es: "Siempre visible sobre las ventanas; doble clic abre Latexo"
-  gl: "Sempre visible sobre as xanelas; dobre clic abre Latexo"
-  it: "Sempre visibile sopra le finestre; doppio clic apre Latexo"
-"settings.pill_failed":
-  en: "This desktop cannot show the floating pill: %{error}"
-  es: "Este escritorio no puede mostrar la pastilla flotante: %{error}"
-  gl: "Este escritorio non pode amosar a pastilla flotante: %{error}"
-  it: "Questo desktop non può mostrare la pillola fluttuante: %{error}"
-"settings.startup_failed":
-  en: "Could not change the start: %{error}"
-  es: "No se ha podido cambiar el arranque: %{error}"
-  gl: "Non se puido cambiar o arranque: %{error}"
-  it: "Impossibile cambiare l'avvio: %{error}"
-"settings.sensors":
-  en: "Sensors and permissions"
-  es: "Sensores y permisos"
-  gl: "Sensores e permisos"
-  it: "Sensori e permessi"
-"settings.sensor_temperatures":
-  en: "Temperatures"
-  es: "Temperaturas"
-  gl: "Temperaturas"
-  it: "Temperature"
-"settings.sensor_fans":
-  en: "Fans"
-  es: "Ventiladores"
-  gl: "Ventiladores"
-  it: "Ventole"
-"settings.sensor_cpu_power":
-  en: "CPU power"
-  es: "Consumo de la CPU"
-  gl: "Consumo da CPU"
-  it: "Potenza della CPU"
-"settings.sensor_gpu":
-  en: "GPU usage"
-  es: "Uso de la GPU"
-  gl: "Uso da GPU"
-  it: "Uso della GPU"
-"settings.sensor_battery":
-  en: "Battery"
-  es: "Batería"
-  gl: "Batería"
-  it: "Batteria"
-"settings.available":
-  en: "Available"
-  es: "Disponible"
-  gl: "Dispoñible"
-  it: "Disponibile"
-"settings.not_available":
-  en: "Not available"
-  es: "No disponible"
-  gl: "Non dispoñible"
-  it: "Non disponibile"
-"settings.needs_admin":
-  en: "Needs administrator"
-  es: "Necesita administrador"
-  gl: "Precisa administrador"
-  it: "Richiede amministratore"
-"settings.data":
-  en: "Data"
-  es: "Datos"
-  gl: "Datos"
-  it: "Dati"
+  en: "Temperatures in"
+  es: "Temperaturas en"
+  gl: "Temperaturas en"
+  it: "Temperature in"
+"settings.chart_style":
+  en: "Style"
+  es: "Estilo"
+  gl: "Estilo"
+  it: "Stile"
+"settings.chart_style_detail":
+  en: "For every chart, also the ones of the tray."
+  es: "Vale para todas las gráficas, también las de la bandeja."
+  gl: "Vale para todas as gráficas, tamén as da bandexa."
+  it: "Per tutti i grafici, anche quelli dell'area di notifica."
+"settings.lanes":
+  en: "Lanes"
+  es: "Carriles"
+  gl: "Carrís"
+  it: "Corsie"
+"settings.lanes_detail":
+  en: "The ones shown and their order: drag them. A hidden one is not read either, so Latexo uses less."
+  es: "Los que se ven y su orden: se arrastran. Uno oculto tampoco se lee, así Latexo gasta menos."
+  gl: "Os que se ven e a súa orde: arrástranse. Un oculto tampouco se le, así Latexo gasta menos."
+  it: "Quelle mostrate e il loro ordine: si trascinano. Una nascosta non viene nemmeno letta, così Latexo consuma meno."
+"settings.interval":
+  en: "Read every"
+  es: "Leer cada"
+  gl: "Ler cada"
+  it: "Leggi ogni"
+"settings.interval_detail":
+  en: "The more often, the more Latexo uses."
+  es: "Cuanto más seguido, más gasta Latexo."
+  gl: "Canto máis seguido, máis gasta Latexo."
+  it: "Più spesso legge, più Latexo consuma."
+"settings.slow_when_hidden":
+  en: "Read less with the window hidden"
+  es: "Leer menos con la ventana oculta"
+  gl: "Ler menos coa xanela oculta"
+  it: "Leggi meno con la finestra nascosta"
+"settings.slow_when_hidden_detail":
+  en: "Once every 5 s while no chart is in sight."
+  es: "Una lectura cada 5 s mientras no se ve ninguna gráfica."
+  gl: "Unha lectura cada 5 s mentres non se ve ningunha gráfica."
+  it: "Una lettura ogni 5 s finché non si vede nessun grafico."
+"settings.history_keep":
+  en: "Keep the history"
+  es: "Guardar el historial"
+  gl: "Gardar o historial"
+  it: "Conserva la cronologia"
+"settings.history_keep_detail":
+  en: "The average of each minute, on this computer."
+  es: "La media de cada minuto, en este equipo."
+  gl: "A media de cada minuto, neste equipo."
+  it: "La media di ogni minuto, su questo computer."
+"settings.hour":
+  en: "1 hour"
+  es: "1 hora"
+  gl: "1 hora"
+  it: "1 ora"
+"settings.day":
+  en: "24 hours"
+  es: "24 horas"
+  gl: "24 horas"
+  it: "24 ore"
+"settings.week":
+  en: "7 days"
+  es: "7 días"
+  gl: "7 días"
+  it: "7 giorni"
+"settings.keep_processes":
+  en: "Keep the most active processes"
+  es: "Guardar los procesos más activos"
+  gl: "Gardar os procesos máis activos"
+  it: "Conserva i processi più attivi"
+"settings.keep_processes_detail":
+  en: "The first five of each resource, to know what was going on at each moment."
+  es: "Los cinco primeros de cada recurso, para saber qué pasaba en cada momento."
+  gl: "Os cinco primeiros de cada recurso, para saber que pasaba en cada momento."
+  it: "I primi cinco di ogni risorsa, per sapere cosa succedeva in ogni momento."
 "settings.export":
   en: "Export"
   es: "Exportar"
   gl: "Exportar"
   it: "Esporta"
-"settings.export_label":
-  en: "Export history"
-  es: "Exportar historial"
-  gl: "Exportar historial"
-  it: "Esporta cronologia"
-"settings.export_description":
-  en: "CSV file with every series of the last hour"
-  es: "Archivo CSV con todas las series de la última hora"
-  gl: "Ficheiro CSV con todas as series da última hora"
-  it: "File CSV con tutte le serie dell'ultima ora"
+"settings.export_detail":
+  en: "The last hour, reading by reading."
+  es: "La última hora, lectura a lectura."
+  gl: "A última hora, lectura a lectura."
+  it: "L'ultima ora, lettura per lettura."
+"settings.export_button":
+  en: "Save CSV"
+  es: "Guardar CSV"
+  gl: "Gardar CSV"
+  it: "Salva CSV"
 "settings.exported":
   en: "History saved to %{path}"
   es: "Historial guardado en %{path}"
@@ -211,35 +191,80 @@ _version: 2
   gl: "Non se puido gardar o historial: %{error}"
   it: "Impossibile salvare la cronologia: %{error}"
 "settings.clear":
+  en: "Clear the history"
+  es: "Borrar el historial"
+  gl: "Borrar o historial"
+  it: "Cancella la cronologia"
+"settings.clear_detail":
+  en: "The charts start again, the saved days included."
+  es: "Las gráficas empiezan de nuevo, también los días guardados."
+  gl: "As gráficas comezan de novo, tamén os días gardados."
+  it: "I grafici ricominciano, compresi i giorni salvati."
+"settings.clear_button":
   en: "Clear"
   es: "Borrar"
   gl: "Borrar"
   it: "Cancella"
-"settings.clear_label":
-  en: "Clear history"
-  es: "Borrar historial"
-  gl: "Borrar historial"
-  it: "Cancella cronologia"
-"settings.clear_description":
-  en: "The charts start again from now, the saved days included"
-  es: "Las gráficas empiezan de nuevo desde ahora, también los días guardados"
-  gl: "As gráficas comezan de novo desde agora, tamén os días gardados"
-  it: "I grafici ricominciano da adesso, compresi i giorni salvati"
 "settings.cleared":
   en: "History cleared"
   es: "Historial borrado"
   gl: "Historial borrado"
   it: "Cronologia cancellata"
-"settings.advanced":
-  en: "Advanced"
-  es: "Avanzado"
-  gl: "Avanzado"
-  it: "Avanzate"
-"settings.log_level":
-  en: "Log level"
-  es: "Nivel de registro"
-  gl: "Nivel de rexistro"
-  it: "Livello di log"
+"settings.start_at_login":
+  en: "Open when I log in"
+  es: "Abrir al iniciar sesión"
+  gl: "Abrir ao iniciar sesión"
+  it: "Apri all'accesso"
+"settings.startup_failed":
+  en: "Could not change the start: %{error}"
+  es: "No se ha podido cambiar el arranque: %{error}"
+  gl: "Non se puido cambiar o arranque: %{error}"
+  it: "Impossibile cambiare l'avvio: %{error}"
+"settings.tray_icon":
+  en: "Tray icon"
+  es: "Icono en la bandeja"
+  gl: "Icona na bandexa"
+  it: "Icona nell'area di notifica"
+"settings.tray_icon_detail":
+  en: "A click opens the small charts."
+  es: "Un clic abre las gráficas pequeñas."
+  gl: "Un clic abre as gráficas pequenas."
+  it: "Un clic apre i grafici piccoli."
+"settings.floating_pill":
+  en: "Floating pill"
+  es: "Pastilla flotante"
+  gl: "Pastilla flotante"
+  it: "Pillola fluttuante"
+"settings.pill_failed":
+  en: "This desktop cannot show the floating pill: %{error}"
+  es: "Este escritorio no puede mostrar la pastilla flotante: %{error}"
+  gl: "Este escritorio non pode amosar a pastilla flotante: %{error}"
+  it: "Questo desktop non può mostrare la pillola fluttuante: %{error}"
+"settings.notifications":
+  en: "System notifications"
+  es: "Avisos del sistema"
+  gl: "Avisos do sistema"
+  it: "Notifiche di sistema"
+"settings.notifications_detail":
+  en: "When an alert fires and the window is not in front."
+  es: "Cuando salta una alerta y la ventana no está delante."
+  gl: "Cando salta unha alerta e a xanela non está diante."
+  it: "Quando scatta un avviso e la finestra non è in primo piano."
+"settings.price":
+  en: "Price of a kWh"
+  es: "Precio del kWh"
+  gl: "Prezo do kWh"
+  it: "Prezzo del kWh"
+"settings.price_detail":
+  en: "To work out the cost of the measured energy."
+  es: "Para calcular el coste de la energía medida."
+  gl: "Para calcular o custo da enerxía medida."
+  it: "Per calcolare il costo dell'energia misurata."
+"settings.cpu_power":
+  en: "CPU power"
+  es: "Consumo de la CPU"
+  gl: "Consumo da CPU"
+  it: "Potenza della CPU"
 "settings.power_note_root":
   en: "The processor power counter can only be read by root on this system. On battery, Latexo measures the whole laptop from the battery instead."
   es: "En este sistema solo root puede leer el contador de consumo del procesador. Con batería, Latexo mide el portátil entero desde la batería."
@@ -255,3 +280,8 @@ _version: 2
   es: "Este equipo no tiene ningún sensor de consumo que Latexo pueda leer. Con batería, Latexo mide el portátil entero desde la batería."
   gl: "Este equipo non ten ningún sensor de consumo que Latexo poida ler. Con batería, Latexo mide o portátil enteiro desde a batería."
   it: "Questo computer non ha nessun sensore di potenza che Latexo possa leggere. A batteria, Latexo misura l'intero portatile dalla batteria."
+"settings.log_level":
+  en: "Log level"
+  es: "Nivel de registro"
+  gl: "Nivel de rexistro"
+  it: "Livello di log"

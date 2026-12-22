@@ -5,6 +5,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::Thread;
 use std::time::{Duration, Instant};
 
 use async_channel::{Receiver, Sender};
@@ -22,7 +23,7 @@ const FIRST_SAMPLE: Duration = if cfg!(target_os = "linux") {
 } else {
     Duration::from_millis(200)
 };
-/// The least time between two samples while the slow parts open.
+/// The least time between two samples, also while the slow parts open.
 const OPENING_STEP: Duration = Duration::from_millis(200);
 
 /// What the sampling thread sends.
@@ -39,37 +40,54 @@ pub struct Sampling {
     pub messages: Receiver<Message>,
     interval_ms: Arc<AtomicU64>,
     wants: Arc<Mutex<Wants>>,
+    thread: Option<Thread>,
 }
 
 impl Sampling {
     /// Starts the thread, reading the machine every `interval_secs`.
     pub fn start(interval_secs: f64, wants: Wants) -> Self {
         let (sender, messages) = async_channel::bounded(4);
-        let sampling = Self {
+        let mut sampling = Self {
             messages,
             interval_ms: Arc::new(AtomicU64::new(0)),
             wants: Arc::new(Mutex::new(wants)),
+            thread: None,
         };
         sampling.set_interval(interval_secs);
         let (interval, wants) = (sampling.interval_ms.clone(), sampling.wants.clone());
         let spawned = std::thread::Builder::new()
             .name("latexo-sampler".to_string())
             .spawn(move || run(&sender, &interval, &wants));
-        if let Err(error) = spawned {
-            log::error!("could not start the sampling thread: {error}");
+        match spawned {
+            Ok(handle) => sampling.thread = Some(handle.thread().clone()),
+            Err(error) => log::error!("could not start the sampling thread: {error}"),
         }
         sampling
     }
 
-    /// Changes how often the machine is read, from the next sample on.
+    /// Changes how often the machine is read. A change takes the next sample at once.
     pub fn set_interval(&self, secs: f64) {
-        self.interval_ms
-            .store((secs * 1000.0).round() as u64, Ordering::Relaxed);
+        let millis = (secs * 1000.0).round() as u64;
+        if self.interval_ms.swap(millis, Ordering::Relaxed) != millis {
+            log::debug!("reading every {millis} ms");
+            self.wake();
+        }
     }
 
-    /// Changes what is read, from the next sample on.
+    /// Changes what is read. A change takes the next sample at once.
     pub fn set_wants(&self, wants: Wants) {
-        *self.wants.lock().unwrap_or_else(PoisonError::into_inner) = wants;
+        let mut current = self.wants.lock().unwrap_or_else(PoisonError::into_inner);
+        if *current != wants {
+            *current = wants;
+            drop(current);
+            self.wake();
+        }
+    }
+
+    fn wake(&self) {
+        if let Some(thread) = &self.thread {
+            thread.unpark();
+        }
     }
 }
 
@@ -94,10 +112,10 @@ fn run(sender: &Sender<Message>, interval: &AtomicU64, wants: &Mutex<Wants>) {
         let wants = *wants.lock().unwrap_or_else(PoisonError::into_inner);
         let sample = sampler.sample(wants);
         let opening = Opening {
-            gpu: sampler.is_pending(Part::Gpu),
-            sensors: sampler.is_pending(Part::Sensors),
+            gpu: wants.gpu && sampler.is_pending(Part::Gpu),
+            sensors: wants.needs(Part::Sensors) && sampler.is_pending(Part::Sensors),
         };
-        let open = opening == Opening::default();
+        let open = sampler.is_open(wants);
         let capabilities = (open && count.is_multiple_of(CAPABILITIES_EVERY))
             .then(|| sampler.capabilities(&sample));
         count += u64::from(open);
@@ -108,11 +126,13 @@ fn run(sender: &Sender<Message>, interval: &AtomicU64, wants: &Mutex<Wants>) {
         }
         if open {
             let wait = Duration::from_millis(interval.load(Ordering::Relaxed));
-            std::thread::sleep(wait.saturating_sub(started.elapsed()));
+            std::thread::park_timeout(wait.saturating_sub(started.elapsed()));
+            // Woken by a change: a rate over less time would be a guess.
+            std::thread::sleep(OPENING_STEP.saturating_sub(started.elapsed()));
             continue;
         }
         // The next parts, until it is time for another sample.
-        while sampler.open_next().is_some() {
+        while sampler.open_next(wants).is_some() {
             if previous.elapsed() >= OPENING_STEP {
                 break;
             }

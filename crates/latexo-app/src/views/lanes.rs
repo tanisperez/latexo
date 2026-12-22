@@ -202,8 +202,8 @@ impl AppView {
         let samples = &self.monitor.history;
         let opening = self.monitor.opening;
         let indexes = history.between(axis.start, axis.end);
-        Lane::ALL
-            .into_iter()
+        self.settings
+            .shown_lanes()
             .filter(|lane| {
                 let waiting = match lane {
                     Lane::Gpu => opening.gpu,
@@ -1056,8 +1056,8 @@ impl AppView {
             return Vec::new();
         };
         let now = Readings::new(samples, Moment::At(index));
-        Lane::ALL
-            .into_iter()
+        self.settings
+            .shown_lanes()
             .filter_map(|lane| Some((lane, self.lane_value(lane, now.value(lane)?))))
             .collect()
     }

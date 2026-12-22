@@ -1,7 +1,10 @@
 //! The lanes of the Charts view: one per resource, in the order of the design.
 
+use serde::Serialize;
+
 /// One lane.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Lane {
     /// The processor.
     Cpu,
@@ -31,7 +34,7 @@ impl Lane {
         Lane::Energy,
     ];
 
-    /// The name used in the debug hook and the element ids.
+    /// The name used in the settings file, the debug hook and the element ids.
     pub fn code(self) -> &'static str {
         match self {
             Lane::Cpu => "cpu",

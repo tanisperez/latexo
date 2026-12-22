@@ -70,7 +70,12 @@ fn main() -> ExitCode {
 
     let screen = state::nav::startup_screen();
     // The first readings are taken while the window opens.
-    let sampling = Sampling::start(settings.interval.secs(), latexo_sensors::Wants::default());
+    let wants = state::needs::needs(
+        &settings,
+        screen.unwrap_or_default(),
+        state::nav::startup_lane(),
+    );
+    let sampling = Sampling::start(settings.interval.secs(), wants);
     let (theme_choice, color_theme) = (settings.theme, settings.color_theme);
     let app = window::application();
     app.run(move |cx| {

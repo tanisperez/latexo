@@ -75,8 +75,6 @@ pub const GAP: f32 = 16.0;
 pub const CARD_PADDING: f32 = 16.0;
 /// Side of the icon tile at the top left of a card.
 pub const CARD_ICON_SIZE: f32 = 28.0;
-/// Height of a settings row.
-pub const SETTINGS_ROW_HEIGHT: f32 = 42.0;
 /// Height of an alert rule row.
 pub const RULE_ROW_HEIGHT: f32 = 54.0;
 /// Size of the body text.
@@ -93,5 +91,8 @@ pub const TEXT_CHIP: f32 = 11.5;
 pub const MIN_WINDOW: (f32, f32) = (1024.0, 680.0);
 /// Height of the floating pill.
 pub const PILL_HEIGHT: f32 = 40.0;
-/// Narrowest the label of a settings row gets before its control goes under it.
-pub const SETTINGS_LABEL_MIN_WIDTH: f32 = 120.0;
+/// Settings: the height of a lane in its list, of the drawing of a style, and the width of a list
+/// box.
+pub const LANE_ROW_HEIGHT: f32 = 39.0;
+pub const STYLE_CARD_HEIGHT: f32 = 73.0;
+pub const SELECT_WIDTH: f32 = 190.0;

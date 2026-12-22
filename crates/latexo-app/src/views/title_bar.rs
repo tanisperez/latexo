@@ -51,7 +51,7 @@ impl AppView {
                             .bg(palette.border),
                     )
                     .child(no_drag(h_flex().gap(px(2.0)).children(
-                        Screen::NAV.map(|screen| self.nav_button(screen, &palette, cx)),
+                        Screen::ALL.map(|screen| self.nav_button(screen, &palette, cx)),
                     )))
                     .child(
                         div()
@@ -74,7 +74,6 @@ impl AppView {
                             IconButton::new("title-settings", IconName::Settings)
                                 .box_size(TITLE_BUTTON_SIZE)
                                 .icon_size(16.0)
-                                .selected(self.screen == Screen::Settings)
                                 .tooltip(t!("nav.settings").into_owned())
                                 .on_click(|_, window, cx| {
                                     window.dispatch_action(Box::new(OpenSettings), cx)
@@ -217,8 +216,6 @@ fn screen_label(screen: Screen) -> String {
         Screen::Charts => t!("nav.charts"),
         Screen::Processes => t!("nav.processes"),
         Screen::Alerts => t!("nav.alerts"),
-        Screen::Settings => t!("nav.settings"),
-        Screen::About => t!("nav.about"),
     }
     .into_owned()
 }

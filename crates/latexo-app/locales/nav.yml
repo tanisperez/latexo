@@ -20,8 +20,3 @@ _version: 2
   es: "Ajustes"
   gl: "Axustes"
   it: "Impostazioni"
-"nav.about":
-  en: "About Latexo"
-  es: "Acerca de Latexo"
-  gl: "Acerca de Latexo"
-  it: "Informazioni su Latexo"

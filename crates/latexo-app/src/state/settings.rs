@@ -1,5 +1,5 @@
 //! Application settings, persisted to `<OS config dir>/latexo/settings.toml` and applied live:
-//! there is no Save button, every change made in the Settings screen writes the file at once.
+//! there is no Save button, every change made in the Settings modal writes the file at once.
 //!
 //! Every field is read and validated on its own: a field of the wrong type or out of range falls
 //! back to its own default instead of discarding the whole file, and an unknown key is ignored.
@@ -12,6 +12,8 @@ use latexo_core::alerts::{Rule, default_rules};
 use latexo_core::units::TemperatureUnit;
 use serde::Serialize;
 use telaio_ui::ColorTheme;
+
+use super::lane::Lane;
 
 pub use telaio_app::language::LanguageChoice;
 pub use telaio_app::logging::LogLevel;
@@ -94,7 +96,7 @@ impl Interval {
     }
 }
 
-/// How every chart is drawn, chosen in the header of each screen and in Settings.
+/// How every chart is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChartStyle {
@@ -105,7 +107,7 @@ pub enum ChartStyle {
     Bars,
     /// A flat value between samples.
     Steps,
-    /// The dotted grid of the first design.
+    /// Columns of dots.
     Dots,
 }
 
@@ -264,6 +266,12 @@ pub struct Settings {
     pub history_keep: HistoryKeep,
     /// Keep the most active processes of each minute with the history.
     pub keep_processes: bool,
+    /// Read the machine less often while no chart is in sight.
+    pub slow_when_hidden: bool,
+    /// Every lane of the charts, from top to bottom.
+    pub lanes: Vec<Lane>,
+    /// The lanes not shown, nor read. Never all of them.
+    pub hidden_lanes: Vec<Lane>,
     /// How every chart is drawn.
     pub chart_style: ChartStyle,
     /// The range every chart shows.
@@ -280,6 +288,8 @@ pub struct Settings {
     pub floating_pill: bool,
     /// Show an icon in the tray (the notification area).
     pub tray_icon: bool,
+    /// Show the alerts as notifications of the system while the window is not in front.
+    pub system_notifications: bool,
     /// Look for a new version at startup (only in builds with the updater).
     pub check_updates: bool,
     /// The log level.
@@ -298,6 +308,9 @@ impl Default for Settings {
             interval: Interval::default(),
             history_keep: HistoryKeep::default(),
             keep_processes: true,
+            slow_when_hidden: true,
+            lanes: Lane::ALL.to_vec(),
+            hidden_lanes: Vec::new(),
             chart_style: ChartStyle::default(),
             range: RangeChoice::default(),
             temperature_unit: TemperatureChoice::default(),
@@ -306,9 +319,37 @@ impl Default for Settings {
             start_at_login: false,
             floating_pill: false,
             tray_icon: true,
+            system_notifications: true,
             check_updates: true,
             log_level: LogLevel::default(),
             alerts: default_rules(),
+        }
+    }
+}
+
+impl Settings {
+    /// The lanes shown, from top to bottom.
+    pub fn shown_lanes(&self) -> impl Iterator<Item = Lane> {
+        self.lanes
+            .iter()
+            .copied()
+            .filter(|lane| !self.hidden_lanes.contains(lane))
+    }
+
+    /// Shows or hides a lane. The last one shown stays.
+    pub fn show_lane(&mut self, lane: Lane, on: bool) {
+        self.hidden_lanes.retain(|hidden| *hidden != lane);
+        if !on && self.shown_lanes().count() > 1 {
+            self.hidden_lanes.push(lane);
+        }
+    }
+
+    /// Moves a lane to the place of another one.
+    pub fn move_lane(&mut self, lane: Lane, to: Lane) {
+        let place = |wanted: Lane| self.lanes.iter().position(|other| *other == wanted);
+        if let (Some(from), Some(to)) = (place(lane), place(to)) {
+            self.lanes.remove(from);
+            self.lanes.insert(to, lane);
         }
     }
 }
@@ -454,6 +495,32 @@ fn parse_settings(content: &str) -> Settings {
     if let Some(value) = flag("keep_processes") {
         settings.keep_processes = value;
     }
+    if let Some(value) = flag("slow_when_hidden") {
+        settings.slow_when_hidden = value;
+    }
+    if let Some(value) = flag("system_notifications") {
+        settings.system_notifications = value;
+    }
+    let lanes = |key: &str| -> Vec<Lane> {
+        let mut lanes = Vec::new();
+        let names = table.get(key).and_then(toml::Value::as_array);
+        for name in names.into_iter().flatten().filter_map(toml::Value::as_str) {
+            if let Some(lane) = Lane::parse(name).filter(|lane| !lanes.contains(lane)) {
+                lanes.push(lane);
+            }
+        }
+        lanes
+    };
+    // The ones the file does not name go last.
+    settings.lanes = lanes("lanes");
+    for lane in Lane::ALL {
+        if !settings.lanes.contains(&lane) {
+            settings.lanes.push(lane);
+        }
+    }
+    for lane in lanes("hidden_lanes") {
+        settings.show_lane(lane, false);
+    }
     if let Some(value) = flag("start_at_login") {
         settings.start_at_login = value;
     }
@@ -511,6 +578,13 @@ mod tests {
             interval: Interval::TwoSeconds,
             history_keep: HistoryKeep::Week,
             keep_processes: false,
+            slow_when_hidden: false,
+            lanes: {
+                let mut lanes = Lane::ALL.to_vec();
+                lanes.reverse();
+                lanes
+            },
+            hidden_lanes: vec![Lane::Gpu, Lane::Disk],
             chart_style: ChartStyle::Steps,
             range: RangeChoice::OneHour,
             temperature_unit: TemperatureChoice::Fahrenheit,
@@ -519,6 +593,7 @@ mod tests {
             start_at_login: true,
             floating_pill: true,
             tray_icon: false,
+            system_notifications: false,
             check_updates: false,
             log_level: LogLevel::Debug,
             alerts: default_rules().into_iter().take(2).collect(),
@@ -537,6 +612,29 @@ mod tests {
         assert_eq!(settings.energy_price, 0.16);
         assert_eq!(settings.currency, "€");
         assert_eq!(settings.alerts, default_rules());
+    }
+
+    #[test]
+    fn lanes_keep_their_order_and_one_stays() {
+        let settings = parse_settings(
+            "lanes = [\"gpu\", \"nope\", \"cpu\", \"gpu\"]\nhidden_lanes = [\"cpu\"]\n",
+        );
+        assert_eq!(settings.lanes[..3], [Lane::Gpu, Lane::Cpu, Lane::Memory]);
+        assert_eq!(settings.lanes.len(), Lane::ALL.len());
+        assert_eq!(settings.shown_lanes().next(), Some(Lane::Gpu));
+        assert_eq!(settings.shown_lanes().count(), Lane::ALL.len() - 1);
+
+        let mut settings = Settings::default();
+        settings.move_lane(Lane::Cpu, Lane::Gpu);
+        assert_eq!(settings.lanes[..3], [Lane::Memory, Lane::Gpu, Lane::Cpu]);
+        settings.move_lane(Lane::Cpu, Lane::Memory);
+        assert_eq!(settings.lanes, Lane::ALL);
+        for lane in Lane::ALL {
+            settings.show_lane(lane, false);
+        }
+        assert_eq!(settings.shown_lanes().collect::<Vec<_>>(), [Lane::Energy]);
+        settings.show_lane(Lane::Cpu, true);
+        assert_eq!(settings.shown_lanes().count(), 2);
     }
 
     #[test]
