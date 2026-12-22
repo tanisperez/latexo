@@ -325,11 +325,15 @@ impl AppView {
                     cx.new(|cx| gpui_kit::component::Root::new(flyout, window, cx))
                 })
             });
+            let opened = match opened {
+                Ok(task) => task.await,
+                Err(error) => Err(error),
+            };
             match opened {
-                Ok(Ok(handle)) => {
+                Ok(handle) => {
                     let _ = view.update(cx, |view, _| view.flyout = Some(handle.into()));
                 }
-                Ok(Err(error)) | Err(error) => {
+                Err(error) => {
                     log::warn!("could not open the tray flyout: {error}");
                 }
             }

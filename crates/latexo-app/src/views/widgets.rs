@@ -167,7 +167,7 @@ pub fn bar_row(
 
 /// The monospace family of the theme, for numbers.
 pub fn palette_mono() -> SharedString {
-    SharedString::new_static("Geist Mono")
+    SharedString::new_static(telaio_ui::fonts::MONO_FAMILY)
 }
 
 /// Key and value rows split by lines, as the Details card.

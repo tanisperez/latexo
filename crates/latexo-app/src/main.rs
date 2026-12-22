@@ -110,7 +110,7 @@ fn main() -> ExitCode {
             });
             // Opening the very first window failing is not recoverable.
             #[allow(clippy::expect_used)]
-            opened.expect("failed to open the main window");
+            opened.await.expect("failed to open the main window");
         })
         .detach();
     });

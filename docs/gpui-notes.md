@@ -1,6 +1,6 @@
 # gpui-kit notes
 
-Pitfalls met while building Latexo on gpui-kit 0.10.0. Postino's `docs/gpui-notes.md` has the
+Pitfalls met while building Latexo on gpui-kit 1.0.0. Postino's `docs/gpui-notes.md` has the
 older ones shared by every app.
 
 - **`use gpui_kit::*` shadows `#[test]`.** The glob brings gpui's `test` attribute macro into

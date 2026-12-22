@@ -195,12 +195,16 @@ impl AppView {
                     cx.new(|cx| PillView::new(app, main, rounded, cx))
                 })
             });
+            let opened = match opened {
+                Ok(task) => task.await,
+                Err(error) => Err(error),
+            };
             let _ = view.update_in(cx, |view, window, cx| match opened {
-                Ok(Ok(handle)) => {
+                Ok(handle) => {
                     log::info!("floating pill opened");
                     view.pill = Some(handle.into());
                 }
-                Ok(Err(error)) | Err(error) => {
+                Err(error) => {
                     log::warn!("could not open the floating pill: {error}");
                     window.push_notification(
                         gpui_kit::component::notification::Notification::error(

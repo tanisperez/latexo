@@ -364,7 +364,7 @@ fn shape(points: Vec<Point<Pixels>>, steps: bool) -> Vec<Point<Pixels>> {
     out
 }
 
-fn stroke(points: &[Point<Pixels>], width: f32) -> Option<Path<Pixels>> {
+fn stroke(points: &[Point<Pixels>], width: f32) -> Option<Path> {
     let (first, rest) = points.split_first()?;
     if rest.is_empty() {
         return None;
@@ -377,7 +377,7 @@ fn stroke(points: &[Point<Pixels>], width: f32) -> Option<Path<Pixels>> {
     builder.build().ok()
 }
 
-fn area(points: &[Point<Pixels>], baseline: Pixels) -> Option<Path<Pixels>> {
+fn area(points: &[Point<Pixels>], baseline: Pixels) -> Option<Path> {
     let (first, rest) = points.split_first()?;
     let last = points.last()?;
     if rest.is_empty() {
@@ -395,7 +395,7 @@ fn area(points: &[Point<Pixels>], baseline: Pixels) -> Option<Path<Pixels>> {
 }
 
 /// The band between `upper` and `lower`, which run over the same x positions.
-fn band(upper: &[Point<Pixels>], lower: &[Point<Pixels>]) -> Option<Path<Pixels>> {
+fn band(upper: &[Point<Pixels>], lower: &[Point<Pixels>]) -> Option<Path> {
     let (first, rest) = upper.split_first()?;
     if rest.is_empty() || lower.len() < 2 {
         return None;

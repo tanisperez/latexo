@@ -49,10 +49,8 @@ pub struct AppView {
     pub search: Entity<InputState>,
     /// The scroll of the process table.
     pub process_scroll: UniformListScrollHandle,
-    /// Where the in-app updater stands.
-    pub update: crate::state::update::UpdateState,
-    /// How this copy was installed, for the updater.
-    pub update_env: crate::state::update::UpdateEnv,
+    /// The in-app updater.
+    pub updater: Entity<telaio_app::update::Updater>,
     /// The floating pill's window, while it is open.
     pub pill: Option<AnyWindowHandle>,
     /// The tray flyout's window, while it is open.
@@ -86,6 +84,7 @@ impl AppView {
         });
         let settings_interval = settings.interval;
         let keep_minutes = settings.history_keep.minutes();
+        let updater = Self::new_updater(settings.check_updates, cx);
         let mut view = Self {
             settings,
             monitor: Monitor::new(keep_minutes),
@@ -94,8 +93,7 @@ impl AppView {
             selected_pid: None,
             search,
             process_scroll: UniformListScrollHandle::new(),
-            update: crate::state::update::UpdateState::default(),
-            update_env: crate::state::update::UpdateEnv::detect(),
+            updater,
             pill: None,
             tray: None,
             flyout: None,
@@ -113,7 +111,6 @@ impl AppView {
             .store(view.screen == Screen::Gpu, Ordering::Relaxed);
         view.focus_handle.focus(window, cx);
         view._sampling = view.start_sampling(window, cx);
-        view.schedule_startup_update_check(cx);
         if view.settings.floating_pill {
             view.set_pill(true, window, cx);
         }
@@ -220,6 +217,9 @@ impl AppView {
             search.set_placeholder(t!("processes.search_placeholder"), window, cx)
         });
         telaio_ui::ThemeChoice::from(self.settings.theme).apply(Some(window), cx);
+        let check = self.settings.check_updates;
+        self.updater
+            .update(cx, |updater, cx| updater.set_check_setting(check, cx));
         self.set_tray(self.settings.tray_icon, window, cx);
         self.sync_tray();
         cx.notify();
@@ -353,7 +353,7 @@ impl Render for AppView {
             .bg(palette.bg)
             .text_color(palette.fg)
             .text_size(px(13.0))
-            .child(self.render_title_bar(&palette, cx))
+            .child(self.render_title_bar(&palette, window, cx))
             .child(
                 h_flex()
                     .flex_1()
@@ -373,7 +373,12 @@ impl Render for AppView {
 }
 
 impl AppView {
-    fn render_title_bar(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_title_bar(
+        &self,
+        palette: &Palette,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (hover, pressed) = (palette.hover, palette.pressed);
         let selected = self.screen == Screen::Settings;
         let gear = div()
@@ -398,7 +403,7 @@ impl AppView {
             })
             .child(Icon::new(IconName::SlidersHorizontal).with_size(px(16.0)))
             .on_click(cx.listener(|view, _, _, cx| view.show(Screen::Settings, cx)));
-        TitleBar::new()
+        telaio_app::window::title_bar(window, cx)
             .h(px(TITLE_BAR_HEIGHT))
             .bg(palette.surface)
             .border_color(palette.border)
@@ -407,6 +412,10 @@ impl AppView {
                     .size_full()
                     .items_center()
                     .child(div().flex_1())
+                    .children(
+                        self.render_update_button(cx)
+                            .map(|button| div().occlude().child(button)),
+                    )
                     .child(div().occlude().child(gear)),
             )
     }
@@ -455,55 +464,12 @@ impl AppView {
             .child(group(t!("nav.system").into_owned()))
             .children(Screen::SYSTEM.map(|screen| self.nav_row(screen, palette, cx)))
             .child(div().flex_1().min_h(px(12.0)))
-            .when_some(self.update_ready_button(palette, cx), |column, button| {
-                column.child(button)
-            })
             .child(div().px(px(10.0)).pb(px(8.0)).child(badge(
                 t!("nav.live", interval = interval),
                 palette.success,
                 palette.success_subtle,
             )))
             .child(self.nav_row(Screen::About, palette, cx))
-    }
-
-    /// The "Update ready, restart" entry of the side bar, when an update waits.
-    fn update_ready_button(&self, palette: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let ready = self.update.ready()?;
-        let (hover, pressed) = (palette.hover, palette.pressed);
-        let manual = ready.is_manual_download();
-        let label = if manual {
-            t!("update.available_short", version = ready.version.as_str())
-        } else {
-            t!("update.ready_short", version = ready.version.as_str())
-        };
-        let notes = ready.notes_url.clone();
-        Some(
-            h_flex()
-                .id("update-ready")
-                .mx(px(4.0))
-                .mb(px(8.0))
-                .px(px(10.0))
-                .py(px(6.0))
-                .gap(px(8.0))
-                .items_center()
-                .rounded(px(RADIUS_MD))
-                .bg(palette.accent_subtle)
-                .text_color(palette.accent_text)
-                .text_size(px(TEXT_SM))
-                .cursor_pointer()
-                .hover(move |style| style.bg(hover))
-                .active(move |style| style.bg(pressed))
-                .child(Icon::new(IconName::RefreshCw).with_size(px(14.0)))
-                .child(div().flex_1().min_w_0().child(label.into_owned()))
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    if manual {
-                        cx.open_url(&notes);
-                    } else {
-                        view.request_update_restart(window, cx);
-                    }
-                }))
-                .into_any_element(),
-        )
     }
 
     fn nav_row(&self, screen: Screen, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {

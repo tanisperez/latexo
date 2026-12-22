@@ -16,7 +16,7 @@ use super::widgets::{card, card_title, stat_rows};
 
 impl AppView {
     pub(crate) fn render_about(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let mono: SharedString = SharedString::new_static("Geist Mono");
+        let mono: SharedString = SharedString::new_static(telaio_ui::fonts::MONO_FAMILY);
         let platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
         let header = telaio_app::about::header(
             &latexo_cli::display_identity(),

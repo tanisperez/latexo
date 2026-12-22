@@ -456,7 +456,7 @@ impl AppView {
             true,
             palette,
         )];
-        if crate::state::update::updater_enabled() {
+        if self.updater.read(cx).enabled() {
             advanced_rows.push(self.update_rows(palette, cx));
         }
         let advanced = section(t!("settings.advanced").into_owned(), advanced_rows, palette);
