@@ -1,0 +1,60 @@
+title: Installation
+description: How to install Latexo on Linux and Windows, how it updates and how to remove it.
+---
+<h1>Installation</h1>
+<p class="lead">Every release on <a href="https://github.com/tanisperez/latexo/releases/latest">GitHub</a> has files for Linux x86_64 and Windows x86_64. The <a href="../install.html">download page</a> links to them. There is no version for macOS.</p>
+
+<h2>Linux</h2>
+<h3 id="install-script">Install script</h3>
+<p>On any distribution, one command installs the latest release for the current user, with no sudo:</p>
+```shell
+$ curl -fsSL https://latexo.tanis.codes/install.sh | bash
+```
+<p>The script downloads the <a href="#binary">binary</a> of the latest release from GitHub, checks it against <code>SHA256SUMS</code> and installs it under <code>~/.local</code>: the program in <code>~/.local/bin/latexo</code>, and the menu entry and the icons under <code>~/.local/share</code>. The list of installed files goes to <code>~/.local/share/latexo/installed-files</code>, so updating and uninstalling touch exactly those. If <code>~/.local/bin</code> is not on the <code>PATH</code>, the script says so. The menu entry works either way.</p>
+<p>The same command updates Latexo to the latest release. Options go after <code>bash -s --</code>:</p>
+```shell
+$ curl -fsSL https://latexo.tanis.codes/install.sh | bash -s -- --uninstall
+```
+<div class="table"><table>
+    <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+    <tbody>
+        <tr><td><code>--version X.Y.Z</code></td><td>Installs that release instead of the latest one.</td></tr>
+        <tr><td><code>--prefix DIR</code></td><td>Installs under <code>DIR</code> instead of <code>~/.local</code>. A system folder such as <code>/usr/local</code> needs <code>sudo bash</code>. Updating and uninstalling need the same <code>--prefix</code>.</td></tr>
+        <tr><td><code>--uninstall</code></td><td>Removes the files the script installed. The settings, the history and the logs stay, and the script prints where they are.</td></tr>
+        <tr><td><code>--purge</code></td><td>With <code>--uninstall</code>, also deletes the settings, the history and the logs.</td></tr>
+        <tr><td><code>--tarball FILE</code></td><td>Installs from a release tarball already on disk, without checking it. The in-app updater uses it after verifying the file.</td></tr>
+        <tr><td><code>-h</code>, <code>--help</code></td><td>Shows the options.</td></tr>
+    </tbody>
+</table></div>
+<p>The script needs <code>curl</code>, <code>tar</code> and <code>sha256sum</code>. It can be read before running it at <a href="https://latexo.tanis.codes/install.sh">latexo.tanis.codes/install.sh</a>.</p>
+
+<h3 id="binary">Binary</h3>
+<p><code>latexo-X.Y.Z-linux-x86_64.tar.gz</code> holds the program in <code>bin/latexo</code>, which runs from any folder, with the menu entry, the icons and the install script. It needs glibc 2.35 or later (Debian 12, Ubuntu 22.04) and a Wayland or X11 session.</p>
+
+<h2>Windows</h2>
+<p>The installer, <code>latexo-X.Y.Z-windows-x86_64-setup.exe</code>, works on Windows 10 and 11. It installs Latexo for the current user only, under <code>%LOCALAPPDATA%\Programs\Latexo</code>, and needs no administrator rights. It is removed from the Settings of Windows, as any other application.</p>
+<h3 id="portable">Portable zip</h3>
+<p>To use Latexo without installing anything, unzip <code>latexo-X.Y.Z-windows-x86_64-portable.zip</code> and run <code>latexo.exe</code>.</p>
+<h3 id="smartscreen">First launch</h3>
+<p>Latexo is not code signed yet. If SmartScreen shows <strong>Windows protected your PC</strong>, choose <strong>More info</strong> and then <strong>Run anyway</strong>. Every release lists the SHA-256 checksum of each file in <code>SHA256SUMS</code>.</p>
+
+<h2 id="updates">Updates</h2>
+<div class="table"><table>
+    <thead><tr><th>Installed from</th><th>How it updates</th></tr></thead>
+    <tbody>
+        <tr><td>Install script</td><td>In-app updater, under <code>~/.local</code>. In a system folder, Latexo tells when a new version exists and copies the command to run.</td></tr>
+        <tr><td>Linux binary</td><td>Latexo tells when a new version exists. The new file replaces the old one.</td></tr>
+        <tr><td>Windows installer</td><td>In-app updater.</td></tr>
+        <tr><td>Windows portable zip</td><td>Latexo tells when a new version exists. The new zip replaces the old one.</td></tr>
+        <tr><td>Built from source</td><td>With a new build. Local builds have no updater.</td></tr>
+    </tbody>
+</table></div>
+<p>The in-app updater downloads the new version in the background, verifies its checksum and shows a button in the title bar. Nothing is installed until it is clicked. <a href="settings.html#about">Settings, About</a> turns the automatic check off.</p>
+
+<h2>Building from source</h2>
+<p>Latexo builds with the stable Rust toolchain. On Linux it also needs the development packages of Wayland, X11, xkbcommon, fontconfig and Vulkan.</p>
+```shell
+$ git clone https://github.com/tanisperez/latexo
+$ cd latexo
+$ make install
+```

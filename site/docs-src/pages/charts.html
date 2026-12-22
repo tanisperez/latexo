@@ -1,0 +1,64 @@
+title: Charts
+description: The lanes, the ruler of time, the selection, the open lanes and the history of Latexo.
+---
+<h1>Charts</h1>
+<p class="lead">Every resource is a lane on the same ruler of time, so what happened together is seen together.</p>
+
+<div class="shot">
+    <img class="light" src="../img/hero-light.webp" width="1800" height="1125" loading="lazy" alt="The charts of the last hours, with the value of each lane at the moment under the pointer.">
+    <img class="dark" src="../img/hero-dark.webp" width="1800" height="1125" loading="lazy" alt="The charts of the last hours, with the value of each lane at the moment under the pointer.">
+</div>
+
+<h2>The lanes</h2>
+<div class="table"><table>
+    <thead><tr><th>Lane</th><th>What it draws</th></tr></thead>
+    <tbody>
+        <tr><td>CPU</td><td>The usage of the whole processor. The lighter band is the system's part (Linux).</td></tr>
+        <tr><td>Memory</td><td>What programs use, and the cache above it.</td></tr>
+        <tr><td>GPU</td><td>The usage of the graphics card.</td></tr>
+        <tr><td>Disk</td><td>What is read, upwards, and what is written, downwards.</td></tr>
+        <tr><td>Network</td><td>What is received, upwards, and what is sent, downwards.</td></tr>
+        <tr><td>Temperature</td><td>The processor, with the threshold of its <a href="alerts.html">alert</a> as a dashed line.</td></tr>
+        <tr><td>Energy</td><td>The power being used, when <a href="readings.html#energy">the computer reports it</a>.</td></tr>
+    </tbody>
+</table></div>
+<p>A lane the computer cannot fill is left out. <a href="settings.html#charts">Settings, Charts</a> hides lanes and changes their order.</p>
+
+<h2>The ruler</h2>
+<p>The ranges are 1, 5 and 15 minutes, 1, 6 and 24 hours, and 7 days. Up to an hour, the charts draw every reading. From 6 hours on, they draw the average of each minute, and the map of threads only has the last hour. The 7 days show once the history is kept for a week.</p>
+<p>A warning sign on the ruler marks an alert. The hatched stretches are the time Latexo was closed.</p>
+
+<h2 id="selection">Moments and stretches</h2>
+<ul>
+    <li>The <strong>pointer</strong> over the charts shows the value of each lane at that moment, and the row below the lanes the processes most active then.</li>
+    <li>A <strong>drag</strong> selects a stretch: its average, its highest and its most active processes.</li>
+    <li><strong>Live</strong>, in the status bar, pauses the charts and lets them go on. Latexo keeps reading meanwhile.</li>
+</ul>
+
+<div class="shot">
+    <img class="light" src="../img/selection-light.webp" width="1800" height="1125" loading="lazy" alt="A stretch selected, with the average and the highest of each lane.">
+    <img class="dark" src="../img/selection-dark.webp" width="1800" height="1125" loading="lazy" alt="A stretch selected, with the average and the highest of each lane.">
+</div>
+
+<h2 id="open">Open lanes</h2>
+<p>A click on a lane opens it, and the others become thin.</p>
+<div class="table"><table>
+    <thead><tr><th>Lane</th><th>What is inside</th></tr></thead>
+    <tbody>
+        <tr><td>CPU</td><td>Each thread, the clock, the load and the hottest core.</td></tr>
+        <tr><td>Memory</td><td>Programs, cache and swap.</td></tr>
+        <tr><td>GPU</td><td>Each engine (3D, video, copy) on Linux, its memory and its temperature.</td></tr>
+        <tr><td>Disk</td><td>Each volume and how full it is.</td></tr>
+        <tr><td>Network</td><td>Each interface with its address.</td></tr>
+        <tr><td>Temperature</td><td>Each sensor and each fan.</td></tr>
+        <tr><td>Energy</td><td>The power of each part, the energy of today and of the month, and the battery.</td></tr>
+    </tbody>
+</table></div>
+
+<div class="shot">
+    <img class="light" src="../img/cpu-light.webp" width="1800" height="1125" loading="lazy" alt="The CPU lane open, with each thread below its chart.">
+    <img class="dark" src="../img/cpu-dark.webp" width="1800" height="1125" loading="lazy" alt="The CPU lane open, with each thread below its chart.">
+</div>
+
+<h2 id="history">History</h2>
+<p>The last hour is kept in memory, reading by reading. The average of each minute is kept on the computer for a day, or a week, and the five most active processes of each resource with it. <a href="settings.html#reading">Settings, Reading and history</a> changes how long, exports the last hour as CSV and clears everything.</p>

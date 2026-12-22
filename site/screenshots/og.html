@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- The image social networks show, img/og.png at 1200 x 630. See og-image.sh. -->
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+    body { width: 1200px; height: 630px; overflow: hidden; position: relative;
+        background: radial-gradient(ellipse 70% 90% at 20% 0%, var(--glow), transparent 70%), var(--bg); }
+    .text { position: absolute; left: 64px; top: 64px; right: 64px; }
+    .name { display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 600; letter-spacing: -0.02em; }
+    .name img { width: 64px; height: 64px; }
+    h1 { margin-top: 22px; font-size: 46px; letter-spacing: -0.03em; }
+    .window { position: absolute; left: 64px; top: 246px; width: 1072px; border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--border-strong), 0 24px 64px -12px rgba(0, 0, 0, 0.6); }
+</style>
+<body>
+    <div class="text">
+        <div class="name"><img src="../img/logo.svg" alt="">Latexo</div>
+        <h1>A light system monitor for Linux and Windows</h1>
+    </div>
+    <img class="window" src="../img/hero-dark.webp" alt="">
+</body>

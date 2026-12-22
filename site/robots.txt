@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://latexo.tanis.codes/sitemap.xml

@@ -1,0 +1,31 @@
+title: What Latexo reads
+description: Each reading of Latexo on Linux and on Windows, and what needs the administrator or a driver.
+---
+<h1>What Latexo reads</h1>
+<p class="lead">Latexo runs as a normal user and reads what the system gives. What is missing is left out, never estimated.</p>
+
+<div class="table"><table>
+    <thead><tr><th>Reading</th><th>Linux</th><th>Windows</th></tr></thead>
+    <tbody>
+        <tr><td>CPU, each thread, clock</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>User and system time, load</td><td>Yes</td><td>No</td></tr>
+        <tr><td>Memory, cache, swap</td><td>Yes</td><td>Yes, the page file as swap</td></tr>
+        <tr><td>Disks and volumes</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Network interfaces</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>GPU usage and memory</td><td>Most cards</td><td>Yes</td></tr>
+        <tr><td>GPU engines</td><td>With the drivers that report them</td><td>No</td></tr>
+        <tr><td>CPU temperature</td><td>Yes</td><td>Only as administrator, and not on every computer</td></tr>
+        <tr><td>Temperature of each core</td><td>On Intel</td><td>No</td></tr>
+        <tr><td>Fans</td><td>If the board reports them</td><td>No</td></tr>
+        <tr><td>Battery</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Power of the processor</td><td>Only as root</td><td>No</td></tr>
+        <tr><td>Programs that do not respond</td><td>No</td><td>Yes</td></tr>
+        <tr><td>Who uses a file, pausing a process</td><td>Yes</td><td>No</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="energy">Energy</h2>
+<p>On battery, Latexo measures the whole laptop from the battery. Plugged in, it adds up what the processor and the graphics card report, if they do. When nothing can be measured, the lane is left out. The energy of today and of the month only counts the time Latexo was open.</p>
+
+<h2>Privacy</h2>
+<p>Everything stays on the computer. Latexo only connects to GitHub, to look for a new version, and <a href="settings.html#about">that can be turned off</a>.</p>

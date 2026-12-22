@@ -1,0 +1,29 @@
+title: Troubleshooting
+description: What to do when Latexo does not start, or a reading is missing.
+---
+<h1>Troubleshooting</h1>
+<p class="lead">Most problems leave a trace in the <a href="command-line.html#log-file">log file</a>. This shows more detail:</p>
+```shell
+$ LATEXO_LOG=debug latexo
+```
+
+<h2>A lane is missing</h2>
+<p>The computer does not report it, or it is hidden in <a href="settings.html#charts">Settings, Charts</a>. See <a href="readings.html">What Latexo reads</a>.</p>
+
+<h2>There is no temperature on Windows</h2>
+<p>Windows only gives it to the administrator, and not on every computer. The others need a driver of the maker of the board.</p>
+
+<h2>There is no tray icon on GNOME</h2>
+<p>GNOME needs the AppIndicator extension. The other desktops show it on their own.</p>
+
+<h2>The pill does not open</h2>
+<p>On Wayland the desktop has to let a window stay above the others. GNOME does not.</p>
+
+<h2>A process cannot be ended or paused</h2>
+<p>It belongs to another user or to the system. Latexo runs without special permissions, on purpose.</p>
+
+<h2>Latexo does not start on Linux</h2>
+<p>It needs a Wayland or X11 session and a graphics driver with Vulkan. Running <code>latexo</code> from a terminal shows the error.</p>
+
+<h2>Reporting a problem</h2>
+<p>With an issue on <a href="https://github.com/tanisperez/latexo/issues">GitHub</a> that has the system, the version (<code>latexo --version</code>) and the end of the log file.</p>

@@ -1,0 +1,13 @@
+{
+    "name": "Latexo",
+    "short_name": "Latexo",
+    "description": "A light, native, open source system monitor for Linux and Windows.",
+    "start_url": "/",
+    "display": "browser",
+    "icons": [
+        { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/img/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+    ],
+    "theme_color": "#005fb8",
+    "background_color": "#fcfcfd"
+}

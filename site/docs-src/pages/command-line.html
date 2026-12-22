@@ -1,0 +1,32 @@
+title: Command line and files
+description: Running Latexo from a terminal, and where it keeps its settings, its history and its log.
+---
+<h1>Command line and files</h1>
+<p class="lead">The command is <code>latexo</code>. With no options it opens the window.</p>
+
+<h2>Options</h2>
+<div class="table"><table>
+    <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+    <tbody>
+        <tr><td><code>-h</code>, <code>--help</code></td><td>Prints the usage and exits.</td></tr>
+        <tr><td><code>-V</code>, <code>--version</code></td><td>Prints the version and exits.</td></tr>
+    </tbody>
+</table></div>
+<p>Any other option is an error, with exit code 2.</p>
+<p>The environment variable <code>LATEXO_LOG</code> sets the log level of one run: <code>off</code>, <code>error</code>, <code>warn</code>, <code>info</code>, <code>debug</code> or <code>trace</code>.</p>
+
+<h2>Files</h2>
+<p>In <code>~/.config/latexo</code> on Linux and <code>%APPDATA%\latexo</code> on Windows:</p>
+<div class="table"><table>
+    <thead><tr><th>File</th><th>What it has</th></tr></thead>
+    <tbody>
+        <tr><td><code>settings.toml</code></td><td>The <a href="settings.html">settings</a> and the alert rules.</td></tr>
+        <tr><td><code>history.tsv</code></td><td>The average of each minute, as plain text.</td></tr>
+        <tr><td><code>processes.tsv</code></td><td>The most active processes of each minute.</td></tr>
+        <tr><td><code>alerts.toml</code></td><td>The last alerts.</td></tr>
+        <tr><td><code>energy.toml</code></td><td>The energy of today and of the month.</td></tr>
+        <tr><td><code>window.toml</code></td><td>The size of the window.</td></tr>
+    </tbody>
+</table></div>
+<h2 id="log-file">Log file</h2>
+<p><code>~/.local/state/latexo/latexo.log</code> on Linux and <code>%LOCALAPPDATA%\Latexo\logs\latexo.log</code> on Windows.</p>

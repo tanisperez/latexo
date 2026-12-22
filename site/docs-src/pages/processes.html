@@ -1,0 +1,38 @@
+title: Processes
+description: Applications, tree and list, the last minute of each process, and ending, pausing or giving priority to one.
+---
+<h1>Processes</h1>
+<p class="lead">What is running, how much it takes and how it has been in the last minute.</p>
+
+<div class="shot">
+    <img class="light" src="../img/processes-light.webp" width="1800" height="1125" loading="lazy" alt="The processes as applications, and the panel of the one selected.">
+    <img class="dark" src="../img/processes-dark.webp" width="1800" height="1125" loading="lazy" alt="The processes as applications, and the panel of the one selected.">
+</div>
+
+<h2>Three ways to see them</h2>
+<ul>
+    <li><strong>Applications</strong> adds up everything a program started. The arrow opens it.</li>
+    <li><strong>Tree</strong> shows who started what.</li>
+    <li><strong>List</strong> has every process on its own.</li>
+</ul>
+<p><strong>Hide the system's</strong> leaves only the ones of the user. A click on a header sorts by it. <kbd>Ctrl</kbd> <kbd>F</kbd> searches by name or PID. The percentages of CPU are of the whole processor.</p>
+
+<h2>Labels</h2>
+<div class="table"><table>
+    <thead><tr><th>Label</th><th>What it means</th></tr></thead>
+    <tbody>
+        <tr><td>paused</td><td>It was stopped, by Latexo or by another program.</td></tr>
+        <tr><td>not responding</td><td>Its window does not answer. Windows only.</td></tr>
+        <tr><td>possible leak</td><td>Its memory has done nothing but grow in the last minute, by a good amount.</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="panel">What can be done to one</h2>
+<p>Selecting a process opens its panel, with its command, its user and its charts. The right button of the mouse offers the same.</p>
+<ul>
+    <li><strong>End</strong> (<kbd>Delete</kbd>) asks first, and can end the other processes of the application too.</li>
+    <li><strong>Pause</strong> stops it where it is, and <strong>Resume</strong> lets it go on. Linux only.</li>
+    <li><strong>Priority</strong> puts it before or after the others. <strong>Apply every time it opens</strong> remembers it for that program. On Linux only the administrator can raise a priority, even back to normal.</li>
+    <li><strong>Open its folder</strong> shows where the program is.</li>
+</ul>
+<p>The processes of other users need more permissions than Latexo has, and it says so.</p>

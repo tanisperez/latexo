@@ -1,0 +1,25 @@
+0|systemd|0|12|-|/usr/lib/systemd/systemd --user
+1|systemd-resolved|0|9|-|/usr/lib/systemd/systemd-resolved
+1|gnome-shell|3|210|-|/usr/bin/gnome-shell
+1|pipewire|1|24|-|/usr/bin/pipewire
+1|firefox|16|640|>443 >443|/usr/lib/firefox/firefox
+2|Web Content|21|520|-|/usr/lib/firefox/firefox -contentproc tab
+2|Web Content|4|310|-|/usr/lib/firefox/firefox -contentproc tab
+2|WebExtensions|1|140|-|/usr/lib/firefox/firefox -contentproc extension
+2|GPU Process|6|170|-|/usr/lib/firefox/firefox -contentproc gpu
+1|code|7|380|-|/usr/share/code/code ~/Projects/faro
+2|rust-analyzer|18|700|-|rust-analyzer
+2|bash|0|6|-|/usr/bin/bash
+3|cargo|4|90|-|cargo build --release
+4|rustc|84|420|-|rustc --crate-name faro_core --edition=2024
+4|rustc|71|360|-|rustc --crate-name faro_app --edition=2024
+4|rustc|58|330|-|rustc --crate-name serde_derive --edition=2024
+1|thunderbird|2|390|>993|/usr/lib/thunderbird/thunderbird
+1|spotify|3|260|>443|/opt/spotify/spotify
+1|postgres|1|80|5432|/usr/bin/postgres -D /var/lib/postgres/data
+2|postgres|0|30|-|postgres: checkpointer
+1|node|5|180|3000 >443|node server.js
+1|syncthing|2|120|8384 22000|/usr/bin/syncthing serve
+1|gvfsd|0|14|-|/usr/lib/gvfsd
+1|evolution-calendar|0|40|-|/usr/lib/evolution-calendar-factory
+9|dbus-daemon|0|5|443 993|/usr/bin/dbus-daemon --session

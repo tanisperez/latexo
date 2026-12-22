@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Latexo, a light system monitor for Linux and Windows</title>
+    <meta name="description" content="Latexo is a light, native, open source system monitor for Linux and Windows. CPU, memory, GPU, disks, network, temperatures and energy on one ruler of time, with the processes behind every peak.">
+    <meta name="author" content="Estanislao Pérez Nartallo">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#15161a" media="(prefers-color-scheme: dark)">
+    <link rel="canonical" href="https://latexo.tanis.codes/">
+    <link rel="icon" href="favicon.ico" sizes="48x48">
+    <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="img/icon-512.png">
+    <link rel="manifest" href="site.webmanifest">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Latexo">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:title" content="Latexo, a light system monitor for Linux and Windows">
+    <meta property="og:description" content="Latexo is a light, native, open source system monitor for Linux and Windows. CPU, memory, GPU, disks, network, temperatures and energy on one ruler of time, with the processes behind every peak.">
+    <meta property="og:url" content="https://latexo.tanis.codes/">
+    <meta property="og:image" content="https://latexo.tanis.codes/img/og.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The Latexo window: the CPU, the memory, the GPU, the disk, the network and the temperature as lanes over the last hours, and the value of each one at the moment under the pointer.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Latexo, a light system monitor for Linux and Windows">
+    <meta name="twitter:description" content="Latexo is a light, native, open source system monitor for Linux and Windows. CPU, memory, GPU, disks, network, temperatures and energy on one ruler of time, with the processes behind every peak.">
+    <meta name="twitter:image" content="https://latexo.tanis.codes/img/og.png">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Latexo",
+        "description": "A light, native system monitor for Linux and Windows, with every resource on one ruler of time, processes, connections and alerts. No accounts, no telemetry.",
+        "url": "https://latexo.tanis.codes/",
+        "downloadUrl": "https://latexo.tanis.codes/install.html",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Linux, Windows",
+        "image": "https://latexo.tanis.codes/img/og.png",
+        "screenshot": "https://latexo.tanis.codes/img/hero-light.webp",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Estanislao Pérez Nartallo", "url": "https://tanis.codes" },
+        "sameAs": ["https://github.com/tanisperez/latexo"]
+    }
+    </script>
+    <link rel="preload" href="fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+        <div class="wrap">
+            <a class="brand" href="./">
+                <img src="img/logo.svg" alt="" width="28" height="28">
+                Latexo
+            </a>
+            <nav class="nav" aria-label="Main">
+                <a class="nav-wide" href="./#features">Features</a>
+                <a href="install.html">Download</a>
+                <a href="docs/">Docs</a>
+                <a class="nav-github" href="https://github.com/tanisperez/latexo" aria-label="Latexo on GitHub">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                    <span>GitHub</span>
+                </a>
+                <button class="theme-toggle" type="button" aria-label="Dark theme" title="Switch between light and dark">
+                    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main">
+        <section class="hero">
+            <div class="wrap">
+                <span class="eyebrow"><span class="pill">Open source</span> Free for everyone, Apache-2.0</span>
+                <h1>The heartbeat of <span class="accent">your computer</span></h1>
+                <p class="lead">Latexo is a native system monitor for Linux and Windows. Every resource on one ruler of time, and the processes behind every peak.</p>
+                <div class="actions">
+                    <a class="btn btn-primary" href="install.html">Download Latexo</a>
+                    <a class="btn btn-secondary" href="https://github.com/tanisperez/latexo">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                        View on GitHub
+                    </a>
+                </div>
+                <p class="platforms"><span data-version hidden><a href="https://github.com/tanisperez/latexo/releases/latest">Version …</a> · </span>For Linux and Windows</p>
+
+                <div class="hero-shot">
+                    <div class="shot">
+                        <img class="light" src="img/hero-light.webp" width="1800" height="1125" fetchpriority="high"
+                            alt="The Latexo window: the CPU, the memory, the GPU, the disk, the network and the temperature as lanes over the last hours, and the value of each one at the moment under the pointer.">
+                        <img class="dark" src="img/hero-dark.webp" width="1800" height="1125" fetchpriority="high"
+                            alt="The Latexo window: the CPU, the memory, the GPU, the disk, the network and the temperature as lanes over the last hours, and the value of each one at the moment under the pointer.">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="highlights" aria-label="Highlights">
+            <div class="wrap">
+                <ul>
+                    <li><strong>Native, not a browser</strong><span>Written in Rust on gpui, the GPU accelerated UI framework behind the Zed editor.</span></li>
+                    <li><strong>Light on purpose</strong><span>A lane you hide is not read. With the window out of sight, it reads less.</span></li>
+                    <li><strong>Nothing made up</strong><span>What your computer does not report is left out, never estimated.</span></li>
+                    <li><strong>Yours to keep</strong><span>Open source under Apache-2.0. No account, no telemetry, the history stays on your computer.</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="section" id="features">
+            <div class="wrap">
+                <div class="section-head">
+                    <span class="kicker">Features</span>
+                    <h2>Everything on the same ruler</h2>
+                    <p>When the fan spins up, the answer is in the lanes: what rose, when, and who did it.</p>
+                </div>
+
+                <div class="features">
+                    <article class="feature">
+                        <div class="copy">
+                            <h3>What was it doing back then?</h3>
+                            <div class="text">
+                                <p>The pointer reads every lane at that moment. Drag over a stretch and Latexo gives the average and the highest of each resource, and names the processes that were busy in it.</p>
+                                <ul class="checks">
+                                    <li>From the last minute to the last week, always on the same ruler</li>
+                                    <li>Alerts marked on the ruler, where they happened</li>
+                                    <li>The hours Latexo was closed show as closed, never as zero</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="shot">
+                            <img class="light" src="img/selection-light.webp" width="1800" height="1125" loading="lazy"
+                                alt="A stretch of the charts selected, with the average and the highest value of each resource and the processes most active in it.">
+                            <img class="dark" src="img/selection-dark.webp" width="1800" height="1125" loading="lazy"
+                                alt="A stretch of the charts selected, with the average and the highest value of each resource and the processes most active in it.">
+                        </div>
+                    </article>
+
+                    <article class="feature">
+                        <div class="copy">
+                            <h3>Open a lane to look inside</h3>
+                            <div class="text">
+                                <p>A click opens a resource and the others step aside. The CPU shows every thread, the memory what programs and cache take, the disk each volume, and the temperature each sensor.</p>
+                                <ul class="checks">
+                                    <li>The figures that matter beside the chart: clock, load, average, highest</li>
+                                    <li>The other lanes stay in sight, on the same ruler</li>
+                                    <li><kbd>Esc</kbd> closes it</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="shot">
+                            <img class="light" src="img/cpu-light.webp" width="1800" height="1125" loading="lazy"
+                                alt="The CPU lane open, with the usage of every thread below its chart and the other resources as thin lanes.">
+                            <img class="dark" src="img/cpu-dark.webp" width="1800" height="1125" loading="lazy"
+                                alt="The CPU lane open, with the usage of every thread below its chart and the other resources as thin lanes.">
+                        </div>
+                    </article>
+
+                    <article class="feature">
+                        <div class="copy">
+                            <h3>Processes, the way you think of them</h3>
+                            <div class="text">
+                                <p>As applications, with everything a program started added up. As a tree, to see who started what. Or as a plain list. Each one with its last minute, so a peak that is over is still there.</p>
+                                <ul class="checks">
+                                    <li>End, pause or change the priority, once or every time it opens</li>
+                                    <li>A label for the memory that only grows</li>
+                                    <li>Find it by name or PID with <kbd>Ctrl</kbd> <kbd>F</kbd></li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="shot">
+                            <img class="light" src="img/processes-light.webp" width="1800" height="1125" loading="lazy"
+                                alt="The processes as applications, each with its last minute of CPU and its memory, and the panel of the one selected.">
+                            <img class="dark" src="img/processes-dark.webp" width="1800" height="1125" loading="lazy"
+                                alt="The processes as applications, each with its last minute of CPU and its memory, and the panel of the one selected.">
+                        </div>
+                    </article>
+
+                    <article class="feature">
+                        <div class="copy">
+                            <h3>Who is using that port?</h3>
+                            <div class="text">
+                                <p>Connections lists every port in use and the process behind it, with the address on the other side. End it, or go to the process, from the same place.</p>
+                                <ul class="checks">
+                                    <li>Search by port, process or address</li>
+                                    <li>Only the ones listening, or only the connected ones</li>
+                                    <li>On Linux, drop a file on the window to see who uses it</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="shot">
+                            <img class="light" src="img/connections-light.webp" width="1800" height="1125" loading="lazy"
+                                alt="The connections, with the port, the process, the address on the other side and the state of each one.">
+                            <img class="dark" src="img/connections-dark.webp" width="1800" height="1125" loading="lazy"
+                                alt="The connections, with the port, the process, the address on the other side and the state of each one.">
+                        </div>
+                    </article>
+
+                    <article class="feature">
+                        <div class="copy">
+                            <h3>Alerts you set by looking</h3>
+                            <div class="text">
+                                <p>A rule is the chart of the last day with a line on it. Drag the line to where it should warn you. What fired stays below, with how far it went, how long it lasted and a link to that moment.</p>
+                                <ul class="checks">
+                                    <li>Temperatures, usage, disk space, power and fans</li>
+                                    <li>A time to wait, so a short peak does not disturb</li>
+                                    <li>A notification of the system when the window is not in front</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="shot">
+                            <img class="light" src="img/alerts-light.webp" width="1800" height="1125" loading="lazy"
+                                alt="The alerts as charts of the last 24 hours with their threshold, and the last ones that fired below.">
+                            <img class="dark" src="img/alerts-dark.webp" width="1800" height="1125" loading="lazy"
+                                alt="The alerts as charts of the last 24 hours with their threshold, and the last ones that fired below.">
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section section-alt" id="more">
+            <div class="wrap">
+                <div class="section-head">
+                    <span class="kicker">And more</span>
+                    <h2>The details that matter every day</h2>
+                </div>
+                <ul class="grid">
+                    <li class="card">
+                        <span class="badge">Tray</span>
+                        <h3>An icon that tells</h3>
+                        <p>The tray icon draws the processor, and turns yellow while an alert holds. A click shows every lane without opening the window.</p>
+                    </li>
+                    <li class="card">
+                        <span class="badge">Pill</span>
+                        <h3>Always in sight</h3>
+                        <p>A small pill above the other windows with the CPU, the memory, the GPU, the temperature and the energy.</p>
+                    </li>
+                    <li class="card">
+                        <span class="badge">Ctrl K</span>
+                        <h3>One search for everything</h3>
+                        <p>Processes, views, lanes and actions, by typing part of their name.</p>
+                    </li>
+                    <li class="card">
+                        <span class="badge">Your way</span>
+                        <h3>Line, bars, steps or dots</h3>
+                        <p>Four styles of chart. The lanes you want, in the order you want.</p>
+                    </li>
+                    <li class="card">
+                        <span class="badge">kWh</span>
+                        <h3>What it costs</h3>
+                        <p>The energy measured today and this month, and its price. Only when the computer reports it.</p>
+                    </li>
+                    <li class="card">
+                        <span class="badge">Ctrl ,</span>
+                        <h3>Three themes</h3>
+                        <p>Blue Moon, Indigo and Graphite, light and dark. In English, Spanish, Galician and Italian.</p>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="section" id="name">
+            <div class="wrap">
+                <div class="section-head section-last">
+                    <span class="kicker">The name</span>
+                    <h2>What does Latexo mean?</h2>
+                    <p>Heartbeat, in Galician, the language of the northwest of Spain. It is said <em>la-TEH-sho</em>.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="cta cta-alt">
+            <div class="wrap">
+                <div class="cta-box">
+                    <img src="img/logo.svg" alt="" width="64" height="64">
+                    <h2>Give Latexo a try</h2>
+                    <p>Free and open source, for Linux and Windows. No account needed, just download it and look at the pulse.</p>
+                    <div class="actions">
+                        <a class="btn btn-primary" href="install.html">Download Latexo</a>
+                        <a class="btn btn-secondary" href="docs/">Read the docs</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <span>Latexo is open source under the Apache License 2.0.</span>
+            <nav aria-label="Footer">
+                <a href="https://github.com/tanisperez/latexo">GitHub</a>
+                <a href="https://github.com/tanisperez/latexo/releases">Releases</a>
+                <a href="https://github.com/tanisperez/latexo/issues">Report an issue</a>
+                <a href="https://tanis.codes">tanis.codes</a>
+            </nav>
+        </div>
+    </footer>
+</body>
+</html>

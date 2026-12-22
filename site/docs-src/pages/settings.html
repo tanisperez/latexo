@@ -1,0 +1,70 @@
+title: Settings
+description: Every setting of Latexo, its default, and the settings.toml file.
+---
+<h1>Settings</h1>
+<p class="lead"><kbd>Ctrl</kbd> <kbd>,</kbd> opens the settings. Every change applies at once and is saved to <code>settings.toml</code>. <strong>Reset</strong> restores the defaults.</p>
+
+<div class="shot">
+    <img class="light" src="../img/settings-light.webp" width="1800" height="1125" loading="lazy" alt="The Settings window with its five pages.">
+    <img class="dark" src="../img/settings-dark.webp" width="1800" height="1125" loading="lazy" alt="The Settings window with its five pages.">
+</div>
+
+<h2 id="general">General</h2>
+<div class="table"><table>
+    <thead><tr><th>Setting</th><th>Default</th><th>What it does</th><th>Key in the file</th></tr></thead>
+    <tbody>
+        <tr><td>Appearance</td><td>System</td><td>Light, dark, or the one of the system.</td><td><code>theme</code>: <code>system</code>, <code>light</code>, <code>dark</code></td></tr>
+        <tr><td>Interface color</td><td>Blue Moon</td><td>Blue Moon, Indigo or Graphite. The colors of the charts do not change.</td><td><code>color_theme</code>: <code>blue_moon</code>, <code>indigo</code>, <code>graphite</code></td></tr>
+        <tr><td>Language</td><td>Automatic</td><td>English, Spanish, Galician or Italian.</td><td><code>language</code>: <code>auto</code>, <code>en</code>, <code>es</code>, <code>gl</code>, <code>it</code></td></tr>
+        <tr><td>Temperatures in</td><td>°C</td><td>Celsius or Fahrenheit.</td><td><code>temperature_unit</code></td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="charts">Charts</h2>
+<div class="table"><table>
+    <thead><tr><th>Setting</th><th>Default</th><th>What it does</th><th>Key in the file</th></tr></thead>
+    <tbody>
+        <tr><td>Style</td><td>Line</td><td>Line, bars, steps or dots, for every chart.</td><td><code>chart_style</code>: <code>line</code>, <code>bars</code>, <code>steps</code>, <code>dots</code></td></tr>
+        <tr><td>Lanes</td><td>All</td><td>The ones shown and their order. A hidden one is not read either.</td><td><code>lanes</code>, <code>hidden_lanes</code></td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="reading">Reading and history</h2>
+<div class="table"><table>
+    <thead><tr><th>Setting</th><th>Default</th><th>What it does</th><th>Key in the file</th></tr></thead>
+    <tbody>
+        <tr><td>Read every</td><td>1 s</td><td>Half a second, 1, 2 or 5 seconds. The more often, the more Latexo uses.</td><td><code>interval</code></td></tr>
+        <tr><td>Read less with the window hidden</td><td>On</td><td>Once every 5 seconds while no chart is in sight.</td><td><code>slow_when_hidden</code></td></tr>
+        <tr><td>Keep the history</td><td>24 hours</td><td>1 hour (in memory only), 24 hours or 7 days.</td><td><code>history_keep</code>: <code>1h</code>, <code>24h</code>, <code>7d</code></td></tr>
+        <tr><td>Keep the most active processes</td><td>On</td><td>The first five of each resource, minute by minute.</td><td><code>keep_processes</code></td></tr>
+        <tr><td>Export</td><td></td><td>Saves the last hour as CSV, reading by reading.</td><td></td></tr>
+        <tr><td>Clear the history</td><td></td><td>The charts start again.</td><td></td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="system">System</h2>
+<div class="table"><table>
+    <thead><tr><th>Setting</th><th>Default</th><th>What it does</th><th>Key in the file</th></tr></thead>
+    <tbody>
+        <tr><td>Open when I log in</td><td>Off</td><td>Starts Latexo with the session.</td><td><code>start_at_login</code></td></tr>
+        <tr><td>Tray icon</td><td>On</td><td>See <a href="tray.html">Tray and pill</a>.</td><td><code>tray_icon</code></td></tr>
+        <tr><td>System notifications</td><td>On</td><td>When an alert fires and the window is not in front.</td><td><code>system_notifications</code></td></tr>
+        <tr><td>Price of a kWh</td><td>0.16 €</td><td>For the cost of the energy measured.</td><td><code>energy_price</code>, <code>currency</code></td></tr>
+        <tr><td>Log level</td><td>Information</td><td>How much goes to the <a href="command-line.html#log-file">log file</a>.</td><td><code>log_level</code></td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="about">About</h2>
+<p>The version, the computer and the check for updates (<code>check_updates</code>, on).</p>
+
+<h2>Only in the file</h2>
+<div class="table"><table>
+    <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+    <tbody>
+        <tr><td><code>range</code></td><td>The range of the charts. The title bar changes it.</td></tr>
+        <tr><td><code>floating_pill</code></td><td>Shows the <a href="tray.html#floating-pill">floating pill</a>. The status bar changes it.</td></tr>
+        <tr><td><code>[priorities]</code></td><td>The programs with a priority of their own: the name of the process and <code>high</code>, <code>normal</code> or <code>low</code>. The <a href="processes.html#panel">Priority</a> menu changes it.</td></tr>
+        <tr><td><code>[[alert]]</code></td><td>The <a href="alerts.html">rules</a>.</td></tr>
+    </tbody>
+</table></div>
+<p>A wrong value counts as its default, and the rest of the file is still read.</p>
