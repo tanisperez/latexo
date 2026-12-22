@@ -97,6 +97,8 @@ pub const TABLE_BAR_HEIGHT: f32 = 46.0;
 pub const NETWORK_LANE_HEIGHT: f32 = 92.0;
 pub const CONNECTION_BAR_HEIGHT: f32 = 52.0;
 pub const STATE_DOT: f32 = 7.0;
+/// Height of a process in the dialog of who uses a file.
+pub const FILE_USER_HEIGHT: f32 = 44.0;
 /// The Processes view: the indent of a row under another, a small chart, a memory bar,
 /// and the panel of the selected process.
 pub const PROCESS_INDENT: f32 = 18.0;

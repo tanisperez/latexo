@@ -11,6 +11,7 @@ use gpui_kit::*;
 use latexo_core::process::ProcessQuery;
 use latexo_core::{Range, Sample};
 use latexo_sensors::control::Details;
+use latexo_sensors::files::KNOWS_FILE_USERS;
 use rust_i18n::t;
 use telaio_ui::components::ScrollbarOverlay;
 
@@ -417,6 +418,14 @@ impl Render for AppView {
                     view.open_lane(None, cx);
                 }
             }))
+            // A file dropped anywhere shows who uses it.
+            .when(KNOWS_FILE_USERS, |root| {
+                root.on_drop(|paths: &ExternalPaths, window, cx| {
+                    if let Some(path) = paths.paths().first() {
+                        super::file_users::show_file_users(path.clone(), window, cx);
+                    }
+                })
+            })
             .bg(palette.bg)
             .text_color(palette.fg)
             .text_size(px(TEXT_BASE))

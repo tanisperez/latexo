@@ -10,6 +10,7 @@
 pub mod classify;
 pub mod connections;
 pub mod control;
+pub mod files;
 pub mod linux;
 
 use std::collections::{HashMap, HashSet, VecDeque};

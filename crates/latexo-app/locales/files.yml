@@ -1,0 +1,42 @@
+# The files area: who uses a file. Glossary and rules: docs/i18n.md
+_version: 2
+"files.who":
+  en: "Who uses a file?"
+  es: "¿Quién usa un archivo?"
+  gl: "Quen usa un ficheiro?"
+  it: "Chi usa un file?"
+"files.title":
+  en: "Who uses this file"
+  es: "Quién usa este archivo"
+  gl: "Quen usa este ficheiro"
+  it: "Chi usa questo file"
+"files.writes":
+  en: "is editing it"
+  es: "lo está editando"
+  gl: "está a editalo"
+  it: "lo sta modificando"
+"files.reads":
+  en: "is reading it"
+  es: "lo está leyendo"
+  gl: "está a lelo"
+  it: "lo sta leggendo"
+"files.runs":
+  en: "is running it"
+  es: "lo está ejecutando"
+  gl: "está a executalo"
+  it: "lo sta eseguendo"
+"files.inside":
+  en: "is working inside"
+  es: "está trabajando dentro"
+  gl: "está a traballar dentro"
+  it: "ci sta lavorando dentro"
+"files.nobody":
+  en: "No process of yours is using it"
+  es: "Ningún proceso tuyo lo está usando"
+  gl: "Ningún proceso teu o está a usar"
+  it: "Nessun tuo processo lo sta usando"
+"files.drop":
+  en: "A file or a folder can also be dropped anywhere on the window."
+  es: "También se puede soltar un archivo o una carpeta en cualquier parte de la ventana."
+  gl: "Tamén se pode soltar un ficheiro ou un cartafol en calquera parte da xanela."
+  it: "Si può anche trascinare un file o una cartella in qualsiasi punto della finestra."

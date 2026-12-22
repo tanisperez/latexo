@@ -3,6 +3,7 @@
 mod alerts;
 mod chart;
 mod connections;
+mod file_users;
 mod flyout;
 mod lanes;
 mod logo;

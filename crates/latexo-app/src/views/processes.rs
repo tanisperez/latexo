@@ -14,6 +14,7 @@ use gpui_kit::*;
 use latexo_core::process::{ProcessColumn, ProcessView, Row};
 use latexo_core::trace::{Axis, trace};
 use latexo_core::tracks::SPAN;
+use latexo_sensors::files::KNOWS_FILE_USERS;
 use rust_i18n::t;
 use telaio_ui::components::{SegmentedControl, SegmentedItem};
 
@@ -246,30 +247,52 @@ impl AppView {
         );
         let hidden = self.query.hide_system;
         let (hover, pressed) = (palette.hover, palette.pressed);
-        table_bar(palette).child(views).child(
-            div()
-                .id("process-hide-system")
-                .h(px(28.0))
-                .px(px(10.0))
-                .flex()
-                .items_center()
-                .rounded(px(RADIUS_MD))
-                .cursor_pointer()
-                .font_weight(FontWeight::MEDIUM)
-                .map(|button| match hidden {
-                    true => button
-                        .bg(palette.accent_subtle)
-                        .text_color(palette.accent_text),
-                    false => button
+        table_bar(palette)
+            .child(views)
+            .child(
+                div()
+                    .id("process-hide-system")
+                    .h(px(28.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(RADIUS_MD))
+                    .cursor_pointer()
+                    .font_weight(FontWeight::MEDIUM)
+                    .map(|button| match hidden {
+                        true => button
+                            .bg(palette.accent_subtle)
+                            .text_color(palette.accent_text),
+                        false => button
+                            .text_color(palette.fg_muted)
+                            .hover(move |style| style.bg(hover))
+                            .active(move |style| style.bg(pressed)),
+                    })
+                    .child(t!("processes.hide_system").into_owned())
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.change_query(cx, |query| query.hide_system = !query.hide_system)
+                    })),
+            )
+            .child(div().flex_1())
+            .when(KNOWS_FILE_USERS, |bar| {
+                bar.child(
+                    h_flex()
+                        .id("process-file-users")
+                        .h(px(28.0))
+                        .px(px(10.0))
+                        .gap(px(7.0))
+                        .items_center()
+                        .rounded(px(RADIUS_MD))
+                        .cursor_pointer()
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.fg_muted)
                         .hover(move |style| style.bg(hover))
-                        .active(move |style| style.bg(pressed)),
-                })
-                .child(t!("processes.hide_system").into_owned())
-                .on_click(cx.listener(|view, _, _, cx| {
-                    view.change_query(cx, |query| query.hide_system = !query.hide_system)
-                })),
-        )
+                        .active(move |style| style.bg(pressed))
+                        .child(Icon::new(IconName::File).with_size(px(14.0)))
+                        .child(t!("files.who").into_owned())
+                        .on_click(cx.listener(|view, _, window, cx| view.pick_file(window, cx))),
+                )
+            })
     }
 
     fn process_header(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
