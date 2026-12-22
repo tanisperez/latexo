@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use chrono::{Datelike, Local};
-use latexo_core::alerts::{Fired, Rule, Watcher};
+use latexo_core::alerts::{AlertEvent, AlertLog, Rule, Watcher};
 use latexo_core::busiest::Busiest;
 use latexo_core::energy::EnergyAccount;
 use latexo_core::history::values_of;
@@ -18,18 +18,19 @@ use latexo_core::{History, Sample, SystemInfo};
 use latexo_sensors::Capabilities;
 use latexo_sensors::control::Priority;
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
 use super::settings::{Priorities, config_dir};
 
 /// The samples kept: one hour at the shortest interval (0.5 s).
 pub const HISTORY_CAPACITY: usize = 7200;
-/// The most alerts kept in the history.
-const ALERT_LOG_SIZE: usize = 50;
 /// The first samples, while the charts are as good as empty.
 const STARTING_SAMPLES: u64 = 10;
 /// The energy account file, in the config folder.
 const ENERGY_FILE: &str = "energy.toml";
-/// How often the energy account is written, in samples.
-const ENERGY_SAVE_EVERY: u64 = 60;
+/// How often the energy account and the alerts are written, in samples.
+const ACCOUNTS_SAVE_EVERY: u64 = 60;
 /// The minute history file, in the config folder.
 const MINUTES_FILE: &str = "history.tsv";
 /// The file with the most active processes of each minute, in the config folder.
@@ -39,16 +40,8 @@ const BUSIEST_CAPACITY: usize = 3600;
 /// How often the minute history is written, in minutes.
 const MINUTES_SAVE_EVERY: u64 = 10;
 
-/// An alert that fired.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AlertEvent {
-    /// The rule, as it was when it fired.
-    pub rule: Rule,
-    /// The value that fired it.
-    pub value: f32,
-    /// When, local time.
-    pub at: chrono::DateTime<Local>,
-}
+/// The file of the alerts that fired, in the config folder.
+const ALERTS_FILE: &str = "alerts.toml";
 
 /// The parts of the machine that are not open yet, in the first moments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -74,8 +67,8 @@ pub struct Monitor {
     pub history: History,
     /// Watt hours today and this month.
     pub energy: EnergyAccount,
-    /// The alerts that fired, newest first.
-    pub alert_log: Vec<AlertEvent>,
+    /// The alerts that fired, also in the last runs.
+    pub alerts: AlertLog,
     /// The alerts that fired since the Alerts view was last shown.
     pub unseen_alerts: usize,
     /// The average of every series over each minute, for the long ranges.
@@ -103,7 +96,8 @@ impl Monitor {
     pub fn new(keep_minutes: usize, keep_processes: bool) -> Self {
         Self {
             history: History::new(HISTORY_CAPACITY),
-            energy: load_energy(),
+            energy: load(ENERGY_FILE),
+            alerts: load(ALERTS_FILE),
             minutes: load_minutes(keep_minutes),
             busiest: Busiest::new(BUSIEST_CAPACITY),
             busiest_minutes: load_busiest(keep_minutes),
@@ -181,27 +175,15 @@ impl Monitor {
             self.tracks
                 .push(sample.elapsed_secs, &sample.processes, threads);
         }
-        let fired: Vec<AlertEvent> = self
-            .watcher
-            .check(rules, &sample)
-            .into_iter()
-            .filter_map(|Fired { rule, value }| {
-                Some(AlertEvent {
-                    rule: rules.get(rule)?.clone(),
-                    value,
-                    at: now,
-                })
-            })
-            .collect();
-        for event in fired.iter().rev() {
-            self.alert_log.insert(0, event.clone());
-        }
-        self.alert_log.truncate(ALERT_LOG_SIZE);
+        let fired = self.watcher.check(rules, &sample);
+        let fired = self
+            .alerts
+            .push(rules, &self.watcher, &fired, &sample, unix_now());
         self.unseen_alerts += fired.len();
         self.latest = Some(Arc::new(sample));
         self.pushed += 1;
-        if self.pushed.is_multiple_of(ENERGY_SAVE_EVERY) {
-            self.save_energy();
+        if self.pushed.is_multiple_of(ACCOUNTS_SAVE_EVERY) || !fired.is_empty() {
+            self.save_accounts();
         }
         fired
     }
@@ -237,9 +219,14 @@ impl Monitor {
         self.pushed < STARTING_SAMPLES
     }
 
-    /// Forgets the rule states, after the rules change.
-    pub fn rules_changed(&mut self) {
-        self.watcher.reset();
+    /// Watches the rule at `index` from the start, after it changes.
+    pub fn rule_changed(&mut self, index: usize) {
+        self.watcher.changed(index);
+    }
+
+    /// Stops watching the rule at `index`, which is gone.
+    pub fn rule_removed(&mut self, index: usize) {
+        self.watcher.removed(index);
     }
 
     /// Forgets the history, the minute history and its file (Settings, Data).
@@ -249,8 +236,11 @@ impl Monitor {
         self.aggregator.clear();
         self.busiest = Busiest::new(BUSIEST_CAPACITY);
         self.busiest_minutes = Busiest::new(self.keep_minutes);
+        self.alerts.events.clear();
+        self.unseen_alerts = 0;
         delete(MINUTES_FILE);
         delete(BUSIEST_FILE);
+        delete(ALERTS_FILE);
     }
 
     /// Writes the minute history, when it is kept.
@@ -272,10 +262,11 @@ impl Monitor {
         }
     }
 
-    /// Writes the energy account.
-    pub fn save_energy(&self) {
+    /// Writes the energy account and the alerts that fired.
+    pub fn save_accounts(&self) {
         if let Some(base) = config_dir() {
-            save_energy_at(&base, &self.energy);
+            save_at(&base, ENERGY_FILE, &self.energy);
+            save_at(&base, ALERTS_FILE, &self.alerts);
         }
     }
 }
@@ -315,21 +306,23 @@ fn delete(file: &str) {
     }
 }
 
-fn load_energy() -> EnergyAccount {
+/// Reads a file of the config folder, or starts over without it.
+fn load<T: DeserializeOwned + Default>(file: &str) -> T {
     config_dir()
-        .and_then(|base| fs::read_to_string(base.join(ENERGY_FILE)).ok())
+        .and_then(|base| fs::read_to_string(base.join(file)).ok())
         .and_then(|text| toml::from_str(&text).ok())
         .unwrap_or_default()
 }
 
-fn save_energy_at(base: &Path, energy: &EnergyAccount) {
-    let Ok(text) = toml::to_string(energy) else {
-        return;
-    };
-    if let Err(error) =
-        fs::create_dir_all(base).and_then(|()| fs::write(base.join(ENERGY_FILE), text))
-    {
-        log::warn!("could not save the energy account: {error}");
+fn save_at(base: &Path, file: &str, value: &impl Serialize) {
+    let saved = toml::to_string(value)
+        .map_err(std::io::Error::other)
+        .and_then(|text| {
+            fs::create_dir_all(base)?;
+            fs::write(base.join(file), text)
+        });
+    if let Err(error) = saved {
+        log::warn!("could not save {file}: {error}");
     }
 }
 
@@ -417,7 +410,7 @@ mod tests {
             today_wh: 12.5,
             month_wh: 100.0,
         };
-        save_energy_at(dir.path(), &account);
+        save_at(dir.path(), ENERGY_FILE, &account);
         let text = fs::read_to_string(dir.path().join(ENERGY_FILE)).unwrap();
         assert_eq!(toml::from_str::<EnergyAccount>(&text).unwrap(), account);
     }
@@ -455,7 +448,7 @@ mod tests {
         sample.cpu.usage = 0.9;
         let fired = monitor.push(sample, &[rule]);
         assert_eq!(fired.len(), 1);
-        assert_eq!(monitor.alert_log.len(), 1);
+        assert_eq!(monitor.alerts.events.len(), 1);
         assert!(monitor.latest.is_some());
     }
 }

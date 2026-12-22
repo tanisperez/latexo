@@ -12,7 +12,7 @@ use crate::theme::metrics::{
 };
 
 /// The share of the height the highest value takes in an area chart.
-const AREA_SPAN: f32 = 0.92;
+pub const AREA_SPAN: f32 = 0.92;
 /// Where each half of a mirrored chart starts and the share of the height it takes.
 const MIRROR_UP: f32 = 0.495;
 const MIRROR_DOWN: f32 = 0.505;

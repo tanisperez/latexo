@@ -1,107 +1,147 @@
 # The alerts area. Glossary and rules: docs/i18n.md
 _version: 2
-"alerts.rules_title":
-  en: "Rules"
-  es: "Reglas"
-  gl: "Regras"
-  it: "Regole"
-"alerts.history_title":
-  en: "Recent history"
-  es: "Historial reciente"
-  gl: "Historial recente"
-  it: "Cronologia recente"
-"alerts.no_rules":
-  en: "No rules yet"
-  es: "Aún no hay reglas"
-  gl: "Aínda non hai regras"
-  it: "Ancora nessuna regola"
-"alerts.no_history":
-  en: "No alert has fired in this session"
-  es: "No ha saltado ninguna alerta en esta sesión"
-  gl: "Non saltou ningunha alerta nesta sesión"
-  it: "Nessun avviso in questa sessione"
-"alerts.new":
-  en: "New alert"
-  es: "Nueva alerta"
-  gl: "Nova alerta"
-  it: "Nuovo avviso"
-"alerts.remove":
-  en: "Remove rule"
-  es: "Quitar regla"
-  gl: "Quitar regra"
-  it: "Rimuovi regola"
-"alerts.metric_cpu_temperature":
-  en: "CPU running hot"
-  es: "CPU caliente"
-  gl: "CPU quente"
-  it: "CPU calda"
-"alerts.metric_gpu_temperature":
-  en: "GPU running hot"
-  es: "GPU caliente"
-  gl: "GPU quente"
-  it: "GPU calda"
-"alerts.metric_cpu_usage":
-  en: "CPU busy"
-  es: "CPU ocupada"
-  gl: "CPU ocupada"
-  it: "CPU occupata"
-"alerts.metric_memory_usage":
-  en: "Memory almost full"
-  es: "Memoria casi llena"
-  gl: "Memoria case chea"
-  it: "Memoria quasi piena"
-"alerts.metric_disk_usage":
-  en: "Disk almost full"
-  es: "Disco casi lleno"
-  gl: "Disco case cheo"
-  it: "Disco quasi pieno"
-"alerts.metric_power":
-  en: "High power"
-  es: "Consumo alto"
-  gl: "Consumo alto"
-  it: "Potenza elevata"
-"alerts.metric_fan":
-  en: "Fan stopped"
-  es: "Ventilador parado"
-  gl: "Ventilador parado"
-  it: "Ventola ferma"
-"alerts.condition_above":
-  en: "%{value} or more"
-  es: "%{value} o más"
-  gl: "%{value} ou máis"
-  it: "%{value} o più"
-"alerts.condition_below":
-  en: "%{value} or less"
-  es: "%{value} o menos"
-  gl: "%{value} ou menos"
-  it: "%{value} o meno"
-"alerts.condition_for":
-  en: " for %{duration}"
-  es: " durante %{duration}"
-  gl: " durante %{duration}"
-  it: " per %{duration}"
+"alerts.last_day":
+  en: "Last 24 hours"
+  es: "Últimas 24 horas"
+  gl: "Últimas 24 horas"
+  it: "Ultime 24 ore"
+"alerts.last_hour":
+  en: "Last hour"
+  es: "Última hora"
+  gl: "Última hora"
+  it: "Ultima ora"
+"alerts.cpu_temperature":
+  en: "CPU temperature"
+  es: "Temperatura de la CPU"
+  gl: "Temperatura da CPU"
+  it: "Temperatura della CPU"
+"alerts.gpu_temperature":
+  en: "GPU temperature"
+  es: "Temperatura de la GPU"
+  gl: "Temperatura da GPU"
+  it: "Temperatura della GPU"
+"alerts.disk_usage":
+  en: "Disk space"
+  es: "Espacio en disco"
+  gl: "Espazo en disco"
+  it: "Spazio su disco"
+"alerts.fan":
+  en: "Fan"
+  es: "Ventilador"
+  gl: "Ventilador"
+  it: "Ventola"
+"alerts.more_than":
+  en: "Over %{value}"
+  es: "Más de %{value}"
+  gl: "Máis de %{value}"
+  it: "Più di %{value}"
+"alerts.less_than":
+  en: "Under %{value}"
+  es: "Menos de %{value}"
+  gl: "Menos de %{value}"
+  it: "Meno di %{value}"
+"alerts.for_at_least":
+  en: "for %{duration} or more"
+  es: "durante %{duration} o más"
+  gl: "durante %{duration} ou máis"
+  it: "per %{duration} o più"
 "alerts.at_once":
-  en: "At once"
-  es: "Al momento"
-  gl: "Ao momento"
-  it: "Subito"
-"alerts.action_notify":
+  en: "at once"
+  es: "al momento"
+  gl: "ao momento"
+  it: "subito"
+"alerts.notify":
   en: "Notify"
-  es: "Notificar"
-  gl: "Notificar"
-  it: "Notifica"
-"alerts.action_log":
-  en: "Log only"
-  es: "Solo registrar"
-  gl: "Só rexistrar"
-  it: "Solo registro"
+  es: "Mostrar una notificación"
+  gl: "Amosar unha notificación"
+  it: "Mostra una notifica"
+"alerts.remove":
+  en: "Remove the rule"
+  es: "Quitar la regla"
+  gl: "Quitar a regra"
+  it: "Rimuovi la regola"
+"alerts.add":
+  en: "Add a rule"
+  es: "Añadir una regla"
+  gl: "Engadir unha regra"
+  it: "Aggiungi una regola"
+"alerts.recent":
+  en: "Recent alerts"
+  es: "Avisos recientes"
+  gl: "Avisos recentes"
+  it: "Avvisi recenti"
+"alerts.none":
+  en: "No alert has fired"
+  es: "No ha saltado ningún aviso"
+  gl: "Non saltou ningún aviso"
+  it: "Nessun avviso"
+"alerts.today":
+  en: "today, %{time}"
+  es: "hoy, %{time}"
+  gl: "hoxe, %{time}"
+  it: "oggi, %{time}"
+"alerts.yesterday":
+  en: "yesterday, %{time}"
+  es: "ayer, %{time}"
+  gl: "onte, %{time}"
+  it: "ieri, %{time}"
+"alerts.lasted":
+  en: "lasted %{duration}"
+  es: "duró %{duration}"
+  gl: "durou %{duration}"
+  it: "durato %{duration}"
+"alerts.ongoing":
+  en: "still on, for %{duration}"
+  es: "sigue, desde hace %{duration}"
+  gl: "segue, desde hai %{duration}"
+  it: "ancora attivo, da %{duration}"
+"alerts.see_chart":
+  en: "See in the chart"
+  es: "Ver en la gráfica"
+  gl: "Ver na gráfica"
+  it: "Vedi nel grafico"
+"alerts.reached_cpu_temperature":
+  en: "The CPU reached %{value}"
+  es: "La CPU llegó a %{value}"
+  gl: "A CPU chegou a %{value}"
+  it: "La CPU ha raggiunto %{value}"
+"alerts.reached_gpu_temperature":
+  en: "The GPU reached %{value}"
+  es: "La GPU llegó a %{value}"
+  gl: "A GPU chegou a %{value}"
+  it: "La GPU ha raggiunto %{value}"
+"alerts.reached_cpu":
+  en: "The CPU reached %{value}"
+  es: "La CPU llegó al %{value}"
+  gl: "A CPU chegou ao %{value}"
+  it: "La CPU ha raggiunto il %{value}"
+"alerts.reached_memory":
+  en: "The memory reached %{value}"
+  es: "La memoria llegó al %{value}"
+  gl: "A memoria chegou ao %{value}"
+  it: "La memoria ha raggiunto il %{value}"
+"alerts.reached_disk":
+  en: "The fullest disk is at %{value}"
+  es: "El disco más lleno está al %{value}"
+  gl: "O disco máis cheo está ao %{value}"
+  it: "Il disco più pieno è al %{value}"
+"alerts.reached_power":
+  en: "The power reached %{value}"
+  es: "El consumo llegó a %{value}"
+  gl: "O consumo chegou a %{value}"
+  it: "Il consumo ha raggiunto %{value}"
+"alerts.reached_fan":
+  en: "A fan reached %{value}"
+  es: "Un ventilador llegó a %{value}"
+  gl: "Un ventilador chegou a %{value}"
+  it: "Una ventola ha raggiunto %{value}"
+"alerts.fell":
+  en: "%{what}: down to %{value}"
+  es: "%{what}: bajó a %{value}"
+  gl: "%{what}: baixou a %{value}"
+  it: "%{what}: sceso a %{value}"
 "alerts.notification_title":
   en: "Latexo alert"
-  es: "Alerta de Latexo"
-  gl: "Alerta de Latexo"
+  es: "Aviso de Latexo"
+  gl: "Aviso de Latexo"
   it: "Avviso di Latexo"
-"alerts.fired":
-  en: "%{rule}: %{value}"
-  es: "%{rule}: %{value}"
-  gl: "%{rule}: %{value}"
-  it: "%{rule}: %{value}"

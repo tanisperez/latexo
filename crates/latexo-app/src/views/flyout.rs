@@ -11,6 +11,7 @@ use telaio_ui::components::SecondaryButton;
 
 use crate::state::format;
 use crate::state::lane::Lane;
+use crate::state::monitor::unix_now;
 use crate::theme::PaletteExt;
 use crate::theme::metrics::{TEXT_ROW, TEXT_SM};
 
@@ -84,8 +85,8 @@ impl FlyoutView {
     /// The newest alert of the last minutes, with how long ago it fired.
     fn alert(&self, cx: &App) -> Option<String> {
         let view = self.app.read(cx);
-        let event = view.monitor.alert_log.first()?;
-        let minutes = (chrono::Local::now() - event.at).num_minutes();
+        let event = view.monitor.alerts.events.first()?;
+        let minutes = ((unix_now() - event.at) / 60.0) as i64;
         (minutes <= ALERT_MINUTES).then(|| {
             t!(
                 "tray.alert_ago",

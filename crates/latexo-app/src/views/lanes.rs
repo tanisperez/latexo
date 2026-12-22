@@ -35,7 +35,7 @@ use super::widgets::palette_mono;
 /// The longest time between two samples of the last hour that is not a gap, in seconds.
 const MAX_STEP: f64 = 15.0;
 /// The same for the minute history.
-const MAX_STEP_MINUTES: f64 = 90.0;
+pub(super) const MAX_STEP_MINUTES: f64 = 90.0;
 /// The newest minute can be this old and still be the right edge of the chart.
 const MINUTES_EDGE: f64 = 180.0;
 /// The shortest stretch a drag selects, as a share of the width; less is a click.
@@ -372,13 +372,14 @@ impl AppView {
     fn ruler(&self, axis: Axis, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let marks = marks(self.range());
         let last = marks.len().saturating_sub(1);
-        let now = chrono::Local::now();
+        let now = crate::state::monitor::unix_now();
         let alerts: Vec<f32> = self
             .monitor
-            .alert_log
+            .alerts
+            .events
             .iter()
             .map(|event| {
-                let ago = (now - event.at).num_milliseconds() as f64 / 1000.0;
+                let ago = now - event.at;
                 let end = self.lanes.paused.map_or(0.0, |paused| {
                     crate::state::monitor::unix_now() - paused.minutes
                 });
@@ -888,6 +889,61 @@ impl AppView {
             .child(self.lane_chart(Lane::Network, false, false, axis, width, palette))
     }
 
+    /// The range that reaches back to the Unix time `since`: the one shown if it does, or the
+    /// shortest. `None` when nothing that old is kept.
+    pub(super) fn moment_range(&self, since: f64) -> Option<Range> {
+        let ago = crate::state::monitor::unix_now() - since;
+        let samples = self.monitor.history.times();
+        let run = match (samples.front(), samples.back()) {
+            (Some(first), Some(last)) => last - first,
+            _ => 0.0,
+        };
+        let last_minute = self.monitor.minutes.times().back().copied();
+        let reaches = |range: &Range| {
+            range.secs() >= ago
+                && match range.is_long() {
+                    // The minute in progress is not in it yet.
+                    true => {
+                        self.settings.history_keep.allows(*range)
+                            && last_minute.is_some_and(|last| since < last + MINUTE)
+                    }
+                    // The samples are the ones of this run.
+                    false => run + MAX_STEP >= ago,
+                }
+        };
+        Some(self.range())
+            .into_iter()
+            .chain(Range::ALL)
+            .find(reaches)
+    }
+
+    /// Shows the charts with the stretch between two Unix times selected.
+    pub(super) fn show_moment(
+        &mut self,
+        since: f64,
+        until: f64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(range) = self.moment_range(since) else {
+            return;
+        };
+        self.show(Screen::Charts, cx);
+        if self.range() != range {
+            self.change(window, cx, |settings| settings.range = range.into());
+        }
+        // Wide enough to be seen.
+        let until = until.max(since + range.secs() * 0.01);
+        let end = self.monitor.history.times().back().copied();
+        let clock = match (range.is_long(), end) {
+            (false, Some(end)) => end - crate::state::monitor::unix_now(),
+            _ => 0.0,
+        };
+        self.lanes.paused = None;
+        self.lanes.selection = Some((since + clock, until + clock));
+        cx.notify();
+    }
+
     /// Forgets the pointer and the selection, when the charts are left.
     pub(super) fn leave_charts(&mut self) {
         self.lanes.hover = None;
@@ -1136,7 +1192,7 @@ fn vertical(at: f32) -> Div {
 }
 
 /// The marks of the ruler: where they go and their text.
-fn marks(range: Range) -> Vec<(f32, String)> {
+pub(super) fn marks(range: Range) -> Vec<(f32, String)> {
     let hour = 60.0 * MINUTE;
     let day = 24.0 * hour;
     let ago: &[f64] = match range {

@@ -66,17 +66,8 @@ pub const CHART_LAST_RING: f32 = 2.0;
 /// Height of the label with the value under the pointer.
 pub const CHIP_VALUE_HEIGHT: f32 = 20.0;
 
-/// Padding of the content area: vertical, horizontal.
-pub const CONTENT_PADDING_Y: f32 = 24.0;
-pub const CONTENT_PADDING_X: f32 = 28.0;
-/// Space between the cards of a screen.
-pub const GAP: f32 = 16.0;
-/// Padding inside a card.
-pub const CARD_PADDING: f32 = 16.0;
 /// Side of the icon tile at the top left of a card.
 pub const CARD_ICON_SIZE: f32 = 28.0;
-/// Height of an alert rule row.
-pub const RULE_ROW_HEIGHT: f32 = 54.0;
 /// Size of the body text.
 pub const TEXT_BASE: f32 = 13.0;
 /// Size of the small text: labels, descriptions, legends.
@@ -91,6 +82,13 @@ pub const TEXT_CHIP: f32 = 11.5;
 pub const MIN_WINDOW: (f32, f32) = (1024.0, 680.0);
 /// Height of the floating pill.
 pub const PILL_HEIGHT: f32 = 40.0;
+/// The Alerts view: the lane of a rule, the column with its words, its threshold, the row that
+/// adds one and a row of the alerts that fired.
+pub const RULE_HEIGHT: f32 = 104.0;
+pub const RULE_HEADER_WIDTH: f32 = 290.0;
+pub const RULE_VALUE_SIZE: f32 = 18.0;
+pub const ADD_RULE_HEIGHT: f32 = 46.0;
+pub const ALERT_ROW_HEIGHT: f32 = 34.0;
 /// Height of the bar over a table.
 pub const TABLE_BAR_HEIGHT: f32 = 46.0;
 /// The Connections view: its lane, the bar of the selected one and the dot of a state.

@@ -1,5 +1,5 @@
-//! The small building blocks every screen shares, from the design: the card, its header with the
-//! icon tile, the big value, the chart well, the bar rows, the key and value rows and the legend.
+//! The small building blocks the views share: the parts of a table that fills the window, a link,
+//! a badge and an empty line.
 //! Colors only from the palette, sizes only from `theme::metrics`.
 
 use gpui_kit::assets::IconName;
@@ -9,22 +9,9 @@ use gpui_kit::*;
 
 use crate::theme::Palette;
 use crate::theme::metrics::{
-    CARD_ICON_SIZE, CARD_PADDING, RADIUS_LG, RADIUS_MD, RADIUS_SM, ROW_PADDING, TABLE_BAR_HEIGHT,
-    TEXT_ROW, TEXT_SM, VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
+    CARD_ICON_SIZE, RADIUS_MD, RADIUS_SM, ROW_PADDING, TABLE_BAR_HEIGHT, TEXT_ROW, TEXT_SM,
+    VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
 };
-
-/// A card: raised surface, border, large radius and padding.
-pub fn card(palette: &Palette) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .p(px(CARD_PADDING))
-        .bg(palette.raised)
-        .border_1()
-        .border_color(palette.border)
-        .rounded(px(RADIUS_LG))
-}
 
 /// The icon tile at the top left of a card.
 pub fn icon_tile(icon: IconName, palette: &Palette) -> Div {
@@ -38,15 +25,6 @@ pub fn icon_tile(icon: IconName, palette: &Palette) -> Div {
         .items_center()
         .justify_center()
         .child(Icon::new(icon).with_size(px(16.0)))
-}
-
-/// A muted line of small text.
-pub fn muted(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
-        .text_size(px(TEXT_SM))
-        .text_color(palette.fg_muted)
-        .truncate()
-        .child(text.into())
 }
 
 /// A text that goes somewhere else in the window.
@@ -65,15 +43,6 @@ pub fn link(id: &'static str, text: impl Into<SharedString>, palette: &Palette) 
 /// The monospace family of the theme, for numbers.
 pub fn palette_mono() -> SharedString {
     SharedString::new_static(telaio_ui::fonts::MONO_FAMILY)
-}
-
-/// A small heading inside a card.
-pub fn card_title(title: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(px(13.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .mb(px(6.0))
-        .child(title.into())
 }
 
 /// A pill with a dot: the badges of the headers and of Settings.

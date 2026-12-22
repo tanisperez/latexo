@@ -13,16 +13,16 @@ use latexo_core::{Range, Sample};
 use latexo_sensors::control::Details;
 use latexo_sensors::files::KNOWS_FILE_USERS;
 use rust_i18n::t;
-use telaio_ui::components::ScrollbarOverlay;
 
-use crate::state::monitor::{AlertEvent, Monitor};
+use crate::state::monitor::Monitor;
 use crate::state::nav::Screen;
 use crate::state::needs::needs;
 use crate::state::sampling::{Message, Sampling};
 use crate::state::settings::{Settings, ThemeChoice, save_settings};
 use crate::theme::PaletteExt;
-use crate::theme::metrics::{CONTENT_PADDING_X, CONTENT_PADDING_Y, TEXT_BASE};
+use crate::theme::metrics::TEXT_BASE;
 
+use super::alerts::ThresholdDrag;
 use super::connections::ConnectionsState;
 use super::lanes::LanesState;
 use super::processes::{ProcessRows, Selected};
@@ -67,7 +67,9 @@ pub struct AppView {
     pub(super) settings_page: SettingsPage,
     /// The samples since the last frame: a window out of sight is not asked for any.
     undrawn: u32,
-    content_scroll: ScrollHandle,
+    /// The scroll of the Alerts view and the threshold being dragged there.
+    pub(super) content_scroll: ScrollHandle,
+    pub(super) threshold_drag: Option<ThresholdDrag>,
     focus_handle: FocusHandle,
     sampling: Sampling,
     _samples: Task<()>,
@@ -134,6 +136,7 @@ impl AppView {
             settings_page: SettingsPage::default(),
             undrawn: 0,
             content_scroll: ScrollHandle::new(),
+            threshold_drag: None,
             focus_handle: cx.focus_handle(),
             sampling,
             _samples: Task::ready(()),
@@ -249,17 +252,6 @@ impl AppView {
         cx.notify();
     }
 
-    /// The sentence of an alert, for the notification and the history.
-    pub fn alert_text(&self, event: &AlertEvent) -> String {
-        let value = self.metric_value(event.rule.metric, event.value);
-        t!(
-            "alerts.fired",
-            rule = super::alerts::rule_name(event.rule.metric),
-            value = value
-        )
-        .into_owned()
-    }
-
     /// Saves the settings and applies them: theme, language, log level.
     pub fn apply_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.settings.history_keep.allows(self.range()) {
@@ -349,7 +341,7 @@ impl AppView {
 
     /// Writes the energy account and the minute history, when the window closes.
     pub fn on_close(&self) {
-        self.monitor.save_energy();
+        self.monitor.save_accounts();
         self.monitor.save_minutes();
     }
 }
@@ -364,7 +356,7 @@ impl Render for AppView {
             Screen::Charts => self.render_charts(window, cx),
             Screen::Processes => self.render_processes(cx),
             Screen::Connections => self.render_connections(window, cx),
-            Screen::Alerts => self.scrolling(self.render_alerts(&palette, cx)),
+            Screen::Alerts => self.render_alerts(window, cx),
         };
         v_flex()
             .size_full()
@@ -432,28 +424,6 @@ impl Render for AppView {
             .child(self.render_title_bar(window, cx))
             .child(div().flex_1().min_h_0().w_full().child(content))
             .child(self.render_status_bar(cx))
-    }
-}
-
-impl AppView {
-    /// A view taller than the window, with its scroll bar.
-    fn scrolling(&self, body: AnyElement) -> AnyElement {
-        let scroll = &self.content_scroll;
-        div()
-            .relative()
-            .size_full()
-            .child(
-                v_flex()
-                    .id("content")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .track_scroll(scroll)
-                    .px(px(CONTENT_PADDING_X))
-                    .py(px(CONTENT_PADDING_Y))
-                    .child(body),
-            )
-            .child(ScrollbarOverlay::new(scroll))
-            .into_any_element()
     }
 }
 
