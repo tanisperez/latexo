@@ -118,8 +118,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Option<Command> {
 /// Handles the command line before anything else is set up: runs a command and returns its exit
 /// code as the error, or `Ok` when the window should open.
 ///
-/// On Windows `latexo.exe` is a console subsystem binary, so the output goes to the terminal, file
-/// or pipe the shell gave it, and the shell waits for the exit code.
+/// On Windows `latexo.exe` has no console, so the output only goes to a file or a pipe.
 pub fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), ExitCode> {
     match parse_args(args) {
         None => Ok(()),

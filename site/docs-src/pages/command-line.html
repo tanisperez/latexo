@@ -12,7 +12,7 @@ description: Running Latexo from a terminal, and where it keeps its settings, it
         <tr><td><code>-V</code>, <code>--version</code></td><td>Prints the version and exits.</td></tr>
     </tbody>
 </table></div>
-<p>Any other option is an error, with exit code 2.</p>
+<p>Any other option is an error, with exit code 2. On Windows, Latexo opens no console, so the text only shows when it is redirected, as in <code>latexo --version | more</code>.</p>
 <p>The environment variable <code>LATEXO_LOG</code> sets the log level of one run: <code>off</code>, <code>error</code>, <code>warn</code>, <code>info</code>, <code>debug</code> or <code>trace</code>.</p>
 
 <h2>Files</h2>

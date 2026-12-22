@@ -88,6 +88,8 @@ Expo/React Native conventions here.
 - Keyboard: `Ctrl+K` (the palette: processes, views, lanes and actions), `Ctrl+F` (the search of the
   table shown), `Up`/`Down` (move the selection) and `Delete` (end the selected process), both only
   in Processes, `Escape` (back), `Ctrl+,` (Settings), in `actions.rs`.
+- `latexo.exe` is a **GUI subsystem** binary, unlike Postino's: Windows must never open a console with
+  it (#34). Every command it runs there goes through `control::silent`.
 - Start with the session: an XDG autostart entry on Linux, an `HKCU\...\Run` value written with
   `reg.exe` on Windows (no registry crate, no `unsafe`).
 - Design: the prototype lives in a claude.ai Artifact (Design canvas),

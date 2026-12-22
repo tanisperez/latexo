@@ -1,9 +1,9 @@
 //! Latexo, the system monitor. Binary entry point: the command line, the settings, the log, the
 //! language, the theme and the main window.
 
-// On Windows `latexo.exe` is a console subsystem binary, as Postino and ted: shells wait for
-// `latexo --help` and read its exit code. The manifest merged at release keeps Windows 11 from
-// opening a console for a double click, and `detach_from_console` frees the terminal.
+// A window and nothing else: a console binary, as Postino, makes Windows open a black console with
+// it. The price is that `--help` and `--version` only print there when redirected.
+#![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod actions;
 mod state;
@@ -34,9 +34,6 @@ fn main() -> ExitCode {
     // `--help`, `--version` and a wrong argument print and exit before anything else.
     if let Err(code) = latexo_cli::start(std::env::args_os().skip(1)) {
         return code;
-    }
-    if telaio_app::cli::detach_from_console() == telaio_app::cli::GuiLaunch::Relaunched {
-        return ExitCode::SUCCESS;
     }
 
     // Settings first, for the log level: the logger is installed before anything else runs.

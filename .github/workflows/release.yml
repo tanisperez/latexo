@@ -105,12 +105,14 @@ jobs:
           LATEXO_UPDATER: ${{ matrix.updater }}
         run: cargo build --release --locked --target ${{ matrix.target }}
 
-      # latexo.exe is a console subsystem binary: adds `consoleAllocationPolicy` to the manifest gpui
-      # embeds, so a double click opens no console window (packaging/windows/README.md).
-      - name: Merge the Windows manifest
+      # A console subsystem binary opens a black console with the window (#34).
+      - name: Check that latexo.exe opens no console
         if: runner.os == 'Windows'
         shell: pwsh
-        run: packaging\windows\merge-manifest.ps1 "target\${{ matrix.target }}\release\latexo.exe"
+        run: |
+          $exe = [IO.File]::ReadAllBytes("$PWD\target\${{ matrix.target }}\release\latexo.exe")
+          $subsystem = [BitConverter]::ToUInt16($exe, [BitConverter]::ToInt32($exe, 0x3c) + 92)
+          if ($subsystem -ne 2) { throw "latexo.exe has the subsystem $subsystem, not the GUI one (2)" }
 
       # The tarball (packaging/linux), which the install script and the in-app updater use.
       - name: Package for Linux
