@@ -10,3 +10,8 @@ _version: 2
   es: "Buscar puerto, proceso o dirección"
   gl: "Buscar porto, proceso ou enderezo"
   it: "Cerca porta, processo o indirizzo"
+"search.everything":
+  en: "Search processes and actions"
+  es: "Buscar procesos y acciones"
+  gl: "Buscar procesos e accións"
+  it: "Cerca processi e azioni"

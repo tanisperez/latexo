@@ -16,7 +16,7 @@ pub const NAV_HEIGHT: f32 = 26.0;
 /// The search box of the title bar: its height, its widest and its narrowest.
 pub const SEARCH_HEIGHT: f32 = 28.0;
 pub const SEARCH_MAX_WIDTH: f32 = 310.0;
-pub const SEARCH_MIN_WIDTH: f32 = 96.0;
+pub const SEARCH_MIN_WIDTH: f32 = 60.0;
 /// Height of the status bar.
 pub const STATUS_BAR_HEIGHT: f32 = 30.0;
 

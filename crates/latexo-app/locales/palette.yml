@@ -1,0 +1,32 @@
+# The palette (Ctrl+K). Glossary and rules: docs/i18n.md
+_version: 2
+"palette.go":
+  en: "Go to"
+  es: "Ir a"
+  gl: "Ir a"
+  it: "Vai a"
+"palette.actions":
+  en: "Actions"
+  es: "Acciones"
+  gl: "Accións"
+  it: "Azioni"
+"palette.pause":
+  en: "Pause the charts"
+  es: "Pausar las gráficas"
+  gl: "Pausar as gráficas"
+  it: "Metti in pausa i grafici"
+"palette.resume":
+  en: "Resume the charts"
+  es: "Reanudar las gráficas"
+  gl: "Retomar as gráficas"
+  it: "Riprendi i grafici"
+"palette.open_pill":
+  en: "Show the floating pill"
+  es: "Mostrar la pastilla flotante"
+  gl: "Amosar a pastilla flotante"
+  it: "Mostra la pillola"
+"palette.close_pill":
+  en: "Hide the floating pill"
+  es: "Ocultar la pastilla flotante"
+  gl: "Ocultar a pastilla flotante"
+  it: "Nascondi la pillola"

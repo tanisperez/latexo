@@ -235,6 +235,7 @@ impl AppView {
             }
         }
         self.draw_tray();
+        self.close_empty_lane(cx);
         for event in fired {
             log::info!(
                 "alert: {:?} at {:.1} (threshold {:.1})",
@@ -383,6 +384,11 @@ impl Render for AppView {
                     search
                         .clone()
                         .update(cx, |search, cx| search.focus(window, cx));
+                }),
+            )
+            .on_action(
+                cx.listener(|view, _: &crate::actions::OpenPalette, window, cx| {
+                    view.open_palette(window, cx);
                 }),
             )
             .on_action(

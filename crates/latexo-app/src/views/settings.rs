@@ -622,7 +622,7 @@ impl AppView {
     }
 
     /// Asks where to save the last hour, sample by sample, as CSV and writes it.
-    fn export_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn export_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let csv = history_csv(&self.monitor.history);
         let directory = std::env::home_dir().unwrap_or_default();
         let chosen = cx.prompt_for_new_path(&directory, Some("latexo-history.csv"));

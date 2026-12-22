@@ -136,7 +136,7 @@ impl AppView {
     }
 
     /// The stretch of time the lanes show.
-    fn axis(&self) -> Axis {
+    pub(super) fn axis(&self) -> Axis {
         let end = self.lanes.paused.unwrap_or_else(|| self.end());
         let range = self.range();
         Axis::ending_at(
@@ -176,6 +176,16 @@ impl AppView {
             self.lanes.open = lane;
             self.update_wants();
             cx.notify();
+        }
+    }
+
+    /// Closes the open lane when it has nothing to show any more, such as the energy of a laptop
+    /// that was plugged in.
+    pub(super) fn close_empty_lane(&mut self, cx: &mut Context<Self>) {
+        if let Some(open) = self.lanes.open
+            && !self.shown_lanes(self.axis()).contains(&open)
+        {
+            self.open_lane(None, cx);
         }
     }
 
@@ -219,7 +229,7 @@ impl AppView {
 
     /// The lanes with something to show: a resource the machine does not report is left out once
     /// that is known.
-    fn shown_lanes(&self, axis: Axis) -> Vec<Lane> {
+    pub(super) fn shown_lanes(&self, axis: Axis) -> Vec<Lane> {
         let history = self.shown_history();
         let samples = &self.monitor.history;
         let opening = self.monitor.opening;

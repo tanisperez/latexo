@@ -5,8 +5,11 @@ use gpui_kit::{App, KeyBinding, actions};
 actions!(
     latexo,
     [
-        /// Shows the Processes screen and puts the cursor in its search box (`Ctrl+F`).
+        /// Puts the cursor in the search box of the table shown, or of the processes from the
+        /// other views (`Ctrl+F`).
         FocusSearch,
+        /// Opens the palette: processes, views and actions (`Ctrl+K`).
+        OpenPalette,
         /// Ends the selected process, after the confirmation (`Delete`, on the Processes screen).
         EndProcess,
         /// Forgets the stretch of time selected in the charts, or closes the open lane
@@ -28,6 +31,7 @@ pub const PROCESSES_CONTEXT: &str = "LatexoProcesses";
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("ctrl-f", FocusSearch, None),
+        KeyBinding::new("ctrl-k", OpenPalette, None),
         KeyBinding::new("delete", EndProcess, Some(PROCESSES_CONTEXT)),
         KeyBinding::new("ctrl-,", OpenSettings, None),
         KeyBinding::new("escape", Back, Some("Latexo")),

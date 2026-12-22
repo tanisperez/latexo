@@ -9,7 +9,7 @@ use latexo_core::Range;
 use rust_i18n::t;
 use telaio_ui::components::{IconButton, KeyCap, edit_menu_area, no_input_menu};
 
-use crate::actions::{FocusSearch, OpenSettings};
+use crate::actions::{OpenPalette, OpenSettings};
 use crate::state::nav::Screen;
 use crate::theme::metrics::{
     NAV_HEIGHT, RADIUS_MD, RADIUS_SM, RANGE_HEIGHT, SEARCH_HEIGHT, SEARCH_MAX_WIDTH,
@@ -127,7 +127,7 @@ impl AppView {
             .into_any_element()
     }
 
-    /// The search box, which opens the processes with the cursor in their search.
+    /// The search box: the search of the table shown, or the palette in the other views.
     fn search_box(&self, palette: &Palette, cx: &App) -> impl IntoElement {
         let (accent, muted) = (palette.border_hover, palette.fg_muted);
         let input = match self.screen {
@@ -135,6 +135,7 @@ impl AppView {
             Screen::Connections => Some(&self.connections.search),
             _ => None,
         };
+        let keys = if input.is_some() { "Ctrl+F" } else { "Ctrl+K" };
         let empty = input.is_none_or(|input| input.read(cx).value().is_empty());
         no_drag(
             h_flex()
@@ -168,18 +169,19 @@ impl AppView {
                         .cursor_pointer()
                         .active(move |style| style.border_color(muted))
                         .child(
+                            // No width of its own, or the bar would not get narrower than it.
                             div()
-                                .flex_1()
-                                .min_w_0()
+                                .w_0()
+                                .flex_grow(1.0)
                                 .truncate()
                                 .text_color(palette.fg_muted)
-                                .child(t!("search.processes").into_owned()),
+                                .child(t!("search.everything").into_owned()),
                         )
                         .on_click(|_, window, cx| {
-                            window.dispatch_action(Box::new(FocusSearch), cx)
+                            window.dispatch_action(Box::new(OpenPalette), cx)
                         }),
                 })
-                .when(empty, |search| search.child(KeyCap::new("Ctrl+F").small())),
+                .when(empty, |search| search.child(KeyCap::new(keys).small())),
         )
         .flex_1()
         .max_w(px(SEARCH_MAX_WIDTH))
@@ -236,7 +238,7 @@ impl AppView {
 }
 
 /// The name of a view.
-fn screen_label(screen: Screen) -> String {
+pub(super) fn screen_label(screen: Screen) -> String {
     match screen {
         Screen::Charts => t!("nav.charts"),
         Screen::Processes => t!("nav.processes"),

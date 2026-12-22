@@ -8,6 +8,7 @@ mod flyout;
 mod lanes;
 mod logo;
 mod open_lane;
+mod palette;
 mod pill;
 mod process_panel;
 mod processes;
