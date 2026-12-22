@@ -2,6 +2,7 @@
 
 mod alerts;
 mod chart;
+mod connections;
 mod flyout;
 mod lanes;
 mod logo;

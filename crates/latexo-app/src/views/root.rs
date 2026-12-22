@@ -22,6 +22,7 @@ use crate::state::settings::{Settings, ThemeChoice, save_settings};
 use crate::theme::PaletteExt;
 use crate::theme::metrics::{CONTENT_PADDING_X, CONTENT_PADDING_Y, TEXT_BASE};
 
+use super::connections::ConnectionsState;
 use super::lanes::LanesState;
 use super::processes::{ProcessRows, Selected};
 use super::settings::SettingsPage;
@@ -49,6 +50,8 @@ pub struct AppView {
     pub(super) frozen_read: Option<Instant>,
     /// The search box of the process table.
     pub search: Entity<InputState>,
+    /// The Connections view.
+    pub(super) connections: ConnectionsState,
     /// The scroll of the process table.
     pub process_scroll: UniformListScrollHandle,
     /// The in-app updater.
@@ -99,6 +102,13 @@ impl AppView {
                     _ => {}
                 },
             );
+        let ports = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.connections")));
+        let ports_subscription = cx.subscribe(&ports, |view, input, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                let text = input.read(cx).value().to_string();
+                view.change_connections(cx, |query| query.search = text);
+            }
+        });
         let keep_minutes = settings.history_keep.minutes();
         let keep_processes = settings.keep_processes;
         let updater = Self::new_updater(settings.check_updates, cx);
@@ -114,6 +124,7 @@ impl AppView {
             frozen: Vec::new(),
             frozen_read: None,
             search,
+            connections: ConnectionsState::new(ports),
             process_scroll: UniformListScrollHandle::new(),
             updater,
             pill: None,
@@ -125,9 +136,10 @@ impl AppView {
             focus_handle: cx.focus_handle(),
             sampling,
             _samples: Task::ready(()),
-            _subscriptions: vec![subscription],
+            _subscriptions: vec![subscription, ports_subscription],
         };
         view.open_lane(crate::state::nav::startup_lane(), cx);
+        view.read_connections(cx);
         view.focus_handle.focus(window, cx);
         view._samples = view.receive_samples(started, window, cx);
         if view.settings.floating_pill {
@@ -269,6 +281,9 @@ impl AppView {
         self.search.update(cx, |search, cx| {
             search.set_placeholder(t!("search.processes"), window, cx)
         });
+        self.connections.search.update(cx, |search, cx| {
+            search.set_placeholder(t!("search.connections"), window, cx)
+        });
         crate::theme::apply(cx, self.settings.color_theme);
         telaio_ui::ThemeChoice::from(self.settings.theme).apply(Some(window), cx);
         let check = self.settings.check_updates;
@@ -301,6 +316,8 @@ impl AppView {
             if screen == Screen::Processes {
                 self.refresh_rows();
             }
+            self.leave_charts();
+            self.read_connections(cx);
             self.update_wants();
             self.content_scroll.set_offset(point(px(0.0), px(0.0)));
             cx.notify();
@@ -345,6 +362,7 @@ impl Render for AppView {
         let content = match self.screen {
             Screen::Charts => self.render_charts(window, cx),
             Screen::Processes => self.render_processes(cx),
+            Screen::Connections => self.render_connections(window, cx),
             Screen::Alerts => self.scrolling(self.render_alerts(&palette, cx)),
         };
         v_flex()
@@ -357,8 +375,15 @@ impl Render for AppView {
             })
             .on_action(
                 cx.listener(|view, _: &crate::actions::FocusSearch, window, cx| {
-                    view.show(Screen::Processes, cx);
-                    view.search
+                    let search = match view.screen {
+                        Screen::Connections => &view.connections.search,
+                        _ => {
+                            view.show(Screen::Processes, cx);
+                            &view.search
+                        }
+                    };
+                    search
+                        .clone()
                         .update(cx, |search, cx| search.focus(window, cx));
                 }),
             )
@@ -384,6 +409,8 @@ impl Render for AppView {
                 if view.screen == Screen::Processes {
                     view.selected = None;
                     cx.notify();
+                } else if view.screen == Screen::Connections {
+                    view.deselect_connection(cx);
                 } else if view.lanes.clear_selection() {
                     cx.notify();
                 } else {

@@ -9,7 +9,8 @@ use gpui_kit::*;
 
 use crate::theme::Palette;
 use crate::theme::metrics::{
-    CARD_ICON_SIZE, CARD_PADDING, RADIUS_LG, RADIUS_MD, TEXT_ROW, TEXT_SM,
+    CARD_ICON_SIZE, CARD_PADDING, RADIUS_LG, RADIUS_MD, RADIUS_SM, ROW_PADDING, TABLE_BAR_HEIGHT,
+    TEXT_ROW, TEXT_SM, VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
 };
 
 /// A card: raised surface, border, large radius and padding.
@@ -90,6 +91,101 @@ pub fn badge(label: impl Into<SharedString>, fg: Hsla, bg: Hsla) -> Div {
         .font_weight(FontWeight::MEDIUM)
         .child(div().size(px(6.0)).rounded_full().bg(fg))
         .child(label.into())
+}
+
+/// The header row of a table that fills the window.
+pub fn table_header(palette: &Palette) -> Div {
+    h_flex()
+        .flex_none()
+        .h(px(VIRTUAL_TABLE_HEADER_HEIGHT))
+        .items_center()
+        .bg(palette.surface)
+        .border_b_1()
+        .border_color(palette.border)
+}
+
+/// The title of a column, which sorts by it: `order` is the current one when it is this column,
+/// `true` for ascending.
+pub fn column_title(
+    id: impl Into<ElementId>,
+    label: String,
+    numeric: bool,
+    order: Option<bool>,
+    palette: &Palette,
+) -> Stateful<Div> {
+    let (hover, pressed) = (palette.hover, palette.pressed);
+    h_flex()
+        .id(id)
+        .h(px(24.0))
+        .px(px(6.0))
+        .gap(px(4.0))
+        .items_center()
+        .when(numeric, |title| title.justify_end())
+        .rounded(px(RADIUS_SM))
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .active(move |style| style.bg(pressed))
+        .text_size(px(TEXT_SM))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(match order {
+            Some(_) => palette.fg,
+            None => palette.fg_muted,
+        })
+        .child(div().truncate().child(label))
+        .children(order.map(|ascending| {
+            Icon::new(match ascending {
+                true => IconName::ArrowUp,
+                false => IconName::ArrowDown,
+            })
+            .with_size(px(11.0))
+        }))
+}
+
+/// A row of a table that fills the window.
+pub fn table_row(id: impl Into<ElementId>, selected: bool, palette: &Palette) -> Stateful<Div> {
+    let (hover, pressed) = (palette.hover, palette.pressed);
+    h_flex()
+        .id(id)
+        .w_full()
+        .h(px(VIRTUAL_TABLE_ROW_HEIGHT))
+        .items_center()
+        .border_b_1()
+        .border_color(palette.border)
+        .text_size(px(TEXT_ROW))
+        .cursor_pointer()
+        .map(|row| match selected {
+            true => row.bg(palette.accent_subtle),
+            false => row
+                .hover(move |style| style.bg(hover))
+                .active(move |style| style.bg(pressed)),
+        })
+}
+
+/// A cell of a table; numbers go at the right, in monospace.
+pub fn table_cell(width: f32, numeric: bool) -> Div {
+    div()
+        .w(relative(width))
+        .px(px(12.0))
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .when(numeric, |cell| {
+            cell.flex()
+                .justify_end()
+                .font_family(palette_mono())
+                .text_size(px(TEXT_SM))
+        })
+}
+
+/// The bar over a table, with what it shows.
+pub fn table_bar(palette: &Palette) -> Div {
+    h_flex()
+        .flex_none()
+        .h(px(TABLE_BAR_HEIGHT))
+        .px(px(ROW_PADDING))
+        .gap(px(10.0))
+        .items_center()
+        .border_b_1()
+        .border_color(palette.border)
 }
 
 /// An empty card body: a muted line, centered.

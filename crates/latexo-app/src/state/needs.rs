@@ -26,7 +26,7 @@ pub fn needs(settings: &Settings, screen: Screen, open: Option<Lane>) -> Wants {
     Wants {
         processes_every: match screen {
             Screen::Processes => 0.0,
-            Screen::Charts => PROCESSES_WITH_CHARTS,
+            Screen::Charts | Screen::Connections => PROCESSES_WITH_CHARTS,
             Screen::Alerts => PROCESSES_HIDDEN,
         },
         // Its power is part of the machine's.

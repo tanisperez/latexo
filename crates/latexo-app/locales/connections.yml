@@ -1,0 +1,92 @@
+# The connections area. Glossary and rules: docs/i18n.md
+_version: 2
+"connections.port":
+  en: "Port"
+  es: "Puerto"
+  gl: "Porto"
+  it: "Porta"
+"connections.protocol":
+  en: "Type"
+  es: "Tipo"
+  gl: "Tipo"
+  it: "Tipo"
+"connections.address":
+  en: "Address"
+  es: "Dirección"
+  gl: "Enderezo"
+  it: "Indirizzo"
+"connections.remote":
+  en: "On the other side"
+  es: "Al otro lado"
+  gl: "Ao outro lado"
+  it: "Dall'altra parte"
+"connections.state":
+  en: "State"
+  es: "Estado"
+  gl: "Estado"
+  it: "Stato"
+"connections.all":
+  en: "All"
+  es: "Todas"
+  gl: "Todas"
+  it: "Tutte"
+"connections.listening":
+  en: "Listening"
+  es: "Escuchan"
+  gl: "Escoitan"
+  it: "In ascolto"
+"connections.connected":
+  en: "Connected"
+  es: "Conectadas"
+  gl: "Conectadas"
+  it: "Connesse"
+"connections.listens":
+  en: "listening"
+  es: "escucha"
+  gl: "escoita"
+  it: "in ascolto"
+"connections.is_connected":
+  en: "connected"
+  es: "conectada"
+  gl: "conectada"
+  it: "connessa"
+"connections.anyone":
+  en: "anyone"
+  es: "cualquiera"
+  gl: "calquera"
+  it: "chiunque"
+"connections.not_yours":
+  en: "of another user"
+  es: "de otro usuario"
+  gl: "doutro usuario"
+  it: "di un altro utente"
+"connections.none_match":
+  en: "No connection matches"
+  es: "Ninguna conexión coincide"
+  gl: "Ningunha conexión coincide"
+  it: "Nessuna connessione corrisponde"
+"connections.count.one":
+  en: "%{count} connection"
+  es: "%{count} conexión"
+  gl: "%{count} conexión"
+  it: "%{count} connessione"
+"connections.count.other":
+  en: "%{count} connections"
+  es: "%{count} conexiones"
+  gl: "%{count} conexións"
+  it: "%{count} connessioni"
+"connections.sentence_listens":
+  en: "listens on port %{port}"
+  es: "escucha en el puerto %{port}"
+  gl: "escoita no porto %{port}"
+  it: "ascolta sulla porta %{port}"
+"connections.sentence_connected":
+  en: "connected to %{remote}"
+  es: "conectado a %{remote}"
+  gl: "conectado a %{remote}"
+  it: "connesso a %{remote}"
+"connections.see_process":
+  en: "See the process"
+  es: "Ver el proceso"
+  gl: "Ver o proceso"
+  it: "Vedi il processo"

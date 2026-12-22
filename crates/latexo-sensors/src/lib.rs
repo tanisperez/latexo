@@ -8,6 +8,7 @@
 //! processor package power, the user and kernel split and the temperature of each core.
 
 pub mod classify;
+pub mod connections;
 pub mod control;
 pub mod linux;
 

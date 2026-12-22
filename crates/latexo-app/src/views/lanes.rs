@@ -23,8 +23,8 @@ use crate::state::readings::{Moment, Readings, highest, lane_series, main_gpu};
 use crate::theme::metrics::{
     CHART_LAST_DOT, CHART_LAST_RING, CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH, LANE_ICON_SIZE,
     LANE_MARGIN_RIGHT, LANE_SMALL_HEIGHT, LANE_VALUE_SIZE, LANE_VALUE_SIZE_CPU,
-    LANE_VALUE_SIZE_OPEN, OPEN_CHART_MIN_HEIGHT, RADIUS_SM, RADIUS_XS, ROW_PADDING, RULER_HEIGHT,
-    TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
+    LANE_VALUE_SIZE_OPEN, NETWORK_LANE_HEIGHT, OPEN_CHART_MIN_HEIGHT, RADIUS_SM, RADIUS_XS,
+    ROW_PADDING, RULER_HEIGHT, TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
@@ -835,6 +835,63 @@ impl AppView {
             style,
             threshold: None,
         }
+    }
+
+    /// The network lane as it is now, over the Connections view.
+    pub(super) fn network_lane(&self, window: &Window, palette: &Palette) -> impl IntoElement {
+        let axis = self.axis();
+        let readings = self.readings(axis);
+        let value = readings.as_ref().and_then(|r| r.value(Lane::Network));
+        let detail = readings.map(|r| self.lane_detail(Lane::Network, &r));
+        let width = f32::from(window.viewport_size().width) - LANE_HEADER_WIDTH - LANE_MARGIN_RIGHT;
+        h_flex()
+            .flex_none()
+            .h(px(NETWORK_LANE_HEIGHT))
+            .border_b_1()
+            .border_color(palette.border)
+            .child(
+                v_flex()
+                    .w(px(LANE_HEADER_WIDTH))
+                    .h_full()
+                    .flex_none()
+                    .justify_center()
+                    .px(px(ROW_PADDING))
+                    .border_r_1()
+                    .border_color(palette.border)
+                    .child(
+                        h_flex()
+                            .gap(px(8.0))
+                            .items_center()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(
+                                Icon::new(lane_icon(Lane::Network))
+                                    .with_size(px(LANE_ICON_SIZE))
+                                    .text_color(palette.lane(Lane::Network)),
+                            )
+                            .child(lane_label(Lane::Network)),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(LANE_VALUE_SIZE))
+                            .line_height(relative(1.2))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .children(value.map(|value| self.lane_value(Lane::Network, value))),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(TEXT_SM))
+                            .text_color(palette.fg_muted)
+                            .truncate()
+                            .children(detail),
+                    ),
+            )
+            .child(self.lane_chart(Lane::Network, false, false, axis, width, palette))
+    }
+
+    /// Forgets the pointer and the selection, when the charts are left.
+    pub(super) fn leave_charts(&mut self) {
+        self.lanes.hover = None;
+        self.lanes.clear_selection();
     }
 
     /// A small chart of a lane over the last minutes, for the tray flyout.

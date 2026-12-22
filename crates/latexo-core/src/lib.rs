@@ -9,6 +9,7 @@
 
 pub mod alerts;
 pub mod busiest;
+pub mod connections;
 pub mod energy;
 pub mod history;
 pub mod minutes;

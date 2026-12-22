@@ -97,7 +97,11 @@ impl AppView {
 
     /// The selected row as it is now, also while a search or a closed row hides it.
     fn selected_row(&self) -> Option<Row> {
-        let selected = self.selected?;
+        self.row_of(self.selected?)
+    }
+
+    /// The row of a process or an application, shown or not.
+    pub(super) fn row_of(&self, selected: Selected) -> Option<Row> {
         if let Some(row) = self.table.rows.iter().find(|row| selected.is(row)) {
             return Some(row.clone());
         }
@@ -453,10 +457,17 @@ impl AppView {
         .detach();
     }
 
-    /// Asks before ending the selected process: what is lost, and whether the ones that hang from
-    /// it end too. Enter ends it, Escape closes.
+    /// Asks before ending the selected process.
     pub(crate) fn confirm_end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(row), Some(sample)) = (self.selected_row(), self.monitor.latest.clone()) else {
+        if let Some(row) = self.selected_row() {
+            self.ask_end(row, window, cx);
+        }
+    }
+
+    /// Asks before ending a process: what is lost, and whether the ones that hang from it end
+    /// too. Enter ends it, Escape closes.
+    pub(super) fn ask_end(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sample) = self.monitor.latest.clone() else {
             return;
         };
         let pids = match row.app {

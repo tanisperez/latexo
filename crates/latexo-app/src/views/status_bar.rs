@@ -124,6 +124,7 @@ impl AppView {
                 }
                 .into_owned()
             }
+            Screen::Connections => t!("status.connections").into_owned(),
             Screen::Alerts => {
                 let active = self.settings.alerts.iter().filter(|r| r.enabled).count();
                 t!(

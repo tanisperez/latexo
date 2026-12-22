@@ -91,9 +91,14 @@ pub const TEXT_CHIP: f32 = 11.5;
 pub const MIN_WINDOW: (f32, f32) = (1024.0, 680.0);
 /// Height of the floating pill.
 pub const PILL_HEIGHT: f32 = 40.0;
-/// The Processes view: its bar, the indent of a row under another, a small chart, a memory bar,
+/// Height of the bar over a table.
+pub const TABLE_BAR_HEIGHT: f32 = 46.0;
+/// The Connections view: its lane, the bar of the selected one and the dot of a state.
+pub const NETWORK_LANE_HEIGHT: f32 = 92.0;
+pub const CONNECTION_BAR_HEIGHT: f32 = 52.0;
+pub const STATE_DOT: f32 = 7.0;
+/// The Processes view: the indent of a row under another, a small chart, a memory bar,
 /// and the panel of the selected process.
-pub const PROCESS_BAR_HEIGHT: f32 = 46.0;
 pub const PROCESS_INDENT: f32 = 18.0;
 pub const SPARK_HEIGHT: f32 = 22.0;
 pub const MEMORY_BAR_HEIGHT: f32 = 6.0;

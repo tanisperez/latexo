@@ -6,9 +6,13 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, Signal, System, UpdateKind};
 
-/// The flag that starts a command without a console flashing for a moment.
+/// The same command without a console flashing for a moment.
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub fn silent(command: &mut std::process::Command) -> &mut std::process::Command {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW)
+}
 
 /// Whether this platform can pause a process. Windows has no public way to.
 pub const CAN_PAUSE: bool = cfg!(target_os = "linux");
@@ -145,10 +149,8 @@ pub fn details(pid: u32) -> Option<Details> {
 /// a moment: never call it on the interface's thread.
 #[cfg(windows)]
 pub fn frozen() -> Vec<u32> {
-    use std::os::windows::process::CommandExt;
-    let output = std::process::Command::new("tasklist")
+    let output = silent(&mut std::process::Command::new("tasklist"))
         .args(["/FI", "STATUS eq NOT RESPONDING", "/FO", "CSV", "/NH"])
-        .creation_flags(CREATE_NO_WINDOW)
         .output();
     match output {
         Ok(output) => listed(&String::from_utf8_lossy(&output.stdout)),
@@ -224,7 +226,6 @@ fn priority(_pid: u32) -> Option<Priority> {
 /// Changes the priority of the processes in `pids`, with the PowerShell every Windows has.
 #[cfg(windows)]
 pub fn set_priority(pids: &[u32], priority: Priority) -> Result<(), ControlError> {
-    use std::os::windows::process::CommandExt;
     let class = match priority {
         Priority::High => "High",
         Priority::Normal => "Normal",
@@ -235,9 +236,8 @@ pub fn set_priority(pids: &[u32], priority: Priority) -> Result<(), ControlError
         "$ErrorActionPreference = 'Stop'; Get-Process -Id {} | ForEach-Object {{ $_.PriorityClass = '{class}' }}",
         list.join(",")
     );
-    let done = std::process::Command::new("powershell")
+    let done = silent(&mut std::process::Command::new("powershell"))
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .creation_flags(CREATE_NO_WINDOW)
         .status()
         .is_ok_and(|status| status.success());
     log::info!("priority of processes {list:?} to {class}: {done}");

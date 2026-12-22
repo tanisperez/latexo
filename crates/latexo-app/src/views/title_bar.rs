@@ -61,7 +61,7 @@ impl AppView {
                             .px(px(14.0))
                             .flex()
                             .justify_center()
-                            .child(self.search_box(&palette)),
+                            .child(self.search_box(&palette, cx)),
                     )
                     // Kept in its place in every view, so the search box does not move.
                     .child(if self.screen == Screen::Charts {
@@ -128,9 +128,14 @@ impl AppView {
     }
 
     /// The search box, which opens the processes with the cursor in their search.
-    fn search_box(&self, palette: &Palette) -> impl IntoElement {
+    fn search_box(&self, palette: &Palette, cx: &App) -> impl IntoElement {
         let (accent, muted) = (palette.border_hover, palette.fg_muted);
-        let searching = self.screen == Screen::Processes;
+        let input = match self.screen {
+            Screen::Processes => Some(&self.search),
+            Screen::Connections => Some(&self.connections.search),
+            _ => None,
+        };
+        let empty = input.is_none_or(|input| input.read(cx).value().is_empty());
         no_drag(
             h_flex()
                 .id("title-search")
@@ -149,17 +154,17 @@ impl AppView {
                         .with_size(px(13.0))
                         .text_color(palette.fg_muted),
                 )
-                .map(|search| match searching {
-                    true => search.child(
-                        edit_menu_area(&self.search).flex_1().min_w_0().child(
-                            Input::new(&self.search)
+                .map(|search| match input {
+                    Some(input) => search.child(
+                        edit_menu_area(input).flex_1().min_w_0().child(
+                            Input::new(input)
                                 .appearance(false)
                                 .px_0()
                                 .cleanable(true)
                                 .context_menu(no_input_menu()),
                         ),
                     ),
-                    false => search
+                    None => search
                         .cursor_pointer()
                         .active(move |style| style.border_color(muted))
                         .child(
@@ -174,9 +179,7 @@ impl AppView {
                             window.dispatch_action(Box::new(FocusSearch), cx)
                         }),
                 })
-                .when(self.query.search.is_empty() || !searching, |search| {
-                    search.child(KeyCap::new("Ctrl+F").small())
-                }),
+                .when(empty, |search| search.child(KeyCap::new("Ctrl+F").small())),
         )
         .flex_1()
         .max_w(px(SEARCH_MAX_WIDTH))
@@ -237,6 +240,7 @@ fn screen_label(screen: Screen) -> String {
     match screen {
         Screen::Charts => t!("nav.charts"),
         Screen::Processes => t!("nav.processes"),
+        Screen::Connections => t!("nav.connections"),
         Screen::Alerts => t!("nav.alerts"),
     }
     .into_owned()

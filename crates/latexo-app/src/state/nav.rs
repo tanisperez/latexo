@@ -10,19 +10,27 @@ pub enum Screen {
     Charts,
     /// The process table.
     Processes,
+    /// Which process uses each port.
+    Connections,
     /// Alert rules and their history.
     Alerts,
 }
 
 impl Screen {
     /// Every view, in the order of the title bar.
-    pub const ALL: [Screen; 3] = [Screen::Charts, Screen::Processes, Screen::Alerts];
+    pub const ALL: [Screen; 4] = [
+        Screen::Charts,
+        Screen::Processes,
+        Screen::Connections,
+        Screen::Alerts,
+    ];
 
     /// The name used by the debug hook and in the logs.
     pub fn code(self) -> &'static str {
         match self {
             Screen::Charts => "charts",
             Screen::Processes => "processes",
+            Screen::Connections => "connections",
             Screen::Alerts => "alerts",
         }
     }

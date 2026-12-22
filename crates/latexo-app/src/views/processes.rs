@@ -21,14 +21,15 @@ use crate::state::format;
 use crate::state::lane::Lane;
 use crate::state::settings::ChartStyle;
 use crate::theme::metrics::{
-    MEMORY_BAR_HEIGHT, PROCESS_BAR_HEIGHT, PROCESS_INDENT, RADIUS_MD, RADIUS_SM, RADIUS_XS,
-    SPARK_HEIGHT, TEXT_ROW, TEXT_SM, VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
+    MEMORY_BAR_HEIGHT, PROCESS_INDENT, RADIUS_MD, RADIUS_XS, SPARK_HEIGHT,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::chart::Plot;
 use super::root::AppView;
-use super::widgets::{empty_line, palette_mono};
+use super::widgets::{
+    column_title, empty_line, palette_mono, table_bar, table_cell, table_header, table_row,
+};
 
 /// The columns: what they sort by, their share of the width, and whether they hold numbers. Two
 /// have no title of their own: the last minute, which sorts by CPU, and the memory in bytes, next
@@ -245,123 +246,63 @@ impl AppView {
         );
         let hidden = self.query.hide_system;
         let (hover, pressed) = (palette.hover, palette.pressed);
-        h_flex()
-            .flex_none()
-            .h(px(PROCESS_BAR_HEIGHT))
-            .px(px(14.0))
-            .gap(px(10.0))
-            .items_center()
-            .border_b_1()
-            .border_color(palette.border)
-            .child(views)
-            .child(
-                div()
-                    .id("process-hide-system")
-                    .h(px(28.0))
-                    .px(px(10.0))
-                    .flex()
-                    .items_center()
-                    .rounded(px(RADIUS_MD))
-                    .cursor_pointer()
-                    .font_weight(FontWeight::MEDIUM)
-                    .map(|button| match hidden {
-                        true => button
-                            .bg(palette.accent_subtle)
-                            .text_color(palette.accent_text),
-                        false => button
-                            .text_color(palette.fg_muted)
-                            .hover(move |style| style.bg(hover))
-                            .active(move |style| style.bg(pressed)),
-                    })
-                    .child(t!("processes.hide_system").into_owned())
-                    .on_click(cx.listener(|view, _, _, cx| {
-                        view.change_query(cx, |query| query.hide_system = !query.hide_system)
-                    })),
-            )
+        table_bar(palette).child(views).child(
+            div()
+                .id("process-hide-system")
+                .h(px(28.0))
+                .px(px(10.0))
+                .flex()
+                .items_center()
+                .rounded(px(RADIUS_MD))
+                .cursor_pointer()
+                .font_weight(FontWeight::MEDIUM)
+                .map(|button| match hidden {
+                    true => button
+                        .bg(palette.accent_subtle)
+                        .text_color(palette.accent_text),
+                    false => button
+                        .text_color(palette.fg_muted)
+                        .hover(move |style| style.bg(hover))
+                        .active(move |style| style.bg(pressed)),
+                })
+                .child(t!("processes.hide_system").into_owned())
+                .on_click(cx.listener(|view, _, _, cx| {
+                    view.change_query(cx, |query| query.hide_system = !query.hide_system)
+                })),
+        )
     }
 
     fn process_header(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let (hover, pressed) = (palette.hover, palette.pressed);
-        h_flex()
-            .flex_none()
-            .h(px(VIRTUAL_TABLE_HEADER_HEIGHT))
-            .items_center()
-            .bg(palette.surface)
-            .border_b_1()
-            .border_color(palette.border)
-            .children(COLUMNS.map(|(column, width)| {
-                let by = column.sorts_by();
-                let sorted = column.shows_order() && self.query.column == by;
-                let arrow = match self.query.ascending {
-                    true => IconName::ArrowUp,
-                    false => IconName::ArrowDown,
-                };
-                let label = column.label();
-                div()
-                    .w(relative(width))
-                    .px(px(6.0))
-                    .when(!label.is_empty(), |cell| {
-                        cell.child(
-                            h_flex()
-                                .id(SharedString::from(format!("sort-{column:?}")))
-                                .h(px(24.0))
-                                .px(px(6.0))
-                                .gap(px(4.0))
-                                .items_center()
-                                .when(column.numeric(), |cell| cell.justify_end())
-                                .rounded(px(RADIUS_SM))
-                                .cursor_pointer()
-                                .hover(move |style| style.bg(hover))
-                                .active(move |style| style.bg(pressed))
-                                .text_size(px(TEXT_SM))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(if sorted { palette.fg } else { palette.fg_muted })
-                                .child(div().truncate().child(label))
-                                .when(sorted, |cell| {
-                                    cell.child(Icon::new(arrow).with_size(px(11.0)))
-                                })
-                                .on_click(cx.listener(move |view, _, _, cx| {
-                                    view.change_query(cx, |query| query.clicked(by))
-                                })),
-                        )
-                    })
-            }))
+        table_header(palette).children(COLUMNS.map(|(column, width)| {
+            let by = column.sorts_by();
+            let sorted = column.shows_order() && self.query.column == by;
+            let label = column.label();
+            let id = SharedString::from(format!("sort-{column:?}"));
+            div()
+                .w(relative(width))
+                .px(px(6.0))
+                .when(!label.is_empty(), |cell| {
+                    let order = sorted.then_some(self.query.ascending);
+                    cell.child(
+                        column_title(id, label, column.numeric(), order, palette).on_click(
+                            cx.listener(move |view, _, _, cx| {
+                                view.change_query(cx, |query| query.clicked(by))
+                            }),
+                        ),
+                    )
+                })
+        }))
     }
 
     fn process_row(&self, row: &Row, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let pid = row.pid;
         let selected = self.selected.is_some_and(|selected| selected.is(row));
-        let (hover, pressed) = (palette.hover, palette.pressed);
         let id = SharedString::from(format!("process-{pid}-{}", row.app));
         let chosen = row.clone();
         let menu_row = row.clone();
-        h_flex()
-            .id(id)
-            .w_full()
-            .h(px(VIRTUAL_TABLE_ROW_HEIGHT))
-            .items_center()
-            .border_b_1()
-            .border_color(palette.border)
-            .text_size(px(TEXT_ROW))
-            .cursor_pointer()
-            .map(|cells| match selected {
-                true => cells.bg(palette.accent_subtle),
-                false => cells
-                    .hover(move |style| style.bg(hover))
-                    .active(move |style| style.bg(pressed)),
-            })
+        table_row(id, selected, palette)
             .children(COLUMNS.map(|(column, width)| {
-                div()
-                    .w(relative(width))
-                    .px(px(12.0))
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .when(column.numeric(), |cell| {
-                        cell.flex()
-                            .justify_end()
-                            .font_family(palette_mono())
-                            .text_size(px(TEXT_SM))
-                    })
+                table_cell(width, column.numeric())
                     .child(self.process_cell(column, row, palette, cx))
             }))
             .on_click(cx.listener(move |view, _, window, cx| {

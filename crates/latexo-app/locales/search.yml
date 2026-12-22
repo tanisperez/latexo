@@ -5,3 +5,8 @@ _version: 2
   es: "Buscar por nombre o PID"
   gl: "Buscar por nome ou PID"
   it: "Cerca per nome o PID"
+"search.connections":
+  en: "Search port, process or address"
+  es: "Buscar puerto, proceso o dirección"
+  gl: "Buscar porto, proceso ou enderezo"
+  it: "Cerca porta, processo o indirizzo"

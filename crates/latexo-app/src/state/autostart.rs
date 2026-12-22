@@ -58,9 +58,6 @@ fn set_linux(enabled: bool, exe: &Path) -> Result<(), String> {
 
 #[cfg(windows)]
 fn set_windows(enabled: bool, exe: &Path) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    // CREATE_NO_WINDOW: no console flashes for a moment.
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let mut command = std::process::Command::new("reg");
     if enabled {
         command.args([
@@ -77,8 +74,7 @@ fn set_windows(enabled: bool, exe: &Path) -> Result<(), String> {
     } else {
         command.args(["delete", RUN_KEY, "/v", "Latexo", "/f"]);
     }
-    let status = command
-        .creation_flags(CREATE_NO_WINDOW)
+    let status = latexo_sensors::control::silent(&mut command)
         .status()
         .map_err(|error| error.to_string())?;
     // Deleting a value that is not there fails, and that is fine.

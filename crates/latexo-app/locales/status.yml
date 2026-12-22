@@ -45,3 +45,8 @@ _version: 2
   es: "%{found} de %{total} procesos, porcentajes sobre toda la CPU"
   gl: "%{found} de %{total} procesos, porcentaxes sobre toda a CPU"
   it: "%{found} di %{total} processi, percentuali su tutta la CPU"
+"status.connections":
+  en: "Read every 2 s while this view shows"
+  es: "Se leen cada 2 s mientras se ve esta pantalla"
+  gl: "Lense cada 2 s mentres se ve esta pantalla"
+  it: "Lette ogni 2 s mentre questa schermata è visibile"
