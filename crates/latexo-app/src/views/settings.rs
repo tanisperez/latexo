@@ -501,7 +501,24 @@ impl AppView {
         }
     }
 
-    fn set_floating_pill(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Why the power of the processor cannot be read.
+    fn power_note(&self) -> String {
+        let capabilities = self.monitor.capabilities;
+        if cfg!(windows) {
+            t!("settings.power_note_windows").into_owned()
+        } else if capabilities.and_then(|c| c.package_power) == Some(false) {
+            t!("settings.power_note_root").into_owned()
+        } else {
+            t!("settings.power_note_none").into_owned()
+        }
+    }
+
+    pub(super) fn set_floating_pill(
+        &mut self,
+        on: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.change(window, cx, |settings| settings.floating_pill = on);
         self.set_pill(on, window, cx);
     }

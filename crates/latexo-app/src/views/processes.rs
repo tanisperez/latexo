@@ -11,7 +11,6 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use latexo_core::Sample;
 use latexo_core::process::{ProcessColumn, ProcessFilter, ProcessInfo, tree};
 use rust_i18n::t;
 use telaio_ui::components::{
@@ -22,7 +21,7 @@ use telaio_ui::components::{
 
 use crate::state::format;
 use crate::theme::metrics::{
-    CONTROL_HEIGHT, INPUT_PADDING_X, PROCESS_SEARCH_WIDTH, RADIUS_LG, RADIUS_MD, TEXT_ROW, TEXT_SM,
+    CONTROL_HEIGHT, GAP, INPUT_PADDING_X, RADIUS_LG, RADIUS_MD, TEXT_ROW, TEXT_SM,
     VIRTUAL_TABLE_HEADER_HEIGHT, VIRTUAL_TABLE_ROW_HEIGHT,
 };
 use crate::theme::{Palette, PaletteExt};
@@ -42,6 +41,8 @@ const THREADS_WIDTH: f32 = 56.0;
 const DISK_WIDTH: f32 = 88.0;
 const COLUMN_GAP: f32 = 12.0;
 const ROW_PADDING: f32 = 16.0;
+/// The width of the search box.
+const PROCESS_SEARCH_WIDTH: f32 = 210.0;
 
 fn column_label(column: ProcessColumn) -> String {
     match column {
@@ -315,11 +316,14 @@ impl AppView {
 
     pub(crate) fn render_processes(
         &self,
-        sample: &Sample,
         palette: &Palette,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let Some(sample) = self.monitor.latest.clone() else {
+            return super::widgets::empty_line(t!("common.reading"), palette).into_any_element();
+        };
+        let controls = self.process_controls(palette, window, cx);
         let rows: Vec<ProcessInfo> = self
             .query
             .apply(&sample.processes)
@@ -409,7 +413,7 @@ impl AppView {
                 .into_owned(),
             )
             .child(t!("processes.footer_sort", column = sort).into_owned());
-        v_flex()
+        let table = v_flex()
             .flex_1()
             .min_h_0()
             .bg(palette.raised)
@@ -436,7 +440,12 @@ impl AppView {
                         &self.process_scroll,
                     )),
             )
-            .child(footer)
+            .child(footer);
+        v_flex()
+            .size_full()
+            .gap(px(GAP))
+            .child(controls)
+            .child(table)
             .into_any_element()
     }
 

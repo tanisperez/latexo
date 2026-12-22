@@ -20,6 +20,8 @@ use super::settings::config_dir;
 pub const HISTORY_CAPACITY: usize = 7200;
 /// The most alerts kept in the history.
 const ALERT_LOG_SIZE: usize = 50;
+/// The first samples, while the charts are as good as empty.
+const STARTING_SAMPLES: u64 = 10;
 /// The energy account file, in the config folder.
 const ENERGY_FILE: &str = "energy.toml";
 /// How often the energy account is written, in samples.
@@ -40,6 +42,15 @@ pub struct AlertEvent {
     pub at: chrono::DateTime<Local>,
 }
 
+/// The parts of the machine that are not open yet, in the first moments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Opening {
+    /// Looking for the graphics cards.
+    pub gpu: bool,
+    /// Reading the sensors for the first time.
+    pub sensors: bool,
+}
+
 /// Everything the screens read.
 #[derive(Debug, Default)]
 pub struct Monitor {
@@ -47,6 +58,8 @@ pub struct Monitor {
     pub info: Option<SystemInfo>,
     /// What this machine and user can read.
     pub capabilities: Option<Capabilities>,
+    /// What is still opening.
+    pub opening: Opening,
     /// The newest sample.
     pub latest: Option<Arc<Sample>>,
     /// Every series.
@@ -55,6 +68,8 @@ pub struct Monitor {
     pub energy: EnergyAccount,
     /// The alerts that fired, newest first.
     pub alert_log: Vec<AlertEvent>,
+    /// The alerts that fired since the Alerts view was last shown.
+    pub unseen_alerts: usize,
     /// The average of every series over each minute, for the long ranges.
     pub minutes: History,
     aggregator: Aggregator,
@@ -112,7 +127,6 @@ impl Monitor {
         if self.keep_minutes > 0
             && let Some((time, values)) = self.aggregator.add(unix_now(), values_of(&sample))
         {
-            minutes::fill_gap(&mut self.minutes, time);
             self.minutes.push_values(time, values);
             self.minutes_pushed += 1;
             if self.minutes_pushed.is_multiple_of(MINUTES_SAVE_EVERY) {
@@ -136,12 +150,23 @@ impl Monitor {
             self.alert_log.insert(0, event.clone());
         }
         self.alert_log.truncate(ALERT_LOG_SIZE);
+        self.unseen_alerts += fired.len();
         self.latest = Some(Arc::new(sample));
         self.pushed += 1;
         if self.pushed.is_multiple_of(ENERGY_SAVE_EVERY) {
             self.save_energy();
         }
         fired
+    }
+
+    /// Whether a part of the machine is still opening.
+    pub fn is_opening(&self) -> bool {
+        self.latest.is_none() || self.opening != Opening::default()
+    }
+
+    /// Whether Latexo has just started, with almost nothing to draw yet.
+    pub fn is_starting(&self) -> bool {
+        self.pushed < STARTING_SAMPLES
     }
 
     /// Forgets the rule states, after the rules change.
@@ -181,7 +206,7 @@ impl Monitor {
 }
 
 /// Unix time now, in seconds.
-fn unix_now() -> f64 {
+pub fn unix_now() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |elapsed| elapsed.as_secs_f64())
@@ -195,9 +220,7 @@ fn load_minutes(keep_minutes: usize) -> History {
     let text = config_dir()
         .and_then(|base| fs::read_to_string(base.join(MINUTES_FILE)).ok())
         .unwrap_or_default();
-    let mut history = minutes::from_text(&text, keep_minutes, since);
-    // Up to the minute in progress, so the newest saved minute sits where it belongs.
-    minutes::fill_gap(&mut history, (unix_now() / MINUTE).floor() * MINUTE);
+    let history = minutes::from_text(&text, keep_minutes, since);
     log::info!("minute history: {} minutes read", history.len());
     history
 }

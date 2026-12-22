@@ -1,37 +1,27 @@
-//! The window: the title bar, the side bar with the live value of every screen, the header of
-//! the current screen with its selectors, and the screen itself. It owns the settings and the
+//! The window: the title bar, the view shown and the status bar. It owns the settings and the
 //! [`Monitor`], and runs the sampling task.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use latexo_core::SystemInfo;
 use latexo_core::process::ProcessQuery;
 use latexo_core::{Range, Sample};
-use latexo_sensors::{Capabilities, Sampler};
+use latexo_sensors::Wants;
 use rust_i18n::t;
-use telaio_ui::components::{ScrollbarOverlay, SegmentedControl, SegmentedItem};
+use telaio_ui::components::ScrollbarOverlay;
 
-use crate::state::format;
 use crate::state::monitor::{AlertEvent, Monitor};
 use crate::state::nav::Screen;
+use crate::state::sampling::{Message, Sampling};
 use crate::state::settings::{ChartStyle, Settings, ThemeChoice, save_settings};
-use crate::theme::metrics::{
-    CONTENT_PADDING_X, CONTENT_PADDING_Y, GAP, HEADER_TITLE_MIN_WIDTH, NAV_ROW_HEIGHT, RADIUS_MD,
-    SIDEBAR_LOGO_SIZE, SIDEBAR_PADDING, SIDEBAR_WIDTH, TEXT_GROUP, TEXT_SM, TITLE_BAR_HEIGHT,
-    TITLE_BUTTON_SIZE, TITLE_TEXT_SIZE,
-};
-use crate::theme::{Palette, PaletteExt};
+use crate::theme::PaletteExt;
+use crate::theme::metrics::{CONTENT_PADDING_X, CONTENT_PADDING_Y, GAP, TEXT_BASE};
 
-use super::logo::logo;
-use super::widgets::{badge, palette_mono};
+use super::lanes::LanesState;
 
 /// The window's root view.
 pub struct AppView {
@@ -41,6 +31,8 @@ pub struct AppView {
     pub monitor: Monitor,
     /// The screen shown.
     pub screen: Screen,
+    /// The pointer, the selection and the pause of the charts.
+    pub lanes: LanesState,
     /// The sorting, filter and search of the process table.
     pub query: ProcessQuery,
     /// The selected process.
@@ -59,18 +51,18 @@ pub struct AppView {
     pub tray: Option<super::tray::TrayIcon>,
     content_scroll: ScrollHandle,
     focus_handle: FocusHandle,
-    interval_ms: Arc<AtomicU64>,
-    wants_processes: Arc<AtomicBool>,
-    wants_gpu_engines: Arc<AtomicBool>,
-    _sampling: Task<()>,
+    sampling: Sampling,
+    _samples: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl AppView {
-    /// The view, which starts sampling at once.
+    /// The view, over a `sampling` thread already running. `started` is when Latexo did.
     pub fn new(
         settings: Settings,
         screen: Option<Screen>,
+        sampling: Sampling,
+        started: Instant,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -82,13 +74,13 @@ impl AppView {
                 cx.notify();
             }
         });
-        let settings_interval = settings.interval;
         let keep_minutes = settings.history_keep.minutes();
         let updater = Self::new_updater(settings.check_updates, cx);
         let mut view = Self {
             settings,
             monitor: Monitor::new(keep_minutes),
             screen: screen.unwrap_or_default(),
+            lanes: LanesState::default(),
             query: ProcessQuery::default(),
             selected_pid: None,
             search,
@@ -99,18 +91,13 @@ impl AppView {
             flyout: None,
             content_scroll: ScrollHandle::new(),
             focus_handle: cx.focus_handle(),
-            interval_ms: Arc::new(AtomicU64::new(interval_ms(&settings_interval))),
-            wants_processes: Arc::new(AtomicBool::new(true)),
-            wants_gpu_engines: Arc::new(AtomicBool::new(false)),
-            _sampling: Task::ready(()),
+            sampling,
+            _samples: Task::ready(()),
             _subscriptions: vec![subscription],
         };
-        view.wants_processes
-            .store(view.screen.shows_processes(), Ordering::Relaxed);
-        view.wants_gpu_engines
-            .store(view.screen == Screen::Gpu, Ordering::Relaxed);
+        view.update_wants();
         view.focus_handle.focus(window, cx);
-        view._sampling = view.start_sampling(window, cx);
+        view._samples = view.receive_samples(started, window, cx);
         if view.settings.floating_pill {
             view.set_pill(true, window, cx);
         }
@@ -123,19 +110,15 @@ impl AppView {
         view
     }
 
-    /// Starts the sampling thread (sysinfo's GPU handles cannot move between threads, so the
-    /// sampler lives on one thread of its own) and receives its samples until the window closes.
-    /// Nothing else wakes the window: an idle Latexo redraws once per sample.
-    fn start_sampling(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Task<()> {
-        let (sender, receiver) = async_channel::bounded::<Message>(4);
-        let interval = self.interval_ms.clone();
-        let wants = (self.wants_processes.clone(), self.wants_gpu_engines.clone());
-        let spawned = std::thread::Builder::new()
-            .name("latexo-sampler".to_string())
-            .spawn(move || sample_loop(&sender, &interval, &wants.0, &wants.1));
-        if let Err(error) = spawned {
-            log::error!("could not start the sampling thread: {error}");
-        }
+    /// Receives the samples until the window closes. Nothing else wakes the window: an idle Latexo
+    /// redraws once per sample.
+    fn receive_samples(
+        &self,
+        started: Instant,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let receiver = self.sampling.messages.clone();
         cx.spawn_in(window, async move |view, cx| {
             while let Ok(message) = receiver.recv().await {
                 let updated = view.update_in(cx, |view, window, cx| match message {
@@ -149,13 +132,17 @@ impl AppView {
                         view.monitor.info = Some(*info);
                         cx.notify();
                     }
-                    Message::Sample(sample, capabilities) => {
+                    Message::Sample(sample, capabilities, opening) => {
+                        if view.monitor.latest.is_none() {
+                            log::debug!("first sample after {} ms", started.elapsed().as_millis());
+                        }
                         if let Some(capabilities) = capabilities
                             && view.monitor.capabilities != Some(capabilities)
                         {
                             log::info!("sensors: {capabilities:?}");
                             view.monitor.capabilities = Some(capabilities);
                         }
+                        view.monitor.opening = opening;
                         view.push_sample(*sample, window, cx);
                     }
                 });
@@ -208,14 +195,14 @@ impl AppView {
         }
         self.monitor.set_keep(self.settings.history_keep.minutes());
         save_settings(&self.settings);
-        self.interval_ms
-            .store(interval_ms(&self.settings.interval), Ordering::Relaxed);
+        self.sampling.set_interval(self.settings.interval.secs());
         telaio_app::logging::set_level(self.settings.log_level.to_filter());
         let language = crate::state::locale::resolve(self.settings.language);
         crate::state::locale::apply(language);
         self.search.update(cx, |search, cx| {
             search.set_placeholder(t!("processes.search_placeholder"), window, cx)
         });
+        crate::theme::apply(cx, self.settings.color_theme);
         telaio_ui::ThemeChoice::from(self.settings.theme).apply(Some(window), cx);
         let check = self.settings.check_updates;
         self.updater
@@ -241,28 +228,31 @@ impl AppView {
         if self.screen != screen {
             log::debug!("screen: {}", screen.code());
             self.screen = screen;
-            self.wants_processes
-                .store(screen.shows_processes(), Ordering::Relaxed);
-            self.wants_gpu_engines
-                .store(screen == Screen::Gpu, Ordering::Relaxed);
+            if screen == Screen::Alerts {
+                self.monitor.unseen_alerts = 0;
+            }
+            self.update_wants();
             self.content_scroll.set_offset(point(px(0.0), px(0.0)));
             cx.notify();
         }
     }
 
+    /// Tells the sampling thread what the view shown needs.
+    fn update_wants(&self) {
+        let wants = Wants {
+            processes_every: match self.screen {
+                Screen::Processes => 0.0,
+                Screen::Charts => PROCESSES_WITH_CHARTS,
+                _ => PROCESSES_HIDDEN,
+            },
+            ..Wants::default()
+        };
+        self.sampling.set_wants(wants);
+    }
+
     /// The chart range of the settings.
     pub fn range(&self) -> Range {
         self.settings.range.into()
-    }
-
-    /// The time slots of the chart range: one per sample, or one per minute for the long ranges.
-    pub fn slots(&self) -> usize {
-        let step = if self.range().is_long() {
-            latexo_core::minutes::MINUTE
-        } else {
-            self.settings.interval.secs()
-        };
-        (self.range().secs() / step).round() as usize + 1
     }
 
     /// Whether the theme follows the system.
@@ -285,42 +275,26 @@ impl AppView {
 
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        log::trace!("render root, screen {}", self.screen.code());
+        log::trace!("render root, view {}", self.screen.code());
         let palette = cx.palette();
-        let body = self.render_screen(window, cx);
-        let scroll = self.content_scroll.clone();
-        let content = if self.screen == Screen::Processes {
+        let content = match self.screen {
+            Screen::Charts => self.render_charts(window, cx),
             // The table scrolls on its own and fills the height.
-            v_flex()
-                .flex_1()
-                .min_h_0()
+            Screen::Processes => v_flex()
+                .size_full()
                 .px(px(CONTENT_PADDING_X))
-                .pb(px(CONTENT_PADDING_Y))
-                .child(body)
-                .into_any_element()
-        } else {
-            div()
-                .relative()
-                .flex_1()
-                .min_h_0()
-                .child(
-                    v_flex()
-                        .id("content")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&scroll)
-                        .px(px(CONTENT_PADDING_X))
-                        .pb(px(CONTENT_PADDING_Y))
-                        .child(body),
-                )
-                .child(ScrollbarOverlay::new(&scroll))
-                .into_any_element()
+                .py(px(CONTENT_PADDING_Y))
+                .gap(px(GAP))
+                .child(self.render_processes(&palette, window, cx))
+                .into_any_element(),
+            Screen::Alerts => self.scrolling(self.render_alerts(&palette, cx)),
+            Screen::Settings => self.scrolling(self.render_settings(&palette, window, cx)),
+            Screen::About => self.scrolling(self.render_about(&palette, cx)),
         };
-        let processes = self.screen == Screen::Processes;
         v_flex()
             .size_full()
             .track_focus(&self.focus_handle)
-            .key_context(if processes {
+            .key_context(if self.screen == Screen::Processes {
                 crate::actions::PROCESSES_CONTEXT
             } else {
                 "Latexo"
@@ -350,489 +324,40 @@ impl Render for AppView {
                     view.show(Screen::Settings, cx);
                 }),
             )
+            .on_action(cx.listener(|view, _: &crate::actions::Back, _, cx| {
+                if view.lanes.clear_selection() {
+                    cx.notify();
+                }
+            }))
             .bg(palette.bg)
             .text_color(palette.fg)
-            .text_size(px(13.0))
-            .child(self.render_title_bar(&palette, window, cx))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .items_stretch()
-                    .child(self.render_sidebar(&palette, cx))
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .min_h_0()
-                            .child(self.render_header(&palette, window, cx))
-                            .child(content),
-                    ),
-            )
+            .text_size(px(TEXT_BASE))
+            .child(self.render_title_bar(window, cx))
+            .child(div().flex_1().min_h_0().w_full().child(content))
+            .child(self.render_status_bar(cx))
     }
 }
 
 impl AppView {
-    fn render_title_bar(
-        &self,
-        palette: &Palette,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let (hover, pressed) = (palette.hover, palette.pressed);
-        let selected = self.screen == Screen::Settings;
-        let gear = div()
-            .id("title-settings")
-            .size(px(TITLE_BUTTON_SIZE))
-            .mr(px(6.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(RADIUS_MD))
-            .cursor_pointer()
-            .text_color(if selected {
-                palette.accent_text
-            } else {
-                palette.fg_muted
-            })
-            .when(selected, |gear| gear.bg(palette.accent_subtle))
-            .hover(move |style| style.bg(hover))
-            .active(move |style| style.bg(pressed))
-            .tooltip(|window, cx| {
-                tooltip::Tooltip::new(SharedString::from(t!("nav.settings"))).build(window, cx)
-            })
-            .child(Icon::new(IconName::SlidersHorizontal).with_size(px(16.0)))
-            .on_click(cx.listener(|view, _, _, cx| view.show(Screen::Settings, cx)));
-        telaio_app::window::title_bar(window, cx)
-            .h(px(TITLE_BAR_HEIGHT))
-            .bg(palette.surface)
-            .border_color(palette.border)
-            .child(
-                h_flex()
-                    .size_full()
-                    .items_center()
-                    .child(div().flex_1())
-                    .children(
-                        self.render_update_button(cx)
-                            .map(|button| div().occlude().child(button)),
-                    )
-                    .child(div().occlude().child(gear)),
-            )
-    }
-
-    fn render_sidebar(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let group = |label: String| {
-            div()
-                .px(px(10.0))
-                .pt(px(18.0))
-                .pb(px(6.0))
-                .text_size(px(TEXT_GROUP))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.fg_muted)
-                .child(label.to_uppercase())
-        };
-        let interval = format::seconds(self.settings.interval.secs());
-        v_flex()
-            .id("sidebar")
-            .w(px(SIDEBAR_WIDTH))
-            .flex_none()
-            .h_full()
-            .bg(palette.surface)
-            .border_r_1()
-            .border_color(palette.border)
-            .p(px(SIDEBAR_PADDING))
-            .gap(px(2.0))
-            .overflow_y_scroll()
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap(px(10.0))
-                    .px(px(10.0))
-                    .pt(px(2.0))
-                    .pb(px(14.0))
-                    .child(logo(SIDEBAR_LOGO_SIZE))
-                    .child(
-                        div()
-                            .text_size(px(14.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Latexo"),
-                    ),
-            )
-            .children(Screen::TOP.map(|screen| self.nav_row(screen, palette, cx)))
-            .child(group(t!("nav.hardware").into_owned()))
-            .children(Screen::HARDWARE.map(|screen| self.nav_row(screen, palette, cx)))
-            .child(group(t!("nav.system").into_owned()))
-            .children(Screen::SYSTEM.map(|screen| self.nav_row(screen, palette, cx)))
-            .child(div().flex_1().min_h(px(12.0)))
-            .child(div().px(px(10.0)).pb(px(8.0)).child(badge(
-                t!("nav.live", interval = interval),
-                palette.success,
-                palette.success_subtle,
-            )))
-            .child(self.nav_row(Screen::About, palette, cx))
-    }
-
-    fn nav_row(&self, screen: Screen, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let selected = self.screen == screen;
-        let (hover, pressed) = (palette.hover, palette.pressed);
-        h_flex()
-            .id(SharedString::from(format!("nav-{}", screen.code())))
-            .flex_none()
-            .w_full()
-            .h(px(NAV_ROW_HEIGHT))
-            .px(px(10.0))
-            .gap(px(10.0))
-            .items_center()
-            .rounded(px(RADIUS_MD))
-            .cursor_pointer()
-            .when(selected, |row| {
-                row.bg(palette.accent_subtle)
-                    .text_color(palette.accent_text)
-                    .font_weight(FontWeight::MEDIUM)
-            })
-            .when(!selected, |row| {
-                row.hover(move |style| style.bg(hover))
-                    .active(move |style| style.bg(pressed))
-            })
-            .child(
-                Icon::new(screen_icon(screen))
-                    .with_size(px(16.0))
-                    .flex_none(),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(screen_label(screen)),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .font_family(palette_mono())
-                    .text_size(px(TEXT_SM))
-                    .text_color(palette.fg_muted)
-                    .child(self.nav_value(screen)),
-            )
-            .on_click(cx.listener(move |view, _, _, cx| view.show(screen, cx)))
-            .into_any_element()
-    }
-
-    /// The live value next to a screen in the side bar.
-    fn nav_value(&self, screen: Screen) -> String {
-        let Some(sample) = self.monitor.latest.as_deref() else {
-            return String::new();
-        };
-        let unit = self.settings.temperature_unit.into();
-        match screen {
-            Screen::Processes => format::integer(sample.processes.len()),
-            Screen::Cpu => format::percent(sample.cpu.usage, 0),
-            Screen::Cores => format::integer(sample.cpu.cores.len()),
-            Screen::Gpu => sample
-                .gpus
-                .first()
-                .and_then(|gpu| gpu.usage)
-                .map(|usage| format::percent(usage, 0))
-                .unwrap_or_default(),
-            Screen::Memory => format::percent(sample.memory.usage(), 0),
-            Screen::Disk => {
-                format::rate(sample.disk_io.read_per_sec + sample.disk_io.write_per_sec)
-            }
-            Screen::Network => {
-                format::rate(sample.network.received_per_sec + sample.network.sent_per_sec)
-            }
-            Screen::Temperatures => sample
-                .cpu_temperature()
-                .map(|celsius| format::temperature(celsius, unit))
-                .unwrap_or_default(),
-            Screen::Fans => sample
-                .fans
-                .iter()
-                .map(|fan| fan.rpm)
-                .max()
-                .map(format::rpm)
-                .unwrap_or_default(),
-            Screen::Energy => sample
-                .power
-                .measured_total()
-                .map(format::watts)
-                .unwrap_or_default(),
-            Screen::Alerts => {
-                let active = self.settings.alerts.iter().filter(|r| r.enabled).count();
-                format::integer(active)
-            }
-            Screen::Overview | Screen::Settings | Screen::About => String::new(),
-        }
-    }
-
-    fn render_header(
-        &self,
-        palette: &Palette,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let (title, subtitle) = self.titles();
-        let controls: AnyElement = match self.screen {
-            Screen::Processes => self.process_controls(palette, window, cx),
-            Screen::Cores => h_flex()
-                .gap(px(10.0))
-                .flex_wrap()
-                .child(self.cores_view_control(cx))
-                .child(self.range_control(cx))
-                .into_any_element(),
-            screen if screen.has_charts() => h_flex()
-                .gap(px(10.0))
-                .flex_wrap()
-                .child(self.chart_style_control(cx))
-                .child(self.range_control(cx))
-                .child(
-                    telaio_ui::components::SecondaryButton::new(
-                        "header-export",
-                        t!("settings.export"),
-                    )
-                    .icon(Icon::new(IconName::Download))
-                    .on_click(cx.listener(|view, _, window, cx| view.export_history(window, cx))),
-                )
-                .into_any_element(),
-            _ => div().into_any_element(),
-        };
-        // The controls go under the title when both do not fit side by side.
-        h_flex()
-            .flex_none()
-            .flex_wrap()
-            .items_start()
-            .justify_between()
-            .gap(px(GAP))
-            .px(px(CONTENT_PADDING_X))
-            .pt(px(CONTENT_PADDING_Y))
-            .pb(px(GAP))
+    /// A view taller than the window, with its scroll bar.
+    fn scrolling(&self, body: AnyElement) -> AnyElement {
+        let scroll = &self.content_scroll;
+        div()
+            .relative()
+            .size_full()
             .child(
                 v_flex()
-                    .flex_1()
-                    .min_w(px(HEADER_TITLE_MIN_WIDTH))
-                    .child(
-                        div()
-                            .text_size(px(TITLE_TEXT_SIZE))
-                            .line_height(px(26.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .mt(px(2.0))
-                            .text_size(px(12.5))
-                            .text_color(palette.fg_muted)
-                            .truncate()
-                            .child(subtitle),
-                    ),
+                    .id("content")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(scroll)
+                    .px(px(CONTENT_PADDING_X))
+                    .py(px(CONTENT_PADDING_Y))
+                    .child(body),
             )
-            .child(div().flex_none().max_w_full().child(controls))
+            .child(ScrollbarOverlay::new(scroll))
+            .into_any_element()
     }
-
-    /// The chart style selector of the header.
-    pub fn chart_style_control(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut control = SegmentedControl::new("chart-style");
-        for style in ChartStyle::ALL {
-            let weak = cx.weak_entity();
-            control = control.item(
-                SegmentedItem::new(chart_style_label(style))
-                    .selected(self.settings.chart_style == style)
-                    .on_click(move |window, cx| {
-                        let _ = weak.update(cx, |view, cx| {
-                            view.change(window, cx, |settings| settings.chart_style = style)
-                        });
-                    }),
-            );
-        }
-        control
-    }
-
-    /// The range selector of the header.
-    pub fn range_control(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut control = SegmentedControl::new("chart-range");
-        let keep = self.settings.history_keep;
-        for range in Range::ALL.into_iter().filter(|range| keep.allows(*range)) {
-            let weak = cx.weak_entity();
-            control = control.item(
-                SegmentedItem::new(range_label(range))
-                    .selected(self.range() == range)
-                    .on_click(move |window, cx| {
-                        let _ = weak.update(cx, |view, cx| {
-                            view.change(window, cx, |settings| settings.range = range.into())
-                        });
-                    }),
-            );
-        }
-        control
-    }
-
-    fn titles(&self) -> (String, String) {
-        let title = screen_label(self.screen);
-        let info = self.monitor.info.as_ref();
-        let sample = self.monitor.latest.as_deref();
-        let subtitle = match (self.screen, info, sample) {
-            (_, None, _) | (_, _, None) if self.screen != Screen::About => {
-                t!("common.reading").into_owned()
-            }
-            (Screen::Overview, Some(info), Some(sample)) => t!(
-                "overview.subtitle",
-                os = info.os_name.clone(),
-                uptime = format::uptime(sample.uptime_secs)
-            )
-            .into_owned(),
-            (Screen::Processes, _, Some(sample)) => match sample.thread_count() {
-                0 => crate::state::locale::plural("processes.count", sample.processes.len()),
-                threads => t!(
-                    "processes.subtitle",
-                    processes = format::integer(sample.processes.len()),
-                    threads = format::integer(threads)
-                )
-                .into_owned(),
-            },
-            (Screen::Cpu, Some(info), _) => {
-                let cores = info.physical_cores.unwrap_or(info.logical_cores);
-                t!(
-                    "cpu.subtitle",
-                    model = info.cpu_brand.clone(),
-                    cores = cores,
-                    threads = info.logical_cores
-                )
-                .into_owned()
-            }
-            (Screen::Cores, Some(info), _) => {
-                t!("cores.subtitle", count = info.logical_cores).into_owned()
-            }
-            (Screen::Gpu, _, Some(sample)) => sample
-                .gpus
-                .first()
-                .map(|gpu| gpu.name.clone())
-                .unwrap_or_else(|| t!("gpu.none").into_owned()),
-            (Screen::Memory, _, Some(sample)) => t!(
-                "memory.subtitle",
-                total = format::bytes(sample.memory.total),
-                swap = format::bytes(sample.memory.swap_total)
-            )
-            .into_owned(),
-            (Screen::Disk, _, Some(sample)) => {
-                crate::state::locale::plural("disk.volumes", sample.volumes.len())
-            }
-            (Screen::Network, _, Some(sample)) => {
-                let active: Vec<&str> = sample
-                    .network
-                    .interfaces
-                    .iter()
-                    .filter(|interface| interface.address.is_some() && interface.is_active())
-                    .map(|interface| interface.name.as_str())
-                    .collect();
-                if active.is_empty() {
-                    t!("network.disconnected").into_owned()
-                } else {
-                    active.join(" · ")
-                }
-            }
-            (Screen::Temperatures, _, Some(sample)) => t!(
-                "temperatures.subtitle",
-                sensors =
-                    crate::state::locale::plural("temperatures.sensors", sample.sensors.len()),
-                fans = crate::state::locale::plural("temperatures.fans", sample.fans.len())
-            )
-            .into_owned(),
-            (Screen::Fans, _, Some(sample)) => {
-                crate::state::locale::plural("temperatures.fans", sample.fans.len())
-            }
-            (Screen::Energy, _, _) => t!(
-                "energy.subtitle",
-                price = format::money(
-                    f64::from(self.settings.energy_price),
-                    &self.settings.currency
-                )
-            )
-            .into_owned(),
-            (Screen::Alerts, _, _) => {
-                let active = self.settings.alerts.iter().filter(|r| r.enabled).count();
-                t!(
-                    "alerts.subtitle",
-                    rules =
-                        crate::state::locale::plural("alerts.rules", self.settings.alerts.len()),
-                    active = active
-                )
-                .into_owned()
-            }
-            (Screen::Settings, Some(info), _) => {
-                format!("Latexo {} · {}", latexo_cli::version_label(), info.os_name)
-            }
-            _ => String::new(),
-        };
-        (title, subtitle)
-    }
-
-    fn render_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let palette = cx.palette();
-        match self.screen {
-            Screen::Settings => return self.render_settings(&palette, window, cx),
-            Screen::About => return self.render_about(&palette, cx),
-            Screen::Alerts => return self.render_alerts(&palette, cx),
-            _ => {}
-        }
-        let Some(sample) = self.monitor.latest.clone() else {
-            return super::widgets::empty_line(t!("common.reading"), &palette).into_any_element();
-        };
-        match self.screen {
-            Screen::Overview => self.render_overview(&sample, &palette, cx),
-            Screen::Processes => self.render_processes(&sample, &palette, window, cx),
-            Screen::Cpu => self.render_cpu(&sample, &palette),
-            Screen::Cores => self.render_cores(&sample, &palette),
-            Screen::Gpu => self.render_gpu(&sample, &palette),
-            Screen::Memory => self.render_memory(&sample, &palette),
-            Screen::Disk => self.render_disk(&sample, &palette),
-            Screen::Network => self.render_network(&sample, &palette),
-            Screen::Temperatures => self.render_temperatures(&sample, &palette),
-            Screen::Fans => self.render_fans(&sample, &palette),
-            Screen::Energy => self.render_energy(&sample, &palette),
-            Screen::Alerts | Screen::Settings | Screen::About => div().into_any_element(),
-        }
-    }
-}
-
-/// The icon of a screen in the side bar.
-pub fn screen_icon(screen: Screen) -> IconName {
-    match screen {
-        Screen::Overview => IconName::LayoutGrid,
-        Screen::Processes => IconName::List,
-        Screen::Cpu => IconName::Cpu,
-        Screen::Cores => IconName::Grid3x3,
-        Screen::Gpu => IconName::Box,
-        Screen::Memory => IconName::MemoryStick,
-        Screen::Disk => IconName::HardDrive,
-        Screen::Network => IconName::ArrowUpDown,
-        Screen::Temperatures => IconName::Thermometer,
-        Screen::Fans => IconName::Fan,
-        Screen::Energy => IconName::Zap,
-        Screen::Alerts => IconName::Bell,
-        Screen::Settings => IconName::SlidersHorizontal,
-        Screen::About => IconName::Info,
-    }
-}
-
-/// The name of a screen.
-pub fn screen_label(screen: Screen) -> String {
-    match screen {
-        Screen::Overview => t!("nav.overview"),
-        Screen::Processes => t!("nav.processes"),
-        Screen::Cpu => t!("nav.cpu"),
-        Screen::Cores => t!("nav.cores"),
-        Screen::Gpu => t!("nav.gpu"),
-        Screen::Memory => t!("nav.memory"),
-        Screen::Disk => t!("nav.disk"),
-        Screen::Network => t!("nav.network"),
-        Screen::Temperatures => t!("nav.temperatures"),
-        Screen::Fans => t!("nav.fans"),
-        Screen::Energy => t!("nav.energy"),
-        Screen::Alerts => t!("nav.alerts"),
-        Screen::Settings => t!("nav.settings"),
-        Screen::About => t!("nav.about"),
-    }
-    .into_owned()
 }
 
 /// The name of a chart style.
@@ -846,77 +371,7 @@ pub fn chart_style_label(style: ChartStyle) -> String {
     .into_owned()
 }
 
-/// The name of a range: `1 min`, `1 h`.
-pub fn range_label(range: Range) -> String {
-    match range {
-        Range::OneMinute => t!("charts.range_1m"),
-        Range::FiveMinutes => t!("charts.range_5m"),
-        Range::FifteenMinutes => t!("charts.range_15m"),
-        Range::OneHour => t!("charts.range_1h"),
-        Range::SixHours => t!("charts.range_6h"),
-        Range::Day => t!("charts.range_24h"),
-        Range::Week => t!("charts.range_7d"),
-    }
-    .into_owned()
-}
-
-/// How often the sampling thread checks again what the machine can read, in samples.
-const CAPABILITIES_EVERY: u64 = 30;
-
-/// What the sampling thread sends.
-enum Message {
-    /// The machine, once, when the sampler opens.
-    Info(Box<SystemInfo>),
-    /// A sample, with what the machine can read on the first one.
-    Sample(Box<Sample>, Option<Capabilities>),
-}
-
-fn interval_ms(interval: &crate::state::settings::Interval) -> u64 {
-    (interval.secs() * 1000.0).round() as u64
-}
-
-/// The sampling thread: opens the sampler, then reads the machine once per interval and sends
-/// the sample, until the window drops the receiver. The processes, the most expensive part, are
-/// read on every sample only while the screen shown needs them.
-fn sample_loop(
-    sender: &async_channel::Sender<Message>,
-    interval: &AtomicU64,
-    wants_processes: &AtomicBool,
-    wants_gpu_engines: &AtomicBool,
-) {
-    let mut sampler = match Sampler::new() {
-        Ok(sampler) => sampler,
-        Err(error) => {
-            log::error!("could not open the system information: {error}");
-            return;
-        }
-    };
-    if sender
-        .send_blocking(Message::Info(Box::new(sampler.system_info())))
-        .is_err()
-    {
-        return;
-    }
-    let mut count: u64 = 0;
-    loop {
-        let started = Instant::now();
-        let sample = sampler.sample_with(
-            wants_processes.load(Ordering::Relaxed),
-            wants_gpu_engines.load(Ordering::Relaxed),
-        );
-        // Again now and then: some readings only show up later (the GPU usage of its processes).
-        let capabilities = count
-            .is_multiple_of(CAPABILITIES_EVERY)
-            .then(|| sampler.capabilities(&sample));
-        count += 1;
-        if sender
-            .send_blocking(Message::Sample(Box::new(sample), capabilities))
-            .is_err()
-        {
-            log::debug!("sampling stopped");
-            return;
-        }
-        let wait = Duration::from_millis(interval.load(Ordering::Relaxed));
-        std::thread::sleep(wait.saturating_sub(started.elapsed()));
-    }
-}
+/// How often the processes are read, in seconds: with the charts, which only name the most active
+/// ones, and without anything that shows them.
+const PROCESSES_WITH_CHARTS: f64 = 2.0;
+const PROCESSES_HIDDEN: f64 = 10.0;

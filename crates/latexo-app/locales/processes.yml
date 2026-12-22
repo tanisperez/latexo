@@ -1,20 +1,5 @@
 # The processes area. Glossary and rules: docs/i18n.md
 _version: 2
-"processes.subtitle":
-  en: "%{processes} processes · %{threads} threads"
-  es: "%{processes} procesos · %{threads} hilos"
-  gl: "%{processes} procesos · %{threads} fíos"
-  it: "%{processes} processi · %{threads} thread"
-"processes.count.one":
-  en: "%{count} process"
-  es: "%{count} proceso"
-  gl: "%{count} proceso"
-  it: "%{count} processo"
-"processes.count.other":
-  en: "%{count} processes"
-  es: "%{count} procesos"
-  gl: "%{count} procesos"
-  it: "%{count} processi"
 "processes.none_match":
   en: "No process matches"
   es: "Ningún proceso coincide"
@@ -100,26 +85,11 @@ _version: 2
   es: "Finalizar «%{name}»"
   gl: "Finalizar «%{name}»"
   it: "Termina «%{name}»"
-"processes.end_tree_title":
-  en: "End «%{name}» and its children"
-  es: "Finalizar «%{name}» y sus hijos"
-  gl: "Finalizar «%{name}» e os seus fillos"
-  it: "Termina «%{name}» e i suoi figli"
 "processes.end_text":
   en: "The process with PID %{pid} will stop running and any unsaved changes it has will be lost."
   es: "El proceso con PID %{pid} dejará de ejecutarse y los cambios sin guardar que tenga se perderán."
   gl: "O proceso co PID %{pid} deixará de executarse e os cambios sen gardar que teña perderanse."
   it: "Il processo con PID %{pid} smetterà di funzionare e le modifiche non salvate andranno perse."
-"processes.end_tree_count.one":
-  en: "%{count} child process ends with it."
-  es: "Con él finaliza %{count} proceso hijo."
-  gl: "Con el finaliza %{count} proceso fillo."
-  it: "Con esso termina %{count} processo figlio."
-"processes.end_tree_count.other":
-  en: "%{count} child processes end with it."
-  es: "Con él finalizan %{count} procesos hijos."
-  gl: "Con el finalizan %{count} procesos fillos."
-  it: "Con esso terminano %{count} processi figli."
 "processes.end_usage":
   en: "%{name} uses %{cpu} of one thread and %{memory} of memory."
   es: "%{name} usa el %{cpu} de un hilo y %{memory} de memoria."

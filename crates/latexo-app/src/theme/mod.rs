@@ -1,52 +1,45 @@
-//! Latexo's visual foundations on top of telaio: telaio's default tokens (the design uses them
-//! unchanged), the two derived colors of the charts ([`LatexoColors`]) and the layout metrics.
+//! Latexo's visual foundations on top of telaio: the color theme of the settings, the colors of
+//! the data ([`LatexoColors`]) and the layout metrics.
 
 pub mod metrics;
 
 pub use telaio_ui::{Palette, PaletteExt};
 
-use gpui_kit::{App, Hsla};
+use gpui_kit::{App, Hsla, rgb};
+use telaio_ui::ColorTheme;
 
-/// Loads the "Latexo Light" and "Latexo Dark" themes. Call once, after `window::init`, before
-/// opening the window.
-pub fn install(cx: &mut App) {
-    telaio_ui::install(cx, &theme_family());
+use crate::state::lane::Lane;
+
+/// Loads the light and dark themes. Call once, after `window::init`, before opening the window.
+pub fn install(cx: &mut App, color_theme: ColorTheme) {
+    telaio_ui::install(cx, &theme_family(color_theme));
 }
 
-fn theme_family() -> telaio_ui::ThemeFamily {
-    telaio_ui::ThemeFamily::new("Latexo")
+/// Changes the color theme, live.
+pub fn apply(cx: &mut App, color_theme: ColorTheme) {
+    telaio_ui::apply(cx, &theme_family(color_theme));
 }
 
-/// The colors the charts add to telaio's palette, derived from it as the design does.
+fn theme_family(color_theme: ColorTheme) -> telaio_ui::ThemeFamily {
+    telaio_ui::ThemeFamily::new("Latexo").color_theme(color_theme)
+}
+
+/// The colors of the data. They do not change with the color theme, so a resource always looks
+/// the same; the pairs were checked for color blindness next to each other.
 pub trait LatexoColors {
-    /// The second series of a chart (system time, writes, upload): the accent, translucent.
-    fn series_secondary(&self) -> Hsla;
-    /// An empty cell of the dotted charts and the heat map.
-    fn dot_off(&self) -> Hsla;
-    /// The color of a temperature: the accent, warning from 80 °C, danger from 95 °C.
-    fn temperature(&self, celsius: f32) -> Hsla;
+    /// The color of a lane: blue for what computes, green for memory, magenta for what flows and
+    /// orange for heat and power.
+    fn lane(&self, lane: Lane) -> Hsla;
 }
 
 impl LatexoColors for Palette {
-    fn series_secondary(&self) -> Hsla {
-        self.accent.opacity(if self.dark { 0.45 } else { 0.42 })
-    }
-
-    fn dot_off(&self) -> Hsla {
-        if self.dark {
-            self.border.blend(self.surface.opacity(0.3))
-        } else {
-            self.border.blend(self.bg.opacity(0.4))
-        }
-    }
-
-    fn temperature(&self, celsius: f32) -> Hsla {
-        if celsius >= 95.0 {
-            self.danger
-        } else if celsius >= 80.0 {
-            self.warning
-        } else {
-            self.accent
-        }
+    fn lane(&self, lane: Lane) -> Hsla {
+        let (dark, light) = match lane {
+            Lane::Cpu | Lane::Gpu => (0x0078d4, 0x005fb8),
+            Lane::Memory => (0x00a888, 0x009d80),
+            Lane::Disk | Lane::Network => (0xb946a2, 0x9b3b78),
+            Lane::Temperature | Lane::Energy => (0xe07a2e, 0xd9661a),
+        };
+        rgb(if self.dark { dark } else { light }).into()
     }
 }

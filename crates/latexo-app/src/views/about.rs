@@ -8,11 +8,11 @@ use rust_i18n::t;
 
 use crate::state::format;
 use crate::state::settings::{config_dir, settings_path};
-use crate::theme::metrics::{GAP, TEXT_ROW};
+use crate::theme::metrics::{CONTROL_HEIGHT, GAP, TEXT_ROW, TEXT_SM};
 use crate::theme::{Palette, PaletteExt};
 
 use super::root::AppView;
-use super::widgets::{card, card_title, stat_rows};
+use super::widgets::{card, card_title, palette_mono};
 
 impl AppView {
     pub(crate) fn render_about(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -92,4 +92,33 @@ impl AppView {
             )
             .into_any_element()
     }
+}
+
+/// Key and value rows split by lines.
+fn stat_rows(rows: Vec<(String, String)>, palette: &Palette) -> Div {
+    v_flex().children(rows.into_iter().enumerate().map(|(index, (key, value))| {
+        h_flex()
+            .h(px(CONTROL_HEIGHT))
+            .items_center()
+            .justify_between()
+            .gap(px(8.0))
+            .when(index > 0, |row| {
+                row.border_t_1().border_color(palette.border)
+            })
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(TEXT_ROW))
+                    .text_color(palette.fg_muted)
+                    .child(key),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_family(palette_mono())
+                    .text_size(px(TEXT_SM))
+                    .child(value),
+            )
+    }))
 }

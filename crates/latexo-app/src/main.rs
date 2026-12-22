@@ -16,18 +16,21 @@ use std::cell::Cell;
 use std::path::Path;
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::time::Instant;
 
 use gpui_kit::component::Root;
 use gpui_kit::*;
 use latexo_cli::IDENTITY;
 use telaio_app::{logging, window};
 
+use state::sampling::Sampling;
 use state::settings::LogLevel;
 use state::window::WindowState;
 use theme::metrics::MIN_WINDOW;
 use views::AppView;
 
 fn main() -> ExitCode {
+    let start = Instant::now();
     // `--help`, `--version` and a wrong argument print and exit before anything else.
     if let Err(code) = latexo_cli::start(std::env::args_os().skip(1)) {
         return code;
@@ -66,11 +69,13 @@ fn main() -> ExitCode {
     );
 
     let screen = state::nav::startup_screen();
-    let theme_choice = settings.theme;
+    // The first readings are taken while the window opens.
+    let sampling = Sampling::start(settings.interval.secs(), latexo_sensors::Wants::default());
+    let (theme_choice, color_theme) = (settings.theme, settings.color_theme);
     let app = window::application();
     app.run(move |cx| {
         window::init(cx, &IDENTITY);
-        theme::install(cx);
+        theme::install(cx, color_theme);
         actions::bind_keys(cx);
         let sizes = window::WindowSizes {
             min: MIN_WINDOW,
@@ -84,7 +89,10 @@ fn main() -> ExitCode {
         cx.spawn(async move |cx| {
             let opened = cx.open_window(window_options, move |window, cx| {
                 telaio_ui::ThemeChoice::from(theme_choice).apply(Some(window), cx);
-                let view = cx.new(|cx| AppView::new(settings, screen, window, cx));
+                let view = cx.new(|cx| AppView::new(settings, screen, sampling, start, window, cx));
+                window.on_next_frame(move |_, _| {
+                    log::debug!("first frame after {} ms", start.elapsed().as_millis());
+                });
                 remember_window_size(saved_window, &view, window, cx);
                 // Always listening: Settings can switch to "System" at any time.
                 let weak = view.downgrade();

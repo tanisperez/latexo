@@ -96,10 +96,14 @@ fn main() {
     let Ok(mut sampler) = latexo_sensors::Sampler::new() else {
         return;
     };
+    while sampler.open_next().is_some() {}
     time("whole sample", runs, || {
-        let _ = sampler.sample();
+        let _ = sampler.sample(latexo_sensors::Wants::default());
     });
     time("sample without processes", runs, || {
-        let _ = sampler.sample_with(false, false);
+        let _ = sampler.sample(latexo_sensors::Wants {
+            processes_every: f64::MAX,
+            ..Default::default()
+        });
     });
 }

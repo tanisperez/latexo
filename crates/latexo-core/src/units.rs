@@ -47,6 +47,33 @@ pub fn decimals_for(value: f64) -> usize {
     }
 }
 
+/// The top of a chart whose highest value is `max`: the next round number (1, 2, 3, 4, 6 or 8 in
+/// front of the zeros), never under `floor`, so the scale changes seldom.
+pub fn nice_ceiling(max: f64, floor: f64) -> f64 {
+    let max = if max.is_finite() { max } else { 0.0 }.max(floor);
+    if max <= 0.0 {
+        return 1.0;
+    }
+    let base = 10f64.powf(max.log10().floor());
+    [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0]
+        .into_iter()
+        .map(|step| step * base)
+        .find(|top| *top >= max * 0.999)
+        .unwrap_or(max)
+}
+
+/// As [`nice_ceiling`], for bytes: round in the unit it is written in (`40 MB`, not `38,1 MB`).
+pub fn nice_bytes(max: f64, floor: f64) -> f64 {
+    let max = max.max(floor).max(1.0);
+    let unit = 1024f64.powf(max.log(1024.0).floor());
+    let top = nice_ceiling(max / unit, 0.0);
+    if top >= 1000.0 {
+        1024.0 * unit
+    } else {
+        top * unit
+    }
+}
+
 /// The temperature unit of the settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TemperatureUnit {
@@ -133,5 +160,16 @@ mod tests {
                 minutes: 1
             }
         );
+    }
+
+    #[test]
+    fn chart_tops_are_round() {
+        assert_eq!(nice_ceiling(173.0, 20.0), 200.0);
+        assert_eq!(nice_ceiling(3.0, 20.0), 20.0);
+        assert_eq!(nice_ceiling(0.0, 0.0), 1.0);
+        let mega = 1024.0 * 1024.0;
+        assert_eq!(nice_bytes(35.0 * mega, 0.0), 40.0 * mega);
+        assert_eq!(nice_bytes(990.0 * mega, 0.0), 1024.0 * mega);
+        assert_eq!(nice_bytes(10.0, mega), mega);
     }
 }

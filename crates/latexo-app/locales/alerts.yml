@@ -1,20 +1,5 @@
 # The alerts area. Glossary and rules: docs/i18n.md
 _version: 2
-"alerts.subtitle":
-  en: "%{rules} · %{active} active"
-  es: "%{rules} · %{active} activas"
-  gl: "%{rules} · %{active} activas"
-  it: "%{rules} · %{active} attive"
-"alerts.rules.one":
-  en: "%{count} rule"
-  es: "%{count} regla"
-  gl: "%{count} regra"
-  it: "%{count} regola"
-"alerts.rules.other":
-  en: "%{count} rules"
-  es: "%{count} reglas"
-  gl: "%{count} regras"
-  it: "%{count} regole"
 "alerts.rules_title":
   en: "Rules"
   es: "Reglas"

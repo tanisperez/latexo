@@ -27,6 +27,8 @@ pub enum SeriesKey {
     Core(usize),
     /// Memory in use, bytes.
     MemoryUsed,
+    /// The page cache and other reclaimable memory, bytes.
+    MemoryCached,
     /// Swap in use, bytes.
     SwapUsed,
     /// Disk reads, bytes per second.
@@ -37,6 +39,14 @@ pub enum SeriesKey {
     NetReceived,
     /// Network sent, bytes per second.
     NetSent,
+    /// One disk's reads, by its name, bytes per second.
+    DeviceRead(String),
+    /// One disk's writes, by its name, bytes per second.
+    DeviceWrite(String),
+    /// One interface's download, by its name, bytes per second.
+    InterfaceReceived(String),
+    /// One interface's upload, by its name, bytes per second.
+    InterfaceSent(String),
     /// One graphics card's usage, 0 to 1.
     GpuUsage(usize),
     /// One graphics card's memory, bytes.
@@ -45,6 +55,8 @@ pub enum SeriesKey {
     GpuTemperature(usize),
     /// One graphics card's power, W.
     GpuPower(usize),
+    /// One engine of the graphics card, by its name, 0 to 1.
+    GpuEngine(String),
     /// A temperature sensor by label, °C.
     Sensor(String),
     /// A fan by label, rpm.
@@ -69,9 +81,9 @@ impl Series {
         &self.values
     }
 
-    /// The newest value, `None` when it is missing.
-    pub fn last(&self) -> Option<f32> {
-        self.values.back().copied().filter(|v| v.is_finite())
+    /// The value at `index`, `None` for a gap.
+    pub fn at(&self, index: usize) -> Option<f32> {
+        self.values.get(index).copied().filter(|v| v.is_finite())
     }
 }
 
@@ -179,35 +191,40 @@ impl History {
         self.series.get(key)
     }
 
-    /// The newest value of a series.
-    pub fn last(&self, key: &SeriesKey) -> Option<f32> {
-        self.series(key).and_then(Series::last)
+    /// The value of a series at `index`, `None` for a gap or a series never seen.
+    pub fn at(&self, key: &SeriesKey, index: usize) -> Option<f32> {
+        self.series(key)?.at(index)
     }
 
-    /// The values of a series in the last `range`, oldest first, `NaN` for gaps.
-    pub fn window(&self, key: &SeriesKey, range: Range) -> Vec<f32> {
-        let Some(series) = self.series(key) else {
-            return Vec::new();
-        };
-        let start = self.window_start(range);
-        series.values.iter().skip(start).copied().collect()
+    /// The index of the sample taken nearest to `time`, `None` without samples.
+    pub fn nearest(&self, time: f64) -> Option<usize> {
+        let after = self.times.partition_point(|t| *t < time);
+        let before = after.checked_sub(1);
+        match (before, self.times.get(after)) {
+            (None, None) => None,
+            (Some(before), None) => Some(before),
+            (None, Some(_)) => Some(after),
+            (Some(before), Some(next)) => Some(if time - self.times[before] <= next - time {
+                before
+            } else {
+                after
+            }),
+        }
     }
 
-    /// The highest value of a series in the last `range`.
-    pub fn max_in(&self, key: &SeriesKey, range: Range) -> Option<f32> {
-        self.window(key, range)
-            .into_iter()
-            .filter(|v| v.is_finite())
+    /// The indexes of the samples taken from `since` to `until`, both included.
+    pub fn between(&self, since: f64, until: f64) -> std::ops::Range<usize> {
+        let start = self.times.partition_point(|time| *time < since);
+        let end = self.times.partition_point(|time| *time <= until);
+        start..end.max(start)
+    }
+
+    /// The highest value of a series over `indexes`.
+    pub fn max_in(&self, key: &SeriesKey, indexes: std::ops::Range<usize>) -> Option<f32> {
+        let series = self.series(key)?;
+        indexes
+            .filter_map(|index| series.at(index))
             .max_by(f32::total_cmp)
-    }
-
-    /// The index of the first sample inside the last `range`.
-    fn window_start(&self, range: Range) -> usize {
-        let Some(newest) = self.times.back() else {
-            return 0;
-        };
-        let since = newest - range.secs();
-        self.times.partition_point(|time| *time < since)
     }
 
     /// Adds one value per series read from `sample`, taken at `sample.elapsed_secs`.
@@ -256,15 +273,39 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
     let mut values = vec![
         (SeriesKey::CpuUsage, sample.cpu.usage),
         (SeriesKey::MemoryUsed, sample.memory.used as f32),
+        (SeriesKey::MemoryCached, sample.memory.cached() as f32),
         (SeriesKey::SwapUsed, sample.memory.swap_used as f32),
-        (SeriesKey::DiskRead, sample.disk_io.read_per_sec as f32),
-        (SeriesKey::DiskWrite, sample.disk_io.write_per_sec as f32),
-        (
-            SeriesKey::NetReceived,
-            sample.network.received_per_sec as f32,
-        ),
-        (SeriesKey::NetSent, sample.network.sent_per_sec as f32),
     ];
+    if let Some(disk) = &sample.disk_io {
+        values.push((SeriesKey::DiskRead, disk.read_per_sec as f32));
+        values.push((SeriesKey::DiskWrite, disk.write_per_sec as f32));
+        for device in &disk.devices {
+            let name = &device.name;
+            values.push((
+                SeriesKey::DeviceRead(name.clone()),
+                device.read_per_sec as f32,
+            ));
+            values.push((
+                SeriesKey::DeviceWrite(name.clone()),
+                device.write_per_sec as f32,
+            ));
+        }
+    }
+    if let Some(network) = &sample.network {
+        values.push((SeriesKey::NetReceived, network.received_per_sec as f32));
+        values.push((SeriesKey::NetSent, network.sent_per_sec as f32));
+        for interface in network.interfaces.iter().filter(|i| i.is_active()) {
+            let name = &interface.name;
+            values.push((
+                SeriesKey::InterfaceReceived(name.clone()),
+                interface.received_per_sec as f32,
+            ));
+            values.push((
+                SeriesKey::InterfaceSent(name.clone()),
+                interface.sent_per_sec as f32,
+            ));
+        }
+    }
     let mut optional = |key, value: Option<f32>| {
         if let Some(value) = value {
             values.push((key, value));
@@ -292,6 +333,9 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
         optional(SeriesKey::GpuTemperature(index), gpu.temperature);
         optional(SeriesKey::GpuPower(index), gpu.power);
     }
+    for engine in sample.gpus.iter().flat_map(|gpu| &gpu.engines) {
+        values.push((SeriesKey::GpuEngine(engine.name.clone()), engine.usage));
+    }
     for (index, core) in sample.cpu.cores.iter().enumerate() {
         values.push((SeriesKey::Core(index), core.usage));
     }
@@ -302,30 +346,6 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
         values.push((SeriesKey::Fan(fan.label.clone()), fan.rpm as f32));
     }
     values
-}
-
-/// Reduces `values` to at most `buckets` points, each the average of its bucket (`NaN` when the
-/// whole bucket is a gap), so a chart never draws more points than it has pixels for.
-pub fn downsample(values: &[f32], buckets: usize) -> Vec<f32> {
-    if buckets == 0 || values.len() <= buckets {
-        return values.to_vec();
-    }
-    (0..buckets)
-        .map(|bucket| {
-            let start = bucket * values.len() / buckets;
-            let end = ((bucket + 1) * values.len() / buckets).max(start + 1);
-            let finite: Vec<f32> = values[start..end]
-                .iter()
-                .copied()
-                .filter(|v| v.is_finite())
-                .collect();
-            if finite.is_empty() {
-                f32::NAN
-            } else {
-                finite.iter().sum::<f32>() / finite.len() as f32
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -357,7 +377,7 @@ mod tests {
                 .map(|s| s.values().len()),
             Some(3)
         );
-        assert_eq!(history.last(&SeriesKey::CpuUsage), Some(0.4));
+        assert_eq!(history.at(&SeriesKey::CpuUsage, 2), Some(0.4));
     }
 
     #[test]
@@ -374,37 +394,24 @@ mod tests {
         history.push(&with_sensor);
         history.push(&sample(2.0, 0.3));
         let key = SeriesKey::Sensor("disk".to_string());
-        let values = history.window(&key, Range::OneHour);
-        assert_eq!(values.len(), 3);
-        assert!(values[0].is_nan());
-        assert_eq!(values[1], 40.0);
-        assert!(values[2].is_nan());
-        assert_eq!(history.last(&key), None);
-        assert_eq!(history.max_in(&key, Range::OneHour), Some(40.0));
+        assert_eq!(history.at(&key, 0), None);
+        assert_eq!(history.at(&key, 1), Some(40.0));
+        assert_eq!(history.at(&key, 2), None);
+        assert_eq!(history.max_in(&key, 0..3), Some(40.0));
     }
 
     #[test]
-    fn the_window_keeps_only_the_range() {
+    fn samples_are_found_by_their_time() {
         let mut history = History::new(1000);
+        assert_eq!(history.nearest(3.0), None);
         for i in 0..200 {
             history.push(&sample(i as f64, 0.5));
         }
-        assert_eq!(
-            history.window(&SeriesKey::CpuUsage, Range::OneMinute).len(),
-            61
-        );
-        assert_eq!(
-            history.window(&SeriesKey::CpuUsage, Range::OneHour).len(),
-            200
-        );
-    }
-
-    #[test]
-    fn downsampling_averages_buckets_and_keeps_gaps() {
-        assert_eq!(downsample(&[1.0, 2.0], 4), vec![1.0, 2.0]);
-        assert_eq!(downsample(&[1.0, 3.0, 5.0, 7.0], 2), vec![2.0, 6.0]);
-        let gaps = downsample(&[f32::NAN, f32::NAN, 1.0, f32::NAN], 2);
-        assert!(gaps[0].is_nan());
-        assert_eq!(gaps[1], 1.0);
+        assert_eq!(history.nearest(-5.0), Some(0));
+        assert_eq!(history.nearest(7.4), Some(7));
+        assert_eq!(history.nearest(7.6), Some(8));
+        assert_eq!(history.nearest(1e6), Some(199));
+        assert_eq!(history.between(139.0, 199.0), 139..200);
+        assert_eq!(history.between(500.0, 600.0), 200..200);
     }
 }

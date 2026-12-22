@@ -1,0 +1,217 @@
+//! The title bar: the app, the views, the search box, the time ranges of the charts and Settings.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::*;
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use latexo_core::Range;
+use rust_i18n::t;
+use telaio_ui::components::{IconButton, KeyCap, SegmentedControl, SegmentedItem};
+
+use crate::actions::{FocusSearch, OpenSettings};
+use crate::state::nav::Screen;
+use crate::theme::metrics::{
+    NAV_HEIGHT, RADIUS_MD, RADIUS_SM, SEARCH_HEIGHT, SEARCH_MAX_WIDTH, SEARCH_MIN_WIDTH, TEXT_AXIS,
+    TITLE_BAR_HEIGHT, TITLE_BUTTON_SIZE, TITLE_LOGO_SIZE,
+};
+use crate::theme::{Palette, PaletteExt};
+
+use super::logo::logo;
+use super::root::AppView;
+
+impl AppView {
+    pub(super) fn render_title_bar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let palette = cx.palette();
+        let ranges = no_drag(self.range_control(cx));
+        telaio_app::window::title_bar(window, cx)
+            .h(px(TITLE_BAR_HEIGHT))
+            .bg(palette.surface)
+            .border_color(palette.border)
+            .child(
+                h_flex()
+                    .size_full()
+                    .items_center()
+                    .child(logo(TITLE_LOGO_SIZE))
+                    .child(
+                        div()
+                            .ml(px(10.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(latexo_cli::IDENTITY.name),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(1.0))
+                            .h(px(16.0))
+                            .mx(px(10.0))
+                            .bg(palette.border),
+                    )
+                    .child(no_drag(h_flex().gap(px(2.0)).children(
+                        Screen::NAV.map(|screen| self.nav_button(screen, &palette, cx)),
+                    )))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .px(px(14.0))
+                            .flex()
+                            .justify_center()
+                            .child(self.search_box(&palette)),
+                    )
+                    // Kept in its place in every view, so the search box does not move.
+                    .child(if self.screen == Screen::Charts {
+                        ranges
+                    } else {
+                        ranges.invisible()
+                    })
+                    .children(self.render_update_button(cx).map(no_drag))
+                    .child(
+                        no_drag(
+                            IconButton::new("title-settings", IconName::Settings)
+                                .box_size(TITLE_BUTTON_SIZE)
+                                .icon_size(16.0)
+                                .selected(self.screen == Screen::Settings)
+                                .tooltip(t!("nav.settings").into_owned())
+                                .on_click(|_, window, cx| {
+                                    window.dispatch_action(Box::new(OpenSettings), cx)
+                                }),
+                        )
+                        .mx(px(8.0)),
+                    ),
+            )
+    }
+
+    fn nav_button(&self, screen: Screen, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let selected = self.screen == screen;
+        let (hover, pressed, fg) = (palette.hover, palette.pressed, palette.fg);
+        let alerts = if screen == Screen::Alerts {
+            self.monitor.unseen_alerts
+        } else {
+            0
+        };
+        h_flex()
+            .id(screen.code())
+            .h(px(NAV_HEIGHT))
+            .px(px(9.0))
+            .gap(px(6.0))
+            .items_center()
+            .rounded(px(RADIUS_SM))
+            .cursor_pointer()
+            .font_weight(FontWeight::MEDIUM)
+            .when(selected, |button| button.bg(hover))
+            .when(!selected, |button| button.text_color(palette.fg_muted))
+            .hover(move |style| style.bg(hover).text_color(fg))
+            .active(move |style| style.bg(pressed))
+            .child(screen_label(screen))
+            .when(alerts > 0, |button| {
+                button.child(
+                    div()
+                        .min_w(px(16.0))
+                        .h(px(16.0))
+                        .px(px(4.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(palette.warning_subtle)
+                        .text_color(palette.warning)
+                        .text_size(px(TEXT_AXIS))
+                        .child(alerts.to_string()),
+                )
+            })
+            .on_click(cx.listener(move |view, _, _, cx| view.show(screen, cx)))
+            .into_any_element()
+    }
+
+    /// The search box, which opens the processes with the cursor in their search.
+    fn search_box(&self, palette: &Palette) -> impl IntoElement {
+        let (accent, muted) = (palette.border_hover, palette.fg_muted);
+        no_drag(
+            h_flex()
+                .id("title-search")
+                .w_full()
+                .h(px(SEARCH_HEIGHT))
+                .px(px(9.0))
+                .gap(px(8.0))
+                .items_center()
+                .rounded(px(RADIUS_MD))
+                .bg(palette.raised)
+                .border_1()
+                .border_color(palette.border_strong)
+                .text_color(palette.fg_muted)
+                .cursor_pointer()
+                .hover(move |style| style.border_color(accent))
+                .active(move |style| style.border_color(muted))
+                .child(Icon::new(IconName::Search).with_size(px(13.0)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(t!("search.processes").into_owned()),
+                )
+                .child(KeyCap::new("Ctrl+F").small())
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(FocusSearch), cx)),
+        )
+        .flex_1()
+        .max_w(px(SEARCH_MAX_WIDTH))
+        .min_w(px(SEARCH_MIN_WIDTH))
+    }
+
+    /// The time ranges of the charts, as long as the history kept.
+    fn range_control(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let keep = self.settings.history_keep;
+        let weak = cx.weak_entity();
+        Range::ALL
+            .into_iter()
+            .filter(|range| keep.allows(*range))
+            .fold(SegmentedControl::new("chart-range"), |control, range| {
+                let weak = weak.clone();
+                control.item(
+                    SegmentedItem::new(range_label(range))
+                        .selected(self.range() == range)
+                        .on_click(move |window, cx| {
+                            let _ = weak.update(cx, |view, cx| {
+                                view.lanes.clear_selection();
+                                view.change(window, cx, |settings| settings.range = range.into())
+                            });
+                        }),
+                )
+            })
+    }
+}
+
+/// The name of a view.
+fn screen_label(screen: Screen) -> String {
+    match screen {
+        Screen::Charts => t!("nav.charts"),
+        Screen::Processes => t!("nav.processes"),
+        Screen::Alerts => t!("nav.alerts"),
+        Screen::Settings => t!("nav.settings"),
+        Screen::About => t!("nav.about"),
+    }
+    .into_owned()
+}
+
+fn range_label(range: Range) -> String {
+    match range {
+        Range::OneMinute => t!("charts.range_1m"),
+        Range::FiveMinutes => t!("charts.range_5m"),
+        Range::FifteenMinutes => t!("charts.range_15m"),
+        Range::OneHour => t!("charts.range_1h"),
+        Range::SixHours => t!("charts.range_6h"),
+        Range::Day => t!("charts.range_24h"),
+        Range::Week => t!("charts.range_7d"),
+    }
+    .into_owned()
+}
+
+/// Wraps a control so the mouse reaches it: the whole bar is a window drag area, and on Windows
+/// the system would take the clicks.
+fn no_drag(control: impl IntoElement) -> Div {
+    div().flex_none().occlude().child(control)
+}

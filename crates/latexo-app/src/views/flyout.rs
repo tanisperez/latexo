@@ -6,17 +6,18 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use latexo_core::SeriesKey;
 use rust_i18n::t;
 use telaio_ui::components::SecondaryButton;
 
 use crate::state::format;
+use crate::state::lane::Lane;
 use crate::theme::PaletteExt;
 use crate::theme::metrics::{TEXT_ROW, TEXT_SM};
 
-use super::chart::Chart;
+use super::chart::Plot;
+use super::lanes::{lane_icon, lane_label};
 use super::logo::logo;
-use super::root::{AppView, screen_icon};
+use super::root::AppView;
 use super::widgets::{badge, icon_tile, palette_mono};
 
 /// The flyout's size.
@@ -30,12 +31,11 @@ const CHART_HEIGHT: f32 = 24.0;
 /// An alert older than this is not shown at the top.
 const ALERT_MINUTES: i64 = 15;
 
-/// One row: its screen (for the icon), name, value and chart.
+/// One row.
 struct Row {
-    screen: crate::state::nav::Screen,
-    name: String,
+    lane: Lane,
     value: String,
-    chart: Chart,
+    chart: Plot,
 }
 
 /// The flyout's view: it reads the main view's monitor and redraws when it changes.
@@ -69,82 +69,16 @@ impl FlyoutView {
     }
 
     fn rows(&self, cx: &App) -> Vec<Row> {
-        use crate::state::nav::Screen;
         let view = self.app.read(cx);
-        let Some(sample) = view.monitor.latest.as_deref() else {
-            return Vec::new();
-        };
         let palette = cx.palette();
-        let unit = view.settings.temperature_unit.into();
-        let chart = |key: &SeriesKey, max: f32| view.chart(key, max, CHART_HEIGHT, &palette);
-        let mut rows = vec![Row {
-            screen: Screen::Cpu,
-            name: t!("nav.cpu").into_owned(),
-            value: format::percent(sample.cpu.usage, 0),
-            chart: chart(&SeriesKey::CpuUsage, 1.0),
-        }];
-        if let Some(usage) = sample.gpus.first().and_then(|gpu| gpu.usage) {
-            rows.push(Row {
-                screen: Screen::Gpu,
-                name: t!("nav.gpu").into_owned(),
-                value: format::percent(usage, 0),
-                chart: chart(&SeriesKey::GpuUsage(0), 1.0),
-            });
-        }
-        rows.push(Row {
-            screen: Screen::Memory,
-            name: t!("nav.memory").into_owned(),
-            value: t!(
-                "common.of",
-                used = format::bytes(sample.memory.used),
-                total = format::bytes(sample.memory.total)
-            )
-            .into_owned(),
-            chart: chart(&SeriesKey::MemoryUsed, sample.memory.total as f32),
-        });
-        rows.push(Row {
-            screen: Screen::Disk,
-            name: t!("nav.disk").into_owned(),
-            value: format::rate(sample.disk_io.read_per_sec + sample.disk_io.write_per_sec),
-            chart: chart(
-                &SeriesKey::DiskWrite,
-                view.stacked_max(&SeriesKey::DiskRead, &SeriesKey::DiskWrite, 1_048_576.0),
-            ),
-        });
-        rows.push(Row {
-            screen: Screen::Network,
-            name: t!("nav.network").into_owned(),
-            value: t!(
-                "overview.net_split",
-                down = format::rate(sample.network.received_per_sec),
-                up = format::rate(sample.network.sent_per_sec)
-            )
-            .into_owned(),
-            chart: chart(
-                &SeriesKey::NetReceived,
-                view.stacked_max(&SeriesKey::NetReceived, &SeriesKey::NetSent, 102_400.0),
-            ),
-        });
-        if let Some(celsius) = sample.cpu_temperature() {
-            rows.push(Row {
-                screen: Screen::Temperatures,
-                name: t!("pill.temperature").into_owned(),
-                value: format::temperature(celsius, unit),
-                chart: chart(&SeriesKey::CpuTemperature, 110.0).threshold(80.0, palette.warning),
-            });
-        }
-        if let Some(watts) = sample.power.measured_total() {
-            rows.push(Row {
-                screen: Screen::Energy,
-                name: t!("pill.power").into_owned(),
-                value: format::watts(watts),
-                chart: chart(
-                    &SeriesKey::PowerTotal,
-                    view.auto_max(&SeriesKey::PowerTotal, 10.0),
-                ),
-            });
-        }
-        rows
+        view.lane_values()
+            .into_iter()
+            .map(|(lane, value)| Row {
+                lane,
+                value,
+                chart: view.small_plot(lane, CHART_WIDTH, &palette),
+            })
+            .collect()
     }
 
     /// The newest alert of the last minutes, with how long ago it fired.
@@ -196,7 +130,7 @@ impl Render for FlyoutView {
                             .child("Latexo"),
                     )
                     .child(badge(
-                        t!("nav.live", interval = interval),
+                        t!("status.live", interval = interval),
                         palette.success,
                         palette.success_subtle,
                     )),
@@ -235,7 +169,7 @@ impl Render for FlyoutView {
                                 .when(index > 0, |line| {
                                     line.border_t_1().border_color(palette.border)
                                 })
-                                .child(icon_tile(screen_icon(row.screen), &palette).size(px(24.0)))
+                                .child(icon_tile(lane_icon(row.lane), &palette).size(px(24.0)))
                                 .child(
                                     v_flex()
                                         .flex_1()
@@ -244,7 +178,7 @@ impl Render for FlyoutView {
                                             div()
                                                 .text_size(px(TEXT_ROW))
                                                 .font_weight(FontWeight::MEDIUM)
-                                                .child(row.name),
+                                                .child(lane_label(row.lane)),
                                         )
                                         .child(
                                             div()
@@ -255,7 +189,13 @@ impl Render for FlyoutView {
                                                 .child(row.value),
                                         ),
                                 )
-                                .child(div().w(px(CHART_WIDTH)).flex_none().child(row.chart))
+                                .child(
+                                    div()
+                                        .w(px(CHART_WIDTH))
+                                        .h(px(CHART_HEIGHT))
+                                        .flex_none()
+                                        .child(row.chart),
+                                )
                         })),
                     ),
             )

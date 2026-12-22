@@ -78,11 +78,11 @@ impl PillView {
         };
         let unit = view.settings.temperature_unit.into();
         let mut items = vec![(
-            t!("nav.cpu").into_owned(),
+            t!("lane.cpu").into_owned(),
             format::percent(sample.cpu.usage, 0),
         )];
         if let Some(usage) = sample.gpus.first().and_then(|gpu| gpu.usage) {
-            items.push((t!("nav.gpu").into_owned(), format::percent(usage, 0)));
+            items.push((t!("lane.gpu").into_owned(), format::percent(usage, 0)));
         }
         items.push((
             t!("pill.memory").into_owned(),

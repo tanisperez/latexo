@@ -1,5 +1,5 @@
 //! The domain model of Latexo, with no IO and no `gpui`: what one sample of the machine holds
-//! ([`sample`]), the history of every series ([`history`]), the process list with its sorting and
+//! ([`sample`]), the history of every series ([`history`]), its lines on a chart ([`trace`]), the process list with its sorting and
 //! filtering ([`process`]), the alert rules ([`alerts`]), the energy account ([`energy`]) and the
 //! units the values are shown in ([`units`]).
 //!
@@ -12,10 +12,11 @@ pub mod history;
 pub mod minutes;
 pub mod process;
 pub mod sample;
+pub mod trace;
 pub mod units;
 
 pub use history::{History, Range, Series, SeriesKey};
 pub use sample::{
-    Battery, CoreSample, CpuSample, DiskIo, Fan, GpuEngine, GpuSample, Interface, MemorySample,
-    NetworkSample, PowerSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
+    Battery, CoreSample, CpuSample, Device, DiskIo, Fan, GpuEngine, GpuSample, Interface,
+    MemorySample, NetworkSample, PowerSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
 };

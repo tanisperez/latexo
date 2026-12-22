@@ -34,6 +34,19 @@ pub fn rate(per_sec: f64) -> String {
     t!("units.per_second", value = scaled(scale_bytes(per_sec))).into_owned()
 }
 
+/// A size without decimals, for the top of a scale and the memory installed: `32 GB`.
+pub fn bytes_round(bytes: u64) -> String {
+    scaled(Scaled {
+        decimals: 0,
+        ..scale_bytes(bytes as f64)
+    })
+}
+
+/// A rate without decimals, for the top of a scale: `40 MB/s`.
+pub fn rate_round(per_sec: f64) -> String {
+    t!("units.per_second", value = bytes_round(per_sec as u64)).into_owned()
+}
+
 /// A temperature in the unit of the settings: `58 °C`.
 pub fn temperature(celsius: f32, unit: TemperatureUnit) -> String {
     format!(
@@ -65,15 +78,6 @@ pub fn money(amount: f64, currency: &str) -> String {
     format!("{} {currency}", format_decimal(amount, 2))
 }
 
-/// A clock: `4,62 GHz`, `800 MHz`.
-pub fn frequency(mhz: u64) -> String {
-    if mhz >= 1000 {
-        format!("{} GHz", format_decimal(mhz as f64 / 1000.0, 2))
-    } else {
-        format!("{} MHz", format_integer(mhz))
-    }
-}
-
 /// A fan speed: `1.240 rpm`.
 pub fn rpm(rpm: u32) -> String {
     format!("{} rpm", format_integer(u64::from(rpm)))
@@ -93,6 +97,24 @@ pub fn seconds(secs: f64) -> String {
 /// An integer with the separators of the language: `3.412`.
 pub fn integer(value: usize) -> String {
     format_integer(value as u64)
+}
+
+/// A length of time with its two biggest units: `9 s`, `2 min 9 s`, `3 h 4 min`, `2 d 6 h`.
+pub fn duration(secs: f64) -> String {
+    let secs = secs.max(0.0).round() as u64;
+    match secs {
+        0..60 => t!("units.seconds", seconds = secs).into_owned(),
+        60..3600 if secs.is_multiple_of(60) => {
+            t!("units.minutes", minutes = secs / 60).into_owned()
+        }
+        60..3600 => t!(
+            "units.minutes_seconds",
+            minutes = secs / 60,
+            seconds = secs % 60
+        )
+        .into_owned(),
+        _ => uptime(secs),
+    }
 }
 
 /// A duration: `13 d 5 h`, `5 h 12 min`, `3 min`.
@@ -118,11 +140,13 @@ mod tests {
     #[test]
     fn units_follow_the_values() {
         assert!(watts(214.4).starts_with("214"));
-        assert!(frequency(4620).ends_with("GHz"));
-        assert!(frequency(800).ends_with("MHz"));
         assert!(energy(1840.0).ends_with("kWh"));
         assert!(energy(840.0).ends_with("Wh"));
+        assert!(bytes_round(33_313_157_120).starts_with("31 "));
         assert!(rpm(1240).ends_with("rpm"));
+        assert_eq!(duration(9.2), "9 s");
+        assert_eq!(duration(129.0), "2 min 9 s");
+        assert_eq!(duration(120.0), "2 min");
         assert!(temperature(100.0, TemperatureUnit::Fahrenheit).starts_with("212"));
     }
 }

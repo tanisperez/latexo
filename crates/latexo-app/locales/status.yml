@@ -1,0 +1,37 @@
+# The status area. Glossary and rules: docs/i18n.md
+_version: 2
+"status.live":
+  en: "Live, every %{interval}"
+  es: "En vivo, cada %{interval}"
+  gl: "En directo, cada %{interval}"
+  it: "In tempo reale, ogni %{interval}"
+"status.paused":
+  en: "Paused"
+  es: "En pausa"
+  gl: "En pausa"
+  it: "In pausa"
+"status.reading":
+  en: "Reading the sensors"
+  es: "Leyendo sensores"
+  gl: "Lendo sensores"
+  it: "Lettura dei sensori"
+"status.uptime":
+  en: "%{os}, on for %{uptime}"
+  es: "%{os}, encendido hace %{uptime}"
+  gl: "%{os}, aceso hai %{uptime}"
+  it: "%{os}, acceso da %{uptime}"
+"status.rules":
+  en: "%{active} of %{total} rules on"
+  es: "%{active} de %{total} reglas activas"
+  gl: "%{active} de %{total} regras activas"
+  it: "%{active} di %{total} regole attive"
+"status.own":
+  en: "Latexo uses %{cpu} of the CPU and %{memory}"
+  es: "Latexo usa %{cpu} de CPU y %{memory}"
+  gl: "Latexo usa %{cpu} de CPU e %{memory}"
+  it: "Latexo usa %{cpu} di CPU e %{memory}"
+"status.pill":
+  en: "Pill"
+  es: "Pastilla"
+  gl: "Pastilla"
+  it: "Pillola"

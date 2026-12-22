@@ -2,6 +2,8 @@
 //! per second over the last interval, every ratio is between 0 and 1, and a value the platform
 //! cannot read is `None` (or an empty list), never a made up zero.
 
+use std::sync::Arc;
+
 use crate::process::ProcessInfo;
 
 /// What does not change while the app runs: the machine, read once at startup.
@@ -133,8 +135,19 @@ impl Volume {
     }
 }
 
+/// One disk.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Device {
+    /// Its name: `nvme0n1p2`, `C:`.
+    pub name: String,
+    /// Bytes read per second.
+    pub read_per_sec: f64,
+    /// Bytes written per second.
+    pub write_per_sec: f64,
+}
+
 /// Disk throughput over the last interval, every disk together.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct DiskIo {
     /// Bytes read per second.
     pub read_per_sec: f64,
@@ -144,6 +157,8 @@ pub struct DiskIo {
     pub read_total: u64,
     /// Bytes written since the app started.
     pub written_total: u64,
+    /// Each disk, sorted by name.
+    pub devices: Vec<Device>,
 }
 
 /// One network interface.
@@ -312,12 +327,12 @@ pub struct Sample {
     pub cpu: CpuSample,
     /// Memory.
     pub memory: MemorySample,
-    /// Disk throughput.
-    pub disk_io: DiskIo,
+    /// Disk throughput, `None` when it was not read.
+    pub disk_io: Option<DiskIo>,
     /// Mounted volumes, sorted by mount point.
     pub volumes: Vec<Volume>,
-    /// The network.
-    pub network: NetworkSample,
+    /// The network, `None` when it was not read.
+    pub network: Option<NetworkSample>,
     /// Temperature sensors.
     pub sensors: Vec<Sensor>,
     /// Fans.
@@ -326,8 +341,10 @@ pub struct Sample {
     pub power: PowerSample,
     /// Graphics cards.
     pub gpus: Vec<GpuSample>,
-    /// Every process.
-    pub processes: Vec<ProcessInfo>,
+    /// Every process, as of the last time they were read.
+    pub processes: Arc<Vec<ProcessInfo>>,
+    /// Whether the processes were read for this sample.
+    pub processes_read: bool,
 }
 
 impl Sample {
@@ -345,21 +362,6 @@ impl Sample {
             .or_else(|| hottest(SensorKind::CpuCore))
             .or_else(|| self.cpu.hottest_core().map(|(_, t)| t))
             .or_else(|| hottest(SensorKind::Board))
-    }
-
-    /// The hottest sensor of any kind.
-    pub fn hottest_sensor(&self) -> Option<&Sensor> {
-        self.sensors
-            .iter()
-            .max_by(|a, b| a.celsius.total_cmp(&b.celsius))
-    }
-
-    /// The number of threads of every process together.
-    pub fn thread_count(&self) -> usize {
-        self.processes
-            .iter()
-            .map(|process| process.threads.unwrap_or(0) as usize)
-            .sum()
     }
 }
 

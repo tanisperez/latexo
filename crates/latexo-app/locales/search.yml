@@ -1,0 +1,7 @@
+# The search area. Glossary and rules: docs/i18n.md
+_version: 2
+"search.processes":
+  en: "Search by name or PID"
+  es: "Buscar por nombre o PID"
+  gl: "Buscar por nome ou PID"
+  it: "Cerca per nome o PID"

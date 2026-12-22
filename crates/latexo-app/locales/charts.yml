@@ -55,23 +55,133 @@ _version: 2
   es: "7 d"
   gl: "7 d"
   it: "7 g"
-"charts.ago_h":
-  en: "-%{value} h"
-  es: "-%{value} h"
-  gl: "-%{value} h"
-  it: "-%{value} h"
-"charts.now":
+"charts.mark_now":
   en: "now"
   es: "ahora"
   gl: "agora"
   it: "ora"
-"charts.ago_min":
-  en: "-%{value} min"
-  es: "-%{value} min"
-  gl: "-%{value} min"
-  it: "-%{value} min"
-"charts.ago_s":
-  en: "-%{value} s"
-  es: "-%{value} s"
-  gl: "-%{value} s"
-  it: "-%{value} s"
+"charts.mark_seconds":
+  en: "%{value} s"
+  es: "%{value} s"
+  gl: "%{value} s"
+  it: "%{value} s"
+"charts.mark_minutes":
+  en: "%{value} min"
+  es: "%{value} min"
+  gl: "%{value} min"
+  it: "%{value} min"
+"charts.mark_hours":
+  en: "%{value} h"
+  es: "%{value} h"
+  gl: "%{value} h"
+  it: "%{value} h"
+"charts.mark_days":
+  en: "%{value} d"
+  es: "%{value} d"
+  gl: "%{value} d"
+  it: "%{value} g"
+"charts.now":
+  en: "Now"
+  es: "Ahora"
+  gl: "Agora"
+  it: "Ora"
+"charts.ago":
+  en: "%{time} ago"
+  es: "Hace %{time}"
+  gl: "Hai %{time}"
+  it: "%{time} fa"
+"charts.span":
+  en: "%{time} selected"
+  es: "Tramo de %{time}"
+  gl: "Tramo de %{time}"
+  it: "Tratto di %{time}"
+"charts.since_now":
+  en: "From now on"
+  es: "Desde ahora"
+  gl: "Desde agora"
+  it: "Da adesso"
+"charts.span_detail":
+  en: "average, highest %{max}"
+  es: "media, máximo %{max}"
+  gl: "media, máximo %{max}"
+  it: "media, massimo %{max}"
+"charts.closed":
+  en: "Latexo was closed"
+  es: "Latexo estaba cerrado"
+  gl: "Latexo estaba pechado"
+  it: "Latexo era chiuso"
+"charts.finding_gpu":
+  en: "Looking for the GPU"
+  es: "Buscando la GPU"
+  gl: "Buscando a GPU"
+  it: "Ricerca della GPU"
+"charts.reading_sensors":
+  en: "Reading the sensors"
+  es: "Leyendo los sensores"
+  gl: "Lendo os sensores"
+  it: "Lettura dei sensori"
+"charts.read":
+  en: "read, %{max}"
+  es: "lectura, %{max}"
+  gl: "lectura, %{max}"
+  it: "lettura, %{max}"
+"charts.write":
+  en: "write"
+  es: "escritura"
+  gl: "escritura"
+  it: "scrittura"
+"charts.download":
+  en: "download, %{max}"
+  es: "bajada, %{max}"
+  gl: "baixada, %{max}"
+  it: "download, %{max}"
+"charts.upload":
+  en: "upload"
+  es: "subida"
+  gl: "subida"
+  it: "upload"
+"charts.warning":
+  en: "alert, %{value}"
+  es: "aviso, %{value}"
+  gl: "aviso, %{value}"
+  it: "avviso, %{value}"
+"charts.cpu_detail":
+  en: "user %{user}, system %{system}"
+  es: "usuario %{user}, sistema %{system}"
+  gl: "usuario %{user}, sistema %{system}"
+  it: "utente %{user}, sistema %{system}"
+"charts.memory_detail":
+  en: "%{share} of %{total}, cache %{cached}"
+  es: "%{share} de %{total}, caché %{cached}"
+  gl: "%{share} de %{total}, caché %{cached}"
+  it: "%{share} di %{total}, cache %{cached}"
+"charts.disk_detail":
+  en: "reads %{read}, writes %{write}"
+  es: "lee %{read}, escribe %{write}"
+  gl: "le %{read}, escribe %{write}"
+  it: "legge %{read}, scrive %{write}"
+"charts.network_detail":
+  en: "down %{down}, up %{up}"
+  es: "baja %{down}, sube %{up}"
+  gl: "baixa %{down}, sobe %{up}"
+  it: "scarica %{down}, invia %{up}"
+"charts.fan_detail":
+  en: "%{source}, fan at %{rpm}"
+  es: "%{source}, ventilador a %{rpm}"
+  gl: "%{source}, ventilador a %{rpm}"
+  it: "%{source}, ventola a %{rpm}"
+"charts.energy_detail":
+  en: "today %{energy}, %{cost}"
+  es: "hoy %{energy}, %{cost}"
+  gl: "hoxe %{energy}, %{cost}"
+  it: "oggi %{energy}, %{cost}"
+"charts.busiest_now":
+  en: "Most active now"
+  es: "Más activos ahora"
+  gl: "Máis activos agora"
+  it: "Più attivi ora"
+"charts.see_processes":
+  en: "See processes"
+  es: "Ver procesos"
+  gl: "Ver procesos"
+  it: "Vedi i processi"

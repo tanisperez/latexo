@@ -10,14 +10,15 @@
 pub mod classify;
 pub mod linux;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use latexo_core::process::ProcessInfo;
 use latexo_core::{
-    CoreSample, CpuSample, DiskIo, GpuSample, Interface, MemorySample, NetworkSample, PowerSample,
-    Sample, Sensor, SystemInfo, Volume,
+    CoreSample, CpuSample, Device, DiskIo, GpuEngine, GpuSample, Interface, MemorySample,
+    NetworkSample, PowerSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
 };
 use sysinfo::{
     Components, CpuRefreshKind, DiskRefreshKind, Disks, Gpus, MemoryRefreshKind, Networks, Pid,
@@ -30,8 +31,9 @@ const THREADS_EVERY: u64 = 5;
 const SLOW_SENSORS_EVERY: u64 = 5;
 /// How often the list of temperature sensors is read again, in samples.
 const SENSOR_LIST_EVERY: u64 = 60;
-/// How often the processes are read while no screen shows them, in samples.
-const IDLE_PROCESSES_EVERY: u64 = 10;
+/// How much earlier than asked the processes may be read, in seconds, so a sample that comes a few
+/// milliseconds early does not wait for the next one.
+const PROCESSES_EARLY: f64 = 0.1;
 
 /// The first battery on Windows, through `starship-battery`; `None` on a desktop.
 #[cfg(windows)]
@@ -76,6 +78,52 @@ pub struct Capabilities {
     pub battery: bool,
 }
 
+/// What is left to open after [`Sampler::new`], in the order [`Sampler::open_next`] opens it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// The temperature sensors, the fans and the power.
+    Sensors,
+    /// The process list.
+    Processes,
+    /// The graphics cards, the slowest to open.
+    Gpu,
+}
+
+/// What the app needs read, besides the CPU and the memory, which every sample has. A part that
+/// is not wanted costs nothing and is left out of the sample.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wants {
+    /// The shortest time between two readings of the processes, in seconds: 0 reads them on every
+    /// sample. They are the most expensive part.
+    pub processes_every: f64,
+    /// The graphics cards.
+    pub gpu: bool,
+    /// The busy share of each GPU engine (Linux), which looks at every open file.
+    pub gpu_engines: bool,
+    /// The disks.
+    pub disk: bool,
+    /// The network.
+    pub network: bool,
+    /// The temperatures and the fans.
+    pub sensors: bool,
+    /// The power and the battery.
+    pub power: bool,
+}
+
+impl Default for Wants {
+    fn default() -> Self {
+        Self {
+            processes_every: 0.0,
+            gpu: true,
+            gpu_engines: false,
+            disk: true,
+            network: true,
+            sensors: true,
+            power: true,
+        }
+    }
+}
+
 /// The platform handles and the counters of the previous call.
 pub struct Sampler {
     system: System,
@@ -98,43 +146,27 @@ pub struct Sampler {
     samples: u64,
     process_refreshes: u64,
     last_processes: Option<Instant>,
-    cached_processes: Vec<ProcessInfo>,
+    cached_processes: Arc<Vec<ProcessInfo>>,
     cpu_times_ms: HashMap<u32, u64>,
     gpu_engines: linux::GpuEngines,
     net_received_session: u64,
     net_sent_session: u64,
+    pending: VecDeque<Part>,
 }
 
 impl Sampler {
-    /// Opens the platform handles and takes the first readings, which the first [`Sampler::sample`]
-    /// compares against. Fails only when the system information cannot be read at all; a missing
-    /// part (no sensors, no GPU) is left out of every sample instead.
+    /// Opens what is quick to open: the CPU, the memory, the disks and the network, and takes the
+    /// first readings the first [`Sampler::sample`] compares against. The rest
+    /// ([`Part`]) is left out of the samples until [`Sampler::open_next`] opens it. Fails only
+    /// when the system information cannot be read at all; a missing part is left out of every
+    /// sample instead.
     pub fn new() -> Result<Self, sysinfo::Error> {
         let system = System::new_with_specifics(
             RefreshKind::nothing()
                 .with_cpu(CpuRefreshKind::everything())
                 .with_memory(MemoryRefreshKind::everything()),
         )?;
-        let users = optional("users", Users::new_with_refreshed_list());
-        let user_names = user_names(users.as_ref());
-        let own_user = sysinfo::get_current_pid().ok().and_then(|pid| {
-            let mut probe = System::new().ok()?;
-            probe.refresh_processes_specifics(
-                ProcessesToUpdate::Some(&[pid]),
-                false,
-                ProcessRefreshKind::nothing().with_user(UpdateKind::Always),
-            );
-            probe.process(pid).and_then(|p| p.user_id().cloned())
-        });
-        let sys = PathBuf::from("/sys");
-        let package_power = cfg!(target_os = "linux")
-            .then(|| linux::PackagePower::new(&sys))
-            .flatten();
-        let core_ids = if cfg!(target_os = "linux") {
-            linux::core_ids(&sys, system.cpus().len())
-        } else {
-            Vec::new()
-        };
+        let now = Instant::now();
         let mut sampler = Self {
             disks: optional(
                 "disks",
@@ -143,40 +175,69 @@ impl Sampler {
                 ),
             ),
             networks: optional("networks", Networks::new_with_refreshed_list()),
-            components: optional("sensors", Components::new_with_refreshed_list()),
-            gpus: optional("GPUs", Gpus::new_with_refreshed_list()),
+            components: None,
+            gpus: None,
             system,
-            users,
-            user_names,
-            own_user,
-            started: Instant::now(),
-            last: None,
-            sys,
+            users: None,
+            user_names: HashMap::new(),
+            own_user: None,
+            started: now,
+            last: Some(now),
+            sys: PathBuf::from("/sys"),
             proc: PathBuf::from("/proc"),
             cpu_times: linux::CpuTimes::default(),
-            package_power,
-            core_ids,
+            package_power: None,
+            core_ids: Vec::new(),
             disk_read_total: 0,
             disk_written_total: 0,
             samples: 0,
             process_refreshes: 0,
             last_processes: None,
-            cached_processes: Vec::new(),
+            cached_processes: Arc::default(),
             cpu_times_ms: HashMap::new(),
             gpu_engines: linux::GpuEngines::default(),
             net_received_session: 0,
             net_sent_session: 0,
+            pending: VecDeque::from([Part::Sensors, Part::Processes, Part::Gpu]),
         };
-        // The first readings, so the first sample already has rates and CPU usage.
-        sampler.refresh_processes();
-        sampler.last = Some(Instant::now());
         if cfg!(target_os = "linux") {
             sampler.cpu_times.read(&sampler.proc.clone());
-            if let Some(power) = sampler.package_power.as_mut() {
-                power.watts();
-            }
         }
         Ok(sampler)
+    }
+
+    /// Opens the next part, and returns it. `None` once everything is open.
+    pub fn open_next(&mut self) -> Option<Part> {
+        let part = self.pending.pop_front()?;
+        match part {
+            Part::Sensors => {
+                self.components = optional("sensors", Components::new_with_refreshed_list());
+                if cfg!(target_os = "linux") {
+                    self.package_power = linux::PackagePower::new(&self.sys);
+                    if let Some(power) = self.package_power.as_mut() {
+                        power.watts();
+                    }
+                    self.core_ids = linux::core_ids(&self.sys, self.system.cpus().len());
+                }
+            }
+            Part::Processes => {
+                self.users = optional("users", Users::new_with_refreshed_list());
+                self.user_names = user_names(self.users.as_ref());
+                self.refresh_processes();
+                self.cpu_times_ms = self.process_times();
+                self.last_processes = Some(Instant::now());
+                self.own_user = sysinfo::get_current_pid()
+                    .ok()
+                    .and_then(|pid| self.system.process(pid)?.user_id().cloned());
+            }
+            Part::Gpu => self.gpus = optional("GPUs", Gpus::new_with_refreshed_list()),
+        }
+        Some(part)
+    }
+
+    /// Whether `part` is not open yet, so the app can tell "looking for it" from "not there".
+    pub fn is_pending(&self, part: Part) -> bool {
+        self.pending.contains(&part)
     }
 
     /// The machine: model, OS, cores and memory.
@@ -254,90 +315,85 @@ impl Sampler {
         }
     }
 
-    /// Reads everything once, the processes included. The rates cover the time since the
-    /// previous call.
-    pub fn sample(&mut self) -> Sample {
-        self.sample_with(true, false)
-    }
-
-    /// Reads everything once. Without `processes`, the process list (the most expensive part)
-    /// is read only every [`IDLE_PROCESSES_EVERY`] samples and the previous one is repeated in
-    /// between: the app asks for it only while a screen shows processes. With `gpu_engines`, the
-    /// busy share of each GPU engine is read too (Linux), for the GPU screen.
-    pub fn sample_with(&mut self, processes: bool, gpu_engines: bool) -> Sample {
+    /// Reads what is open and wanted once. The rates cover the time since the previous call. The
+    /// process list is read as often as [`Wants::processes_every`] asks, and the previous one is
+    /// repeated in between.
+    pub fn sample(&mut self, wants: Wants) -> Sample {
         let now = Instant::now();
         let secs = self
             .last
             .replace(now)
             .map_or(1.0, |last| now.duration_since(last).as_secs_f64())
             .max(0.001);
-        let read_processes = processes
-            || self.last_processes.is_none()
-            || self.samples.is_multiple_of(IDLE_PROCESSES_EVERY);
+        let read_processes = !self.is_pending(Part::Processes)
+            && self.last_processes.is_none_or(|last| {
+                now.duration_since(last).as_secs_f64() + PROCESSES_EARLY >= wants.processes_every
+            });
         self.samples += 1;
 
         self.system
             .refresh_cpu_specifics(CpuRefreshKind::everything());
         self.system.refresh_memory();
-        if read_processes {
-            self.refresh_processes();
-        }
-        if let Some(disks) = self.disks.as_mut() {
+        if let Some(disks) = self.disks.as_mut().filter(|_| wants.disk) {
             disks.refresh_specifics(
                 true,
                 DiskRefreshKind::nothing().with_storage().with_io_usage(),
             );
         }
-        if let Some(networks) = self.networks.as_mut() {
+        if let Some(networks) = self.networks.as_mut().filter(|_| wants.network) {
             networks.refresh(true);
         }
-        self.refresh_sensors();
-        if let Some(gpus) = self.gpus.as_mut() {
+        if wants.sensors {
+            self.refresh_sensors();
+        }
+        if let Some(gpus) = self.gpus.as_mut().filter(|_| wants.gpu) {
             gpus.refresh(true);
         }
-
-        let processes = if read_processes {
+        if read_processes {
+            self.refresh_processes();
             let process_secs = self
                 .last_processes
                 .replace(now)
                 .map_or(secs, |last| now.duration_since(last).as_secs_f64())
                 .max(0.001);
-            let list = self.processes(process_secs);
-            self.cached_processes = list.clone();
-            list
-        } else {
-            self.cached_processes.clone()
-        };
-        let mut gpus = self.gpus();
-        if gpu_engines && cfg!(target_os = "linux") {
-            let engines = self.gpu_engines.read(&self.proc);
-            if let [gpu] = gpus.as_mut_slice() {
-                gpu.engines = engines
-                    .into_iter()
-                    .map(|(name, usage)| latexo_core::GpuEngine { name, usage })
-                    .collect();
-            }
-        } else {
-            self.gpu_engines.reset();
+            self.cached_processes = Arc::new(self.processes(process_secs));
         }
-        let (sensors, core_temps) = self.sensors();
+        let (sensors, core_temps) = if wants.sensors {
+            self.sensors()
+        } else {
+            Default::default()
+        };
+        let gpus = if wants.gpu {
+            self.gpus(&sensors, wants.gpu_engines)
+        } else {
+            Vec::new()
+        };
         Sample {
             elapsed_secs: now.duration_since(self.started).as_secs_f64(),
             uptime_secs: System::uptime().unwrap_or(0),
             cpu: self.cpu(&core_temps),
             memory: self.memory(),
-            disk_io: self.disk_io(secs),
-            volumes: self.volumes(),
-            network: self.network(secs),
+            disk_io: wants.disk.then(|| self.disk_io(secs)),
+            volumes: if wants.disk {
+                self.volumes()
+            } else {
+                Vec::new()
+            },
+            network: wants.network.then(|| self.network(secs)),
             sensors,
-            fans: if cfg!(target_os = "linux") {
+            fans: if wants.sensors && cfg!(target_os = "linux") && !self.is_pending(Part::Sensors) {
                 linux::read_fans(&self.sys)
             } else {
                 Vec::new()
             },
-            power: self.power(&gpus),
+            power: if wants.power {
+                self.power(&gpus)
+            } else {
+                PowerSample::default()
+            },
             gpus,
-            processes,
+            processes: self.cached_processes.clone(),
+            processes_read: read_processes,
         }
     }
 
@@ -364,7 +420,12 @@ impl Sampler {
             None
         };
         CpuSample {
-            usage: (self.system.global_cpu_usage() / 100.0).clamp(0.0, 1.0),
+            // sysinfo does not measure over less than 200 ms, too long for the first sample.
+            usage: split
+                .map_or(self.system.global_cpu_usage() / 100.0, |(user, system)| {
+                    user + system
+                })
+                .clamp(0.0, 1.0),
             user: split.map(|(user, _)| user),
             system: split.map(|(_, system)| system),
             cores,
@@ -392,14 +453,21 @@ impl Sampler {
     fn disk_io(&mut self, secs: f64) -> DiskIo {
         let mut seen = HashSet::new();
         let (mut read, mut written) = (0u64, 0u64);
+        let mut devices = Vec::new();
         for disk in self.disks.iter().flat_map(|disks| disks.iter()) {
             if !seen.insert(disk.name().to_os_string()) {
                 continue;
             }
             let usage = disk.usage();
+            devices.push(Device {
+                name: device_name(&disk.name().to_string_lossy()),
+                read_per_sec: usage.read_bytes as f64 / secs,
+                write_per_sec: usage.written_bytes as f64 / secs,
+            });
             read += usage.read_bytes;
             written += usage.written_bytes;
         }
+        devices.sort_by(|a, b| a.name.cmp(&b.name));
         self.disk_read_total += read;
         self.disk_written_total += written;
         DiskIo {
@@ -407,6 +475,7 @@ impl Sampler {
             write_per_sec: written as f64 / secs,
             read_total: self.disk_read_total,
             written_total: self.disk_written_total,
+            devices,
         }
     }
 
@@ -507,9 +576,19 @@ impl Sampler {
         (sensors, core_temps)
     }
 
-    fn gpus(&self) -> Vec<GpuSample> {
+    fn gpus(&mut self, sensors: &[Sensor], engines: bool) -> Vec<GpuSample> {
         let Some(gpus) = self.gpus.as_ref() else {
             return Vec::new();
+        };
+        let engines: Vec<GpuEngine> = if engines && cfg!(target_os = "linux") {
+            let shares = self.gpu_engines.read(&self.proc);
+            shares
+                .into_iter()
+                .map(|(name, usage)| GpuEngine { name, usage })
+                .collect()
+        } else {
+            self.gpu_engines.reset();
+            Vec::new()
         };
         let busy: Vec<(u32, f32)> = self
             .system
@@ -523,6 +602,11 @@ impl Sampler {
             })
             .collect();
         let single = gpus.len() == 1;
+        let temperature = sensors
+            .iter()
+            .filter(|sensor| single && sensor.kind == Some(SensorKind::Gpu))
+            .map(|sensor| sensor.celsius)
+            .max_by(f32::total_cmp);
         // Whether the processes report their GPU use at all, even when none uses it right now.
         let reported = self
             .system
@@ -532,7 +616,7 @@ impl Sampler {
         gpus.iter()
             .map(|gpu| {
                 let name = match (gpu.vendor(), gpu.model()) {
-                    (_, Some(model)) if !model.is_empty() => model.to_string(),
+                    (_, Some(model)) if !model.is_empty() => gpu_name(model),
                     (Some(vendor), _) => vendor.to_string(),
                     _ => "GPU".to_string(),
                 };
@@ -556,10 +640,10 @@ impl Sampler {
                 GpuSample {
                     name,
                     usage,
-                    engines: Vec::new(),
+                    engines: if single { engines.clone() } else { Vec::new() },
                     memory_used: gpu.used_memory(),
                     memory_total: gpu.total_memory(),
-                    temperature: None,
+                    temperature,
                     power: None,
                     frequency_mhz: None,
                     processes,
@@ -585,6 +669,16 @@ impl Sampler {
             gpu,
             battery: linux::read_battery(&self.sys),
         }
+    }
+
+    /// The CPU time of every process, in milliseconds.
+    fn process_times(&self) -> HashMap<u32, u64> {
+        self.system
+            .processes()
+            .values()
+            .filter(|process| process.thread_kind().is_none())
+            .map(|process| (process.pid().as_u32(), process.accumulated_cpu_time()))
+            .collect()
     }
 
     fn processes(&mut self, secs: f64) -> Vec<ProcessInfo> {
@@ -621,13 +715,7 @@ impl Sampler {
                 }
             })
             .collect();
-        self.cpu_times_ms = self
-            .system
-            .processes()
-            .values()
-            .filter(|process| process.thread_kind().is_none())
-            .map(|process| (process.pid().as_u32(), process.accumulated_cpu_time()))
-            .collect();
+        self.cpu_times_ms = self.process_times();
         if unknown_user && let Some(users) = self.users.as_mut() {
             users.refresh();
             self.user_names = user_names(Some(users));
@@ -697,6 +785,27 @@ fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
         .cmp(b_head)
         .then(a_number.cmp(&b_number))
         .then(a.cmp(b))
+}
+
+/// The name a graphics card is sold with, which the PCI list puts in brackets after the chip's:
+/// `Alder Lake-UP3 GT2 [Iris Xe Graphics]`.
+fn gpu_name(model: &str) -> String {
+    model
+        .split_once('[')
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .map(|(name, _)| name.trim())
+        .filter(|name| !name.is_empty())
+        .unwrap_or(model)
+        .to_string()
+}
+
+/// The name of a disk without its folder: `/dev/nvme0n1p2` is `nvme0n1p2`.
+fn device_name(path: &str) -> String {
+    path.trim_end_matches(['/', '\\'])
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .to_string()
 }
 
 fn is_loopback(name: &str) -> bool {
@@ -771,6 +880,21 @@ mod tests {
         assert_eq!(process_cpu(None, 500, 1.0), None);
         assert_eq!(process_cpu(Some(1000), 3000, 2.0), Some(100.0));
         assert_eq!(process_cpu(Some(1000), 1250, 1.0), Some(25.0));
+    }
+
+    #[test]
+    fn graphics_cards_have_the_name_they_are_sold_with() {
+        assert_eq!(
+            gpu_name("Alder Lake-UP3 GT2 [Iris Xe Graphics]"),
+            "Iris Xe Graphics"
+        );
+        assert_eq!(gpu_name("GeForce RTX 5070"), "GeForce RTX 5070");
+    }
+
+    #[test]
+    fn disks_are_named_without_their_folder() {
+        assert_eq!(device_name("/dev/nvme0n1p2"), "nvme0n1p2");
+        assert_eq!(device_name("C:\\"), "C:");
     }
 
     #[test]

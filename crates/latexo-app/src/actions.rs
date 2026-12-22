@@ -9,6 +9,8 @@ actions!(
         FocusSearch,
         /// Ends the selected process, after the confirmation (`Delete`, on the Processes screen).
         EndProcess,
+        /// Forgets the stretch of time selected in the charts (`Escape`).
+        Back,
         /// Shows Settings (`Ctrl+,`).
         OpenSettings,
         /// Selects the process above (`Up`, on the Processes screen).
@@ -27,6 +29,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-f", FocusSearch, None),
         KeyBinding::new("delete", EndProcess, Some(PROCESSES_CONTEXT)),
         KeyBinding::new("ctrl-,", OpenSettings, None),
+        KeyBinding::new("escape", Back, Some("Latexo")),
         KeyBinding::new("up", SelectPrevious, Some(PROCESSES_CONTEXT)),
         KeyBinding::new("down", SelectNext, Some(PROCESSES_CONTEXT)),
     ]);

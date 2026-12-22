@@ -1,0 +1,37 @@
+# The lane area. Glossary and rules: docs/i18n.md
+_version: 2
+"lane.cpu":
+  en: "CPU"
+  es: "CPU"
+  gl: "CPU"
+  it: "CPU"
+"lane.memory":
+  en: "Memory"
+  es: "Memoria"
+  gl: "Memoria"
+  it: "Memoria"
+"lane.gpu":
+  en: "GPU"
+  es: "GPU"
+  gl: "GPU"
+  it: "GPU"
+"lane.disk":
+  en: "Disk"
+  es: "Disco"
+  gl: "Disco"
+  it: "Disco"
+"lane.network":
+  en: "Network"
+  es: "Red"
+  gl: "Rede"
+  it: "Rete"
+"lane.temperature":
+  en: "Temperature"
+  es: "Temperatura"
+  gl: "Temperatura"
+  it: "Temperatura"
+"lane.energy":
+  en: "Energy"
+  es: "Energía"
+  gl: "Enerxía"
+  it: "Energia"

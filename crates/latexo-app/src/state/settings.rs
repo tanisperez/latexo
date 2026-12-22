@@ -11,6 +11,7 @@ use latexo_core::Range;
 use latexo_core::alerts::{Rule, default_rules};
 use latexo_core::units::TemperatureUnit;
 use serde::Serialize;
+use telaio_ui::ColorTheme;
 
 pub use telaio_app::language::LanguageChoice;
 pub use telaio_app::logging::LogLevel;
@@ -115,31 +116,6 @@ impl ChartStyle {
         ChartStyle::Bars,
         ChartStyle::Steps,
         ChartStyle::Dots,
-    ];
-}
-
-/// How the Cores screen draws the processors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CoresView {
-    /// Usage and temperature bars, one row per core, the default.
-    #[default]
-    Bars,
-    /// A heat map of usage over time.
-    Heatmap,
-    /// A small chart per core.
-    Charts,
-    /// Tiles laid out as a processor map.
-    Map,
-}
-
-impl CoresView {
-    /// Every view, in the order of the selector.
-    pub const ALL: [CoresView; 4] = [
-        CoresView::Bars,
-        CoresView::Heatmap,
-        CoresView::Charts,
-        CoresView::Map,
     ];
 }
 
@@ -260,6 +236,13 @@ impl HistoryKeep {
     }
 }
 
+fn serialize_color_theme<S: serde::Serializer>(
+    theme: &ColorTheme,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(theme.key())
+}
+
 /// Bounds of the price of a kWh.
 pub const PRICE_RANGE: std::ops::RangeInclusive<f32> = 0.0..=5.0;
 /// Step of the price stepper.
@@ -272,6 +255,9 @@ pub struct Settings {
     pub language: LanguageChoice,
     /// The theme mode.
     pub theme: ThemeChoice,
+    /// The colors of the interface. Those of the charts do not change.
+    #[serde(serialize_with = "serialize_color_theme")]
+    pub color_theme: ColorTheme,
     /// How often the machine is read.
     pub interval: Interval,
     /// How long the minute history is kept.
@@ -280,8 +266,6 @@ pub struct Settings {
     pub chart_style: ChartStyle,
     /// The range every chart shows.
     pub range: RangeChoice,
-    /// How the Cores screen draws the processors.
-    pub cores_view: CoresView,
     /// °C or °F.
     pub temperature_unit: TemperatureChoice,
     /// The price of a kWh, for the cost of the energy used.
@@ -308,11 +292,11 @@ impl Default for Settings {
         Self {
             language: LanguageChoice::default(),
             theme: ThemeChoice::default(),
+            color_theme: ColorTheme::BlueMoon,
             interval: Interval::default(),
             history_keep: HistoryKeep::default(),
             chart_style: ChartStyle::default(),
             range: RangeChoice::default(),
-            cores_view: CoresView::default(),
             temperature_unit: TemperatureChoice::default(),
             energy_price: 0.16,
             currency: "€".to_string(),
@@ -399,6 +383,9 @@ fn parse_settings(content: &str) -> Settings {
     }) {
         settings.theme = value;
     }
+    if let Some(value) = text("color_theme").and_then(ColorTheme::parse) {
+        settings.color_theme = value;
+    }
     if let Some(value) =
         text("interval").and_then(|t| parse_choice(t, &Interval::ALL, Interval::code))
     {
@@ -440,16 +427,6 @@ fn parse_settings(content: &str) -> Settings {
         })
     }) {
         settings.range = value;
-    }
-    if let Some(value) = text("cores_view").and_then(|t| {
-        parse_choice(t, &CoresView::ALL, |c| match c {
-            CoresView::Bars => "bars",
-            CoresView::Heatmap => "heatmap",
-            CoresView::Charts => "charts",
-            CoresView::Map => "map",
-        })
-    }) {
-        settings.cores_view = value;
     }
     if let Some(value) = text("temperature_unit").and_then(|t| {
         parse_choice(
@@ -524,11 +501,11 @@ mod tests {
         let settings = Settings {
             language: LanguageChoice::Gl,
             theme: ThemeChoice::Dark,
+            color_theme: ColorTheme::Graphite,
             interval: Interval::TwoSeconds,
             history_keep: HistoryKeep::Week,
             chart_style: ChartStyle::Steps,
             range: RangeChoice::OneHour,
-            cores_view: CoresView::Map,
             temperature_unit: TemperatureChoice::Fahrenheit,
             energy_price: 0.25,
             currency: "$".to_string(),

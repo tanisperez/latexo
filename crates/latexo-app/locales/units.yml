@@ -25,3 +25,13 @@ _version: 2
   es: "%{minutes} min"
   gl: "%{minutes} min"
   it: "%{minutes} min"
+"units.seconds":
+  en: "%{seconds} s"
+  es: "%{seconds} s"
+  gl: "%{seconds} s"
+  it: "%{seconds} s"
+"units.minutes_seconds":
+  en: "%{minutes} min %{seconds} s"
+  es: "%{minutes} min %{seconds} s"
+  gl: "%{minutes} min %{seconds} s"
+  it: "%{minutes} min %{seconds} s"
