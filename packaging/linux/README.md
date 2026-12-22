@@ -1,11 +1,10 @@
 # Linux packaging
 
 | File | Purpose |
-|---|---|
-| `codes.tanis.latexo.desktop` | Desktop entry (`Exec=latexo`) |
-| `nfpm.yaml` | nfpm config shared by the deb and the rpm |
-| `package.sh` | Builds the tarball, the deb, the rpm and the Arch package |
-| `appimage.sh` | Builds the AppImage |
+| --- | --- |
+| `codes.tanis.latexo.desktop` | desktop entry |
+| `package.sh` | the release tarball: the binary, the desktop entry, the icons and the install script |
+| `test-install.sh` | tests the install script, `site/install.sh`, against fake releases, without network |
 
-The packages are named `latexo`; the binary is `/usr/bin/latexo`. The signed APT and DNF
-repositories and the install script of Postino and ted are not set up for Latexo yet.
+Latexo has no deb, rpm, Arch package or AppImage: on any distribution the install script puts the
+tarball under `~/.local`, and the in-app updater keeps it up to date.

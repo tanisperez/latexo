@@ -7,8 +7,19 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Formatting, lints and tests, on Linux (the libraries have no platform code but /sys readers,
-  # which the tests point at fixtures).
+  install-script:
+    name: install script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shellcheck
+        run: shellcheck site/install.sh site/screenshots/*.sh packaging/linux/*.sh
+      - name: Test
+        run: packaging/linux/test-install.sh
+      - name: Build the user docs
+        run: python3 site/docs-src/build.py
+
+  # Formatting, lints and tests, on Linux. The build job lints and tests the Windows code too.
   checks:
     name: checks
     runs-on: ubuntu-latest
@@ -73,6 +84,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: clippy
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -93,6 +105,27 @@ jobs:
 
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
+
+      # The readers of connections, priorities and programs that do not respond have their own code
+      # on Windows.
+      - name: Lint and test on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo clippy --release --all-targets --target ${{ matrix.target }} -- -D warnings
+          cargo test --release --workspace --target ${{ matrix.target }}
+
+      # An error in the installer script shows here, not in the middle of a release.
+      - name: Compile the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc /Q "/DAppVersion=0.0.0" `
+            "/DSourceExe=$PWD\target\${{ matrix.target }}\release\latexo.exe" `
+            "/DOutputDir=$PWD\dist" packaging\windows\latexo.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
