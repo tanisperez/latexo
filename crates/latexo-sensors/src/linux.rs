@@ -454,6 +454,8 @@ mod tests {
         );
     }
 
+    // Its folders have a colon in their names, which Windows does not allow.
+    #[cfg(target_os = "linux")]
     #[test]
     fn package_power_uses_the_counter_delta() {
         let dir = tempfile::tempdir().unwrap();
