@@ -4207,7 +4207,7 @@ dependencies = [
 
 [[package]]
 name = "latexo-app"
-version = "0.1.0"
+version = "0.2.0-dev"
 dependencies = [
  "async-channel",
  "chrono",
@@ -4233,14 +4233,14 @@ dependencies = [
 
 [[package]]
 name = "latexo-cli"
-version = "0.1.0"
+version = "0.2.0-dev"
 dependencies = [
  "telaio-app",
 ]
 
 [[package]]
 name = "latexo-core"
-version = "0.1.0"
+version = "0.2.0-dev"
 dependencies = [
  "pretty_assertions",
  "serde",
@@ -4248,7 +4248,7 @@ dependencies = [
 
 [[package]]
 name = "latexo-sensors"
-version = "0.1.0"
+version = "0.2.0-dev"
 dependencies = [
  "latexo-core",
  "log",
