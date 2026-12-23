@@ -127,6 +127,7 @@ impl AppView {
         let since = crate::state::monitor::unix_now() - row.started as f64;
         let user = row.user.clone().unwrap_or_default();
         let about = match row.members.len() {
+            _ if row.unread() => t!("processes.about_unread", pid = row.pid),
             1 => t!(
                 "processes.about",
                 pid = row.pid,

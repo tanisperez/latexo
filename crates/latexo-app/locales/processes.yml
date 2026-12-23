@@ -70,6 +70,11 @@ _version: 2
   es: "%{count} procesos, de %{user}, abierto hace %{time}"
   gl: "%{count} procesos, de %{user}, aberto hai %{time}"
   it: "%{count} processi, di %{user}, aperto da %{time}"
+"processes.about_unread":
+  en: "PID %{pid}, only the administrator can read it"
+  es: "PID %{pid}, solo lo puede leer el administrador"
+  gl: "PID %{pid}, só o pode ler o administrador"
+  it: "PID %{pid}, può leggerlo solo l'amministratore"
 "processes.pause":
   en: "Pause"
   es: "Pausar"
