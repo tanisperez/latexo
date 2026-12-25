@@ -14,7 +14,8 @@ Every resource belongs to a family, and the family has the color. They live in
 
 | Family | Lanes | Dark | Light |
 | --- | --- | --- | --- |
-| Compute | CPU, threads, GPU | `#0078d4` | `#005fb8` |
+| Processor | CPU, threads | `#0078d4` | `#005fb8` |
+| GPU | GPU, its engines | `#a283ff` | `#8a5cf5` |
 | Memory | memory, cache, swap | `#00a888` | `#009d80` |
 | Flow | disk, network | `#b946a2` | `#9b3b78` |
 | Heat | temperature, fans, energy | `#e07a2e` | `#d9661a` |
@@ -24,7 +25,7 @@ the same color, lighter. `warning` is only for states: paused charts and the lab
 
 ## Window (`theme/metrics.rs`)
 
-- Title bar, 40 px: the logo, the four views, the search, the ranges and Settings.
+- Title bar, 40 px: the logo, the three views, the search, the ranges and Settings.
 - Status bar, 30 px: live or paused, the system, what Latexo itself uses, and the pill.
 - No side bar. The smallest window is 1024 by 680.
 

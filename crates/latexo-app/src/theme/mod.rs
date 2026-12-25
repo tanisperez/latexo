@@ -29,15 +29,16 @@ fn theme_family(settings: &Settings) -> telaio_ui::ThemeFamily {
 /// The colors of the data. They do not change with the color theme, so a resource always looks
 /// the same; the pairs were checked for color blindness next to each other.
 pub trait LatexoColors {
-    /// The color of a lane: blue for what computes, green for memory, magenta for what flows and
-    /// orange for heat and power.
+    /// The color of a lane: blue for the processor, violet for the GPU, green for memory, magenta
+    /// for what flows and orange for heat and power.
     fn lane(&self, lane: Lane) -> Hsla;
 }
 
 impl LatexoColors for Palette {
     fn lane(&self, lane: Lane) -> Hsla {
         let (dark, light) = match lane {
-            Lane::Cpu | Lane::Gpu => (0x0078d4, 0x005fb8),
+            Lane::Cpu => (0x0078d4, 0x005fb8),
+            Lane::Gpu => (0xa283ff, 0x8a5cf5),
             Lane::Memory => (0x00a888, 0x009d80),
             Lane::Disk | Lane::Network => (0xb946a2, 0x9b3b78),
             Lane::Temperature | Lane::Energy => (0xe07a2e, 0xd9661a),
