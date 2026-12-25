@@ -43,7 +43,7 @@ Targets: Linux x86_64 (built on Ubuntu 22.04, glibc 2.35) and Windows x86_64. No
 
 | Asset | Content |
 | --- | --- |
-| `latexo-X.Y.Z-linux-x86_64.tar.gz` | `bin/latexo`, the desktop entry, the icons and `install.sh`, in a `/usr`-like layout |
+| `latexo-X.Y.Z-linux-x86_64.tar.gz` | `bin/latexo`, `lib/latexo/latexo-power`, the desktop entry, the icons and `install.sh`, in a `/usr`-like layout |
 | `latexo-X.Y.Z-windows-x86_64-setup.exe` | Inno Setup, **per-user** install, no administrator rights |
 | `latexo-X.Y.Z-windows-x86_64-portable.zip` | `latexo.exe`, `LICENSE` and `NOTICE` |
 | `latest.json`, `SHA256SUMS` | the updater manifest and the checksums |
