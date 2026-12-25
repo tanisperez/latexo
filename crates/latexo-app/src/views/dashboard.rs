@@ -705,7 +705,7 @@ fn average(of: &[usize], value: impl Fn(usize) -> Option<f32>) -> Option<f32> {
         sum += value;
         count += 1.0;
     }
-    (count > 0.0).then(|| sum / count)
+    (count > 0.0).then_some(sum / count)
 }
 
 /// How the memory is shared out: a bar and its legend.
