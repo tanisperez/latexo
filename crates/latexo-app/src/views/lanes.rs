@@ -1031,12 +1031,19 @@ impl AppView {
                 let total = self.memory_total().unwrap_or(0);
                 let used = readings.get(&SeriesKey::MemoryUsed).unwrap_or(0.0);
                 let cached = readings.get(&SeriesKey::MemoryCached).unwrap_or(0.0);
-                t!(
-                    "charts.memory_detail",
-                    share = format::percent(used / total.max(1) as f32, 0),
-                    total = format::bytes_round(total),
-                    cached = format::bytes(cached as u64)
-                )
+                let share = format::percent(used / total.max(1) as f32, 0);
+                let total = format::bytes_round(total);
+                if cached > 0.0 {
+                    let cached = format::bytes(cached as u64);
+                    t!(
+                        "charts.memory_detail",
+                        share = share,
+                        total = total,
+                        cached = cached
+                    )
+                } else {
+                    t!("charts.memory_share", share = share, total = total)
+                }
                 .into_owned()
             }
             Lane::Gpu => sample

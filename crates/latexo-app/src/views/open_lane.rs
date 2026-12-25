@@ -279,12 +279,15 @@ impl AppView {
                     total,
                     &bytes,
                 ));
-                parts.push(single(
-                    t!("open.cache").into_owned(),
-                    SeriesKey::MemoryCached,
-                    total,
-                    &bytes,
-                ));
+                // Windows does not tell the cache apart from the free memory.
+                if sample.memory.cached() > 0 {
+                    parts.push(single(
+                        t!("open.cache").into_owned(),
+                        SeriesKey::MemoryCached,
+                        total,
+                        &bytes,
+                    ));
+                }
                 if sample.memory.swap_total > 0 {
                     parts.push(single(
                         t!("open.swap").into_owned(),

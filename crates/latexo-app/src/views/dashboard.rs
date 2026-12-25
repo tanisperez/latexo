@@ -718,10 +718,9 @@ fn memory_shares(
     let total = total.max(1) as f32;
     let get = |key: SeriesKey| readings.get(&key);
     let used = get(SeriesKey::MemoryUsed);
-    let cached = get(SeriesKey::MemoryCached);
-    let free = used
-        .zip(cached)
-        .map(|(used, cached)| (total - used - cached).max(0.0));
+    // Windows does not tell the cache apart from the free memory.
+    let cached = get(SeriesKey::MemoryCached).filter(|cached| *cached > 0.0);
+    let free = used.map(|used| (total - used - cached.unwrap_or(0.0)).max(0.0));
     let color = palette.lane(Lane::Memory);
     let light = color.opacity(0.45);
     let part = |value: Option<f32>, color: Hsla| {

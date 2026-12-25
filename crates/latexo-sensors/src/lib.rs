@@ -534,12 +534,14 @@ impl Sampler {
                     .usage()
                     .or(added_up)
                     .map(|usage| (usage / 100.0).clamp(0.0, 1.0));
+                // A driver that does not tell its memory answers zero.
+                let known = gpu.total_memory() != Some(0);
                 GpuSample {
                     name,
                     usage,
                     engines: if single { engines.clone() } else { Vec::new() },
-                    memory_used: gpu.used_memory(),
-                    memory_total: gpu.total_memory(),
+                    memory_used: gpu.used_memory().filter(|_| known),
+                    memory_total: gpu.total_memory().filter(|_| known),
                     temperature,
                     power: None,
                     frequency_mhz: None,
