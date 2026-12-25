@@ -434,3 +434,22 @@ mod tests {
         assert_eq!(read.as_deref(), Some(&expected[..]));
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod every_platform_tests {
+    use super::*;
+
+    #[test]
+    fn this_process_is_known() {
+        let own = std::process::id();
+        let read = details(&[own]).unwrap();
+        assert_eq!(read.executable, std::env::current_exe().ok());
+        assert!(read.command.is_some() && read.disk.is_some());
+        // Windows ends it with a separator, that a comparison of paths ignores.
+        assert_eq!(read.folder, std::env::current_dir().ok());
+        let environment = environment(own).unwrap();
+        let named = |(name, _): &(String, String)| name.eq_ignore_ascii_case("PATH");
+        assert!(environment.iter().any(named));
+    }
+}
