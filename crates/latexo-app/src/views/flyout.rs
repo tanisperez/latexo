@@ -2,7 +2,7 @@
 //! 5 minutes. A click on the tray icon opens and closes it; it
 //! also closes when it loses the focus.
 
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -85,6 +85,7 @@ impl Render for FlyoutView {
             .bg(palette.overlay)
             .border_1()
             .border_color(palette.border_strong)
+            .font_family(cx.theme().font_family.clone())
             .text_color(palette.fg)
             .text_size(px(TEXT_BASE))
             .child(
@@ -208,8 +209,9 @@ impl AppView {
             let opened = cx.update(|_, cx| {
                 cx.open_window(options, move |window, cx| {
                     telaio_ui::ThemeChoice::from(theme).apply(Some(window), cx);
-                    let flyout = cx.new(|cx| FlyoutView::new(app, main, window, cx));
-                    cx.new(|cx| gpui_kit::component::Root::new(flyout, window, cx))
+                    // Without the Root of the other windows: it keeps room for a shadow around the
+                    // content, which pushed this one past the edges of the screen.
+                    cx.new(|cx| FlyoutView::new(app, main, window, cx))
                 })
             });
             let opened = match opened {

@@ -4,7 +4,7 @@
 //! layer shell, so it cannot open there); on Windows and X11 it is a pop-up window, always on
 //! top, that the mouse drags. A double click brings the main window to the front.
 
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -99,6 +99,7 @@ impl Render for PillView {
                     .border_1()
                     .border_color(palette.border_strong)
             })
+            .font_family(cx.theme().font_family.clone())
             .text_color(palette.fg)
             // The handle that drags a pop-up on Windows, where the system moves a window by the
             // areas it hit tests as a caption.
