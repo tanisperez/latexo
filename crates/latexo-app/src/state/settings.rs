@@ -167,9 +167,6 @@ pub enum RangeChoice {
     /// A day.
     #[serde(rename = "24h")]
     Day,
-    /// A week.
-    #[serde(rename = "7d")]
-    Week,
 }
 
 impl From<RangeChoice> for Range {
@@ -181,7 +178,6 @@ impl From<RangeChoice> for Range {
             RangeChoice::OneHour => Range::OneHour,
             RangeChoice::SixHours => Range::SixHours,
             RangeChoice::Day => Range::Day,
-            RangeChoice::Week => Range::Week,
         }
     }
 }
@@ -195,7 +191,6 @@ impl From<Range> for RangeChoice {
             Range::OneHour => RangeChoice::OneHour,
             Range::SixHours => RangeChoice::SixHours,
             Range::Day => RangeChoice::Day,
-            Range::Week => RangeChoice::Week,
         }
     }
 }
@@ -210,21 +205,17 @@ pub enum HistoryKeep {
     #[default]
     #[serde(rename = "24h")]
     Day,
-    /// A week.
-    #[serde(rename = "7d")]
-    Week,
 }
 
 impl HistoryKeep {
     /// Every choice, shortest first.
-    pub const ALL: [HistoryKeep; 3] = [HistoryKeep::OneHour, HistoryKeep::Day, HistoryKeep::Week];
+    pub const ALL: [HistoryKeep; 2] = [HistoryKeep::OneHour, HistoryKeep::Day];
 
     /// The minutes kept on disk, 0 for none.
     pub fn minutes(self) -> usize {
         match self {
             HistoryKeep::OneHour => 0,
             HistoryKeep::Day => 24 * 60,
-            HistoryKeep::Week => 7 * 24 * 60,
         }
     }
 
@@ -237,7 +228,6 @@ impl HistoryKeep {
         match self {
             HistoryKeep::OneHour => "1h",
             HistoryKeep::Day => "24h",
-            HistoryKeep::Week => "7d",
         }
     }
 }
@@ -461,7 +451,6 @@ fn parse_settings(content: &str) -> Settings {
             RangeChoice::OneHour,
             RangeChoice::SixHours,
             RangeChoice::Day,
-            RangeChoice::Week,
         ];
         parse_choice(t, &all, |c| match c {
             RangeChoice::OneMinute => "1m",
@@ -470,7 +459,6 @@ fn parse_settings(content: &str) -> Settings {
             RangeChoice::OneHour => "1h",
             RangeChoice::SixHours => "6h",
             RangeChoice::Day => "24h",
-            RangeChoice::Week => "7d",
         })
     }) {
         settings.range = value;
@@ -580,7 +568,7 @@ mod tests {
             color_theme: ColorTheme::Graphite,
             rounded_corners: false,
             interval: Interval::TwoSeconds,
-            history_keep: HistoryKeep::Week,
+            history_keep: HistoryKeep::OneHour,
             keep_processes: false,
             slow_when_hidden: false,
             lanes: {
@@ -637,6 +625,12 @@ mod tests {
         assert_eq!(settings.shown_lanes().collect::<Vec<_>>(), [Lane::Energy]);
         settings.show_lane(Lane::Cpu, true);
         assert_eq!(settings.shown_lanes().count(), 2);
+    }
+
+    #[test]
+    fn the_week_of_0_1_0_becomes_a_day() {
+        let settings = parse_settings("history_keep = \"7d\"\nrange = \"7d\"\n");
+        assert_eq!(settings, Settings::default());
     }
 
     #[test]

@@ -407,7 +407,6 @@ impl AppView {
             [
                 (HistoryKeep::OneHour, t!("settings.hour").into_owned()),
                 (HistoryKeep::Day, t!("settings.day").into_owned()),
-                (HistoryKeep::Week, t!("settings.week").into_owned()),
             ],
             settings.history_keep,
             cx,

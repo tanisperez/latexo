@@ -234,7 +234,6 @@ fn range_label(range: Range) -> String {
         Range::OneHour => t!("charts.range_1h"),
         Range::SixHours => t!("charts.range_6h"),
         Range::Day => t!("charts.range_24h"),
-        Range::Week => t!("charts.range_7d"),
     }
     .into_owned()
 }

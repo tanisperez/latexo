@@ -50,11 +50,6 @@ _version: 2
   es: "24 h"
   gl: "24 h"
   it: "24 h"
-"charts.range_7d":
-  en: "7 d"
-  es: "7 d"
-  gl: "7 d"
-  it: "7 g"
 "charts.mark_now":
   en: "now"
   es: "ahora"
@@ -75,11 +70,6 @@ _version: 2
   es: "%{value} h"
   gl: "%{value} h"
   it: "%{value} h"
-"charts.mark_days":
-  en: "%{value} d"
-  es: "%{value} d"
-  gl: "%{value} d"
-  it: "%{value} g"
 "charts.now":
   en: "Now"
   es: "Ahora"

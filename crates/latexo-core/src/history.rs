@@ -103,20 +103,17 @@ pub enum Range {
     SixHours,
     /// The last day, from the minute history.
     Day,
-    /// The last week, from the minute history.
-    Week,
 }
 
 impl Range {
     /// Every range, shortest first.
-    pub const ALL: [Range; 7] = [
+    pub const ALL: [Range; 6] = [
         Range::OneMinute,
         Range::FiveMinutes,
         Range::FifteenMinutes,
         Range::OneHour,
         Range::SixHours,
         Range::Day,
-        Range::Week,
     ];
 
     /// Whether the range reads the minute history instead of the samples of the last hour.
@@ -133,7 +130,6 @@ impl Range {
             Range::OneHour => 3600.0,
             Range::SixHours => 6.0 * 3600.0,
             Range::Day => 24.0 * 3600.0,
-            Range::Week => 7.0 * 24.0 * 3600.0,
         }
     }
 }

@@ -160,11 +160,6 @@ _version: 2
   es: "24 horas"
   gl: "24 horas"
   it: "24 ore"
-"settings.week":
-  en: "7 days"
-  es: "7 días"
-  gl: "7 días"
-  it: "7 giorni"
 "settings.keep_processes":
   en: "Keep the most active processes"
   es: "Guardar los procesos más activos"

@@ -60,9 +60,9 @@ Expo/React Native conventions here.
   **Italian**.
 - History: the last hour in memory, sample by sample (7200 samples, the longest range at 0.5 s),
   for the 1, 5 and 15 minute and 1 hour ranges. Besides, the average of every series over each
-  minute (`latexo_core::minutes`), kept for 24 hours (default) or 7 days by the `history_keep`
-  setting and saved in `history.tsv` every 10 minutes and on close, for the 6 hour, 24 hour and
-  7 day ranges. The minutes Latexo was not running are gaps. Settings exports the last hour as
+  minute (`latexo_core::minutes`), kept for 24 hours, or not at all with the `history_keep` setting,
+  and saved in `history.tsv` every 10 minutes and on close, for the 6 and 24 hour ranges (0.2.0
+  removed the 7 day one, 2026-12-25). The minutes Latexo was not running are gaps. Settings exports the last hour as
   CSV.
 - Energy: the measured power (the battery discharge on a laptop on battery, else the package and
   GPU power when readable) added up into watt hours today and this month, saved in

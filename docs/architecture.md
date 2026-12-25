@@ -105,7 +105,7 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
 | --- | --- | --- |
 | `settings.toml` | config folder (`~/.config/latexo`, `%APPDATA%\latexo`) | every setting |
 | `energy.toml` | config folder | watt hours today and this month |
-| `history.tsv` | config folder | the average of every series per minute, for 24 h or 7 days (none with "1 h") |
+| `history.tsv` | config folder | the average of every series per minute, for 24 h (none with "1 h") |
 | `processes.tsv` | config folder | the most active processes of each minute, with "Keep the most active processes" |
 | `window.toml` | config folder | the window size and whether it was maximized |
 | `latexo.log` | `~/.local/state/latexo`, `%LOCALAPPDATA%\Latexo\logs` | the log, rotated at 5 MB, 10 files |

@@ -1,5 +1,5 @@
-//! The minute history: the average of every series over each minute, kept for a day or a week
-//! and saved between runs, for the 6 hour, day and week ranges. Its times are Unix seconds (the
+//! The minute history: the average of every series over each minute, kept for a day and
+//! saved between runs, for the 6 hour and day ranges. Its times are Unix seconds (the
 //! start of each minute), so a saved history lines up with a new run.
 //!
 //! [`Aggregator`] turns samples into minute averages, and [`to_text`] and [`from_text`] read and

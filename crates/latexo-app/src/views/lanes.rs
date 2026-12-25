@@ -1083,7 +1083,6 @@ fn vertical(at: f32) -> Div {
 /// The marks of the ruler: where they go and their text.
 pub(super) fn marks(range: Range) -> Vec<(f32, String)> {
     let hour = 60.0 * MINUTE;
-    let day = 24.0 * hour;
     let ago: &[f64] = match range {
         Range::OneMinute => &[60.0, 45.0, 30.0, 15.0],
         Range::FiveMinutes => &[300.0, 240.0, 180.0, 120.0, 60.0],
@@ -1091,15 +1090,10 @@ pub(super) fn marks(range: Range) -> Vec<(f32, String)> {
         Range::OneHour => &[3600.0, 2700.0, 1800.0, 900.0],
         Range::SixHours => &[21600.0, 14400.0, 7200.0],
         Range::Day => &[86400.0, 64800.0, 43200.0, 21600.0],
-        Range::Week => &[
-            604800.0, 518400.0, 432000.0, 345600.0, 259200.0, 172800.0, 86400.0,
-        ],
     };
     ago.iter()
         .map(|secs| {
-            let text = if *secs >= day && range == Range::Week {
-                t!("charts.mark_days", value = secs / day)
-            } else if *secs >= hour {
+            let text = if *secs >= hour {
                 t!("charts.mark_hours", value = secs / hour)
             } else if *secs >= MINUTE {
                 t!("charts.mark_minutes", value = secs / MINUTE)
