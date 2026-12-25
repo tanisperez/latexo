@@ -1,5 +1,5 @@
-//! What each process did lately: its CPU and its memory over the last minute, for the small charts
-//! of the Processes view, and its memory once per minute, to notice one that only grows.
+//! What each process did lately: its CPU, memory, disk and GPU over the last minute, for the
+//! small charts of the Processes view, and its memory once per minute, to notice one that only grows.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -22,6 +22,10 @@ pub struct Point {
     pub cpu: f32,
     /// Resident memory in bytes.
     pub memory: f32,
+    /// Disk throughput, bytes per second.
+    pub disk: f32,
+    /// Share of the graphics card, 0 to 1. Zero too where the driver does not tell.
+    pub gpu: f32,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -76,6 +80,8 @@ impl Tracks {
             track.points.push_back(Point {
                 cpu: process.cpu_percent / threads,
                 memory: process.memory as f32,
+                disk: process.disk_per_sec() as f32,
+                gpu: process.gpu.unwrap_or(0.0),
             });
             while track.points.len() > self.times.len() {
                 track.points.pop_front();
@@ -101,6 +107,8 @@ impl Tracks {
         pids.iter().filter_map(point).reduce(|a, b| Point {
             cpu: a.cpu + b.cpu,
             memory: a.memory + b.memory,
+            disk: a.disk + b.disk,
+            gpu: a.gpu + b.gpu,
         })
     }
 

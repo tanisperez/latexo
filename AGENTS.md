@@ -57,6 +57,13 @@ Expo/React Native conventions here.
   page "Guardado para más adelante" of the Artifact) is kept for a possible view of its own; its
   history is already recorded (`SeriesKey::CoreTemperature`).
 - **What is not shown is not read** (`state/needs.rs`): a hidden lane costs nothing.
+- **The panel of the selected process** (`views/process_panel.rs`, `panel_state.rs`,
+  `panel_tables.rs`) has parts: summary, files, connections, threads and environment. The one in
+  sight is read every 2 s, all of them every 10 s for the numbers of the tabs, and the environment
+  only while it shows, because it may hold passwords: never log it. Files and threads are only on
+  Linux: Windows gives them through `unsafe` calls.
+- **"Who uses a file" is a filter of the list** (`views/file_filter.rs`), not a dialog. A file
+  dropped on the window sets it.
 - Ideas came from Argus (https://github.com/Ray-lea/Argus). It is AGPL-3.0 and Latexo is Apache-2.0:
   **never copy its code**. Services, startup programs, SMART and AI access were left out on purpose.
 - Limits of each platform, because `unsafe` is forbidden and nothing runs elevated: pausing a process
@@ -87,7 +94,7 @@ Expo/React Native conventions here.
   dragged by its logo on Windows and X11.
 - Keyboard: `Ctrl+K` (the palette: processes, views, lanes and actions), `Ctrl+F` (the search of the
   table shown), `Up`/`Down` (move the selection) and `Delete` (end the selected process), both only
-  in Processes, `Escape` (back), `Ctrl+,` (Settings), in `actions.rs`.
+  in Processes, `Escape` (back; in Processes the panel, then the filter), `Ctrl+,` (Settings), in `actions.rs`.
 - `latexo.exe` is a **GUI subsystem** binary, unlike Postino's: Windows must never open a console with
   it (#34). Every command it runs there goes through `control::silent`.
 - Start with the session: an XDG autostart entry on Linux, an `HKCU\...\Run` value written with
@@ -129,7 +136,8 @@ latexo-app ──> latexo-sensors ──> latexo-core
   returns one `Sample` with rates over the time since the previous call. `linux` holds the `/sys`
   readers (each takes the root folder, so tests use fixtures), `classify` groups sensors by their
   label, `control` ends, pauses and gives priority to processes, `connections` reads the ports and
-  `files` who uses a file. The
+  `files` who uses a file and
+  which ones a process uses, and `threads` its threads. The
   `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.
 - `latexo-cli`: `-h/--help`, `-V/--version`, `IDENTITY`, `build.rs` with the commit, as
   `ted-cli`, without paths (Latexo opens no files).
@@ -140,7 +148,7 @@ latexo-app ──> latexo-sensors ──> latexo-core
   - `theme/`: telaio's themes, `LatexoColors` (the colors of the data) and `metrics`.
   - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `lanes`, `open_lane` and
     `chart` (the charts);
-    `processes`, `process_panel`, `connections` and `file_users`; `settings`, `palette`,
+    `processes`, `process_panel`, `panel_state`, `panel_tables`, `file_filter` and `connections`; `settings`, `palette`,
     `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).
 
 Everything except `latexo-app` is testable with `cargo test`, with no window and no GPU.

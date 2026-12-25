@@ -56,6 +56,17 @@ pub struct Details {
     pub executable: Option<PathBuf>,
     /// The priority, `None` when it cannot be read.
     pub priority: Option<Priority>,
+    /// The folder it works in, `None` when it cannot be read.
+    pub folder: Option<PathBuf>,
+    /// The service of the system it belongs to, only on Linux.
+    pub service: Option<String>,
+    /// The most memory it has had, in bytes, only on Linux.
+    pub peak_memory: Option<u64>,
+    /// The bytes read and written since it opened, `None` when they cannot be read. With several
+    /// processes, added up.
+    pub disk: Option<(u64, u64)>,
+    /// The time of processor used since it opened, in seconds. With several processes, added up.
+    pub cpu_secs: f64,
 }
 
 /// Only the processes in `pids`, with what `kind` asks for.
@@ -125,13 +136,33 @@ pub fn pause(pids: &[u32], paused: bool) -> Result<(), ControlError> {
     })
 }
 
-/// Reads what the list leaves out of a process, `None` when it is gone.
-pub fn details(pid: u32) -> Option<Details> {
+/// Reads what the list leaves out of the first of `pids`, `None` when it is gone, and adds up
+/// what all of them have used.
+pub fn details(pids: &[u32]) -> Option<Details> {
+    let pid = *pids.first()?;
     let kind = ProcessRefreshKind::nothing()
         .with_cmd(UpdateKind::Always)
-        .with_exe(UpdateKind::Always);
-    let system = only(&[pid], kind)?;
+        .with_exe(UpdateKind::Always)
+        .with_cwd(UpdateKind::Always)
+        .with_cpu()
+        .with_disk_usage();
+    let system = only(pids, kind)?;
     let process = system.process(Pid::from_u32(pid))?;
+    let all = || {
+        pids.iter()
+            .filter_map(|pid| system.process(Pid::from_u32(*pid)))
+    };
+    let folder = process.cwd().map(Path::to_path_buf);
+    // Linux keeps both to the owner of the process, and the total would be a zero nobody read.
+    let disk = (folder.is_some() || !cfg!(target_os = "linux")).then(|| {
+        all().fold((0, 0), |(read, written), process| {
+            let usage = process.disk_usage();
+            (
+                read + usage.total_read_bytes,
+                written + usage.total_written_bytes,
+            )
+        })
+    });
     let words: Vec<_> = process
         .cmd()
         .iter()
@@ -142,7 +173,62 @@ pub fn details(pid: u32) -> Option<Details> {
         command: (!command.is_empty()).then_some(command),
         executable: process.exe().map(Path::to_path_buf),
         priority: priority(pid),
+        folder,
+        service: service(pid),
+        peak_memory: peak_memory(pid),
+        disk,
+        cpu_secs: all().map(|p| p.accumulated_cpu_time()).sum::<u64>() as f64 / 1000.0,
     })
+}
+
+/// The environment a process opened with, by name, `None` when it cannot be read. It may hold
+/// passwords: it must never reach the log.
+pub fn environment(pid: u32) -> Option<Vec<(String, String)>> {
+    let kind = ProcessRefreshKind::nothing().with_environ(UpdateKind::Always);
+    let system = only(&[pid], kind)?;
+    let words = system.process(Pid::from_u32(pid))?.environ();
+    let mut variables: Vec<(String, String)> = words
+        .iter()
+        .filter_map(|word| {
+            let word = word.to_string_lossy();
+            // Windows keeps the folder of each drive in variables that start with an equals sign.
+            let (name, value) = word.split_once('=').filter(|(name, _)| !name.is_empty())?;
+            Some((name.to_string(), value.to_string()))
+        })
+        .collect();
+    variables.sort_unstable();
+    (!variables.is_empty()).then_some(variables)
+}
+
+/// The most memory a process has had: `VmHWM`, in KB.
+#[cfg(target_os = "linux")]
+fn peak_memory(pid: u32) -> Option<u64> {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    let line = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmHWM:"))?;
+    let kilobytes: u64 = line.split_whitespace().next()?.parse().ok()?;
+    Some(kilobytes * 1024)
+}
+
+/// The service a process belongs to, by its control group.
+#[cfg(target_os = "linux")]
+fn service(pid: u32) -> Option<String> {
+    let groups = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
+    let group = groups.lines().find_map(|line| line.strip_prefix("0::"))?;
+    crate::sockets::service(group.rsplit('/').next()?).map(str::to_string)
+}
+
+/// sysinfo does not tell it here.
+#[cfg(not(target_os = "linux"))]
+fn peak_memory(_pid: u32) -> Option<u64> {
+    None
+}
+
+/// Only systemd has them by name.
+#[cfg(not(target_os = "linux"))]
+fn service(_pid: u32) -> Option<String> {
+    None
 }
 
 /// The programs whose window does not answer, asked to the `tasklist` every Windows has. It takes
@@ -286,14 +372,21 @@ mod tests {
         let pid = child.id();
         // Until the child runs `sleep`, it is still a copy of the test.
         for _ in 0..100 {
-            if details(pid).unwrap().command.as_deref() == Some("sleep 30") {
+            if details(&[pid]).unwrap().command.as_deref() == Some("sleep 30") {
                 break;
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        let read = details(pid).unwrap();
+        let read = details(&[pid]).unwrap();
         assert_eq!(read.command.as_deref(), Some("sleep 30"));
         assert!(read.executable.is_some());
+        assert_eq!(read.folder, std::env::current_dir().ok());
+        assert!(read.peak_memory.unwrap() > 0);
+        assert!(read.disk.is_some());
+        // With more processes, theirs is added.
+        let both = details(&[pid, std::process::id()]).unwrap();
+        assert_eq!(both.command, read.command);
+        assert!(both.cpu_secs >= read.cpu_secs);
 
         pause(&[pid], true).unwrap();
         std::thread::sleep(Duration::from_millis(50));
@@ -308,9 +401,36 @@ mod tests {
     fn the_priority_goes_down() {
         let mut child = sleeper();
         set_priority(&[child.id()], Priority::Low).unwrap();
-        assert_eq!(details(child.id()).unwrap().priority, Some(Priority::Low));
+        assert_eq!(
+            details(&[child.id()]).unwrap().priority,
+            Some(Priority::Low)
+        );
         child.kill().unwrap();
         child.wait().unwrap();
-        assert_eq!(details(child.id()), None);
+        assert_eq!(details(&[child.id()]), None);
+    }
+
+    #[test]
+    fn the_environment_is_read_by_name() {
+        let mut child = Command::new("sleep")
+            .arg("30")
+            .env_clear()
+            .env("LATEXO_B", "x=y")
+            .env("LATEXO_A", "1")
+            .spawn()
+            .unwrap();
+        let expected = [("LATEXO_A", "1"), ("LATEXO_B", "x=y")]
+            .map(|(name, value)| (name.to_string(), value.to_string()));
+        let mut read = None;
+        for _ in 0..100 {
+            read = environment(child.id());
+            if read.as_deref() == Some(&expected[..]) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(read.as_deref(), Some(&expected[..]));
     }
 }

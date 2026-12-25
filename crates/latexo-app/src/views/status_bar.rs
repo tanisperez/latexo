@@ -120,6 +120,16 @@ impl AppView {
                     .as_ref()
                     .map_or(0, |s| s.processes.len());
                 let total = format::integer(total);
+                if let Some(filter) = &self.file_filter
+                    && let Some(users) = &filter.users
+                {
+                    let found = format::integer(users.len());
+                    return match filter.folder {
+                        true => t!("status.folder_users", found = found, total = total),
+                        false => t!("status.file_users", found = found, total = total),
+                    }
+                    .into_owned();
+                }
                 match self.query.search.trim().is_empty() {
                     true => t!("status.processes", total = total),
                     false => t!(

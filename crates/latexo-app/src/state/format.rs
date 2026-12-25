@@ -2,6 +2,8 @@
 //! (`telaio_app::number`) and the unit from the locale files, so `18 %` in Spanish is `18%` in
 //! English. Never used in logs.
 
+use std::path::{MAIN_SEPARATOR, Path};
+
 use latexo_core::units::{Scaled, TemperatureUnit, Uptime, decimals_for, scale_bytes};
 use rust_i18n::t;
 use telaio_app::number::{format_decimal, format_integer};
@@ -126,6 +128,33 @@ pub fn duration(secs: f64) -> String {
     }
 }
 
+/// A path with the home folder as `~`.
+pub fn path(path: &Path) -> String {
+    let home = std::env::home_dir().filter(|home| home.parent().is_some());
+    match home.and_then(|home| path.strip_prefix(home).ok().map(Path::to_path_buf)) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => Path::new("~").join(rest).display().to_string(),
+        None => path.display().to_string(),
+    }
+}
+
+/// A path in at most `most` characters when its last part fits, without its first folders:
+/// `…/release/deps`.
+pub fn short_path(whole: &Path, most: usize) -> String {
+    let whole = path(whole);
+    let excess = whole.chars().count().saturating_sub(most);
+    if excess == 0 {
+        return whole;
+    }
+    let cut = whole.char_indices().nth(excess + 1).map_or(0, |(at, _)| at);
+    let tail = whole.get(cut..).unwrap_or_default();
+    let start = tail.find(MAIN_SEPARATOR).map(|at| cut + at);
+    match start.or_else(|| whole.rfind(MAIN_SEPARATOR)) {
+        Some(at) if at > 0 => format!("…{}", whole.get(at..).unwrap_or_default()),
+        _ => whole,
+    }
+}
+
 /// A duration: `13 d 5 h`, `5 h 12 min`, `3 min`.
 pub fn uptime(secs: u64) -> String {
     let Uptime {
@@ -145,6 +174,15 @@ pub fn uptime(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_long_path_loses_its_first_folders() {
+        let path = Path::new("/srv/one/two/three/file.txt");
+        assert_eq!(short_path(path, 40), "/srv/one/two/three/file.txt");
+        assert_eq!(short_path(path, 20), "…/two/three/file.txt");
+        assert_eq!(short_path(path, 5), "…/file.txt");
+    }
 
     #[test]
     fn units_follow_the_values() {

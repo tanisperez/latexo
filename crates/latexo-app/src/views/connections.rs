@@ -86,6 +86,26 @@ fn column_label(column: ConnectionColumn) -> String {
     .into_owned()
 }
 
+/// Whether a connection listens or is connected, with its dot.
+pub(super) fn state_cell(connection: &Connection, palette: &Palette) -> impl IntoElement + use<> {
+    let dot = div().flex_none().size(px(STATE_DOT)).rounded_full();
+    let (dot, text) = match connection.listens() {
+        true => (
+            dot.border_1().border_color(palette.fg_muted),
+            t!("connections.listens"),
+        ),
+        false => (
+            dot.bg(palette.lane(Lane::Network)),
+            t!("connections.is_connected"),
+        ),
+    };
+    h_flex()
+        .gap(px(7.0))
+        .items_center()
+        .child(dot)
+        .child(text.into_owned())
+}
+
 impl AppView {
     /// Starts or stops reading the connections with the view shown.
     pub(super) fn read_connections(&mut self, cx: &mut Context<Self>) {
@@ -287,24 +307,7 @@ impl AppView {
                             .text_color(palette.fg_muted)
                             .child(t!("connections.anyone").into_owned()),
                     },
-                    ConnectionColumn::State => {
-                        let color = palette.lane(Lane::Network);
-                        let dot = div().flex_none().size(px(STATE_DOT)).rounded_full();
-                        let (dot, text) = match connection.listens() {
-                            true => (
-                                dot.border_1().border_color(palette.fg_muted),
-                                t!("connections.listens"),
-                            ),
-                            false => (dot.bg(color), t!("connections.is_connected")),
-                        };
-                        cell.child(
-                            h_flex()
-                                .gap(px(7.0))
-                                .items_center()
-                                .child(dot)
-                                .child(text.into_owned()),
-                        )
-                    }
+                    ConnectionColumn::State => cell.child(state_cell(&connection, palette)),
                 }
             }))
             .on_click(cx.listener(move |view, _, window, cx| {
@@ -378,8 +381,20 @@ impl AppView {
 
     /// Shows a process in the list of the Processes view, selected.
     pub(super) fn show_process(&mut self, pid: u32, window: &mut Window, cx: &mut Context<Self>) {
+        self.reveal_process(pid, ProcessView::List, window, cx);
+    }
+
+    /// Shows a process in `view`, selected, whatever was searched before.
+    pub(super) fn reveal_process(
+        &mut self,
+        pid: u32,
+        view: ProcessView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.file_filter = None;
         self.query = ProcessQuery {
-            view: ProcessView::List,
+            view,
             ..ProcessQuery::default()
         };
         self.search

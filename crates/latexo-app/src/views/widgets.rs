@@ -99,6 +99,30 @@ pub fn table_row(id: impl Into<ElementId>, selected: bool, palette: &Palette) ->
         })
 }
 
+/// The title of a column that does not sort.
+pub fn plain_title(label: String, numeric: bool, palette: &Palette) -> Div {
+    div()
+        .truncate()
+        .when(numeric, |title| title.text_right())
+        .text_size(px(TEXT_SM))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(palette.fg_muted)
+        .child(label)
+}
+
+/// A row of a table nothing is chosen in.
+pub fn plain_row(palette: &Palette) -> Div {
+    let hover = palette.hover;
+    h_flex()
+        .w_full()
+        .h(px(VIRTUAL_TABLE_ROW_HEIGHT))
+        .items_center()
+        .border_b_1()
+        .border_color(palette.border)
+        .text_size(px(TEXT_ROW))
+        .hover(move |style| style.bg(hover))
+}
+
 /// A cell of a table; numbers go at the right, in monospace.
 pub fn table_cell(width: f32, numeric: bool) -> Div {
     div()

@@ -1,0 +1,192 @@
+# The panel of the selected process. Glossary and rules: docs/i18n.md
+_version: 2
+"panel.summary":
+  en: "Summary"
+  es: "Resumen"
+  gl: "Resumo"
+  it: "Riepilogo"
+"panel.files":
+  en: "Files"
+  es: "Archivos"
+  gl: "Ficheiros"
+  it: "File"
+"panel.threads":
+  en: "Threads"
+  es: "Hilos"
+  gl: "Fíos"
+  it: "Thread"
+"panel.environment":
+  en: "Environment"
+  es: "Entorno"
+  gl: "Contorno"
+  it: "Ambiente"
+"panel.search_files":
+  en: "Filter files"
+  es: "Filtrar archivos"
+  gl: "Filtrar ficheiros"
+  it: "Filtra i file"
+"panel.search_connections":
+  en: "Filter connections"
+  es: "Filtrar conexiones"
+  gl: "Filtrar conexións"
+  it: "Filtra le connessioni"
+"panel.search_threads":
+  en: "Filter threads"
+  es: "Filtrar hilos"
+  gl: "Filtrar fíos"
+  it: "Filtra i thread"
+"panel.search_environment":
+  en: "Filter variables"
+  es: "Filtrar variables"
+  gl: "Filtrar variables"
+  it: "Filtra le variabili"
+"panel.program":
+  en: "Program"
+  es: "Programa"
+  gl: "Programa"
+  it: "Programma"
+"panel.command":
+  en: "Command"
+  es: "Orden"
+  gl: "Orde"
+  it: "Comando"
+"panel.folder":
+  en: "Folder"
+  es: "Carpeta"
+  gl: "Cartafol"
+  it: "Cartella"
+"panel.service":
+  en: "Service"
+  es: "Servicio"
+  gl: "Servizo"
+  it: "Servizio"
+"panel.opened_by":
+  en: "Opened by"
+  es: "Lo abrió"
+  gl: "Abriuno"
+  it: "Aperto da"
+"panel.opened":
+  en: "It opened"
+  es: "Abrió"
+  gl: "Abriu"
+  it: "Ha aperto"
+"panel.processes.one":
+  en: "%{count} process"
+  es: "%{count} proceso"
+  gl: "%{count} proceso"
+  it: "%{count} processo"
+"panel.processes.other":
+  en: "%{count} processes"
+  es: "%{count} procesos"
+  gl: "%{count} procesos"
+  it: "%{count} processi"
+"panel.memory_peak":
+  en: "%{now}, %{peak} at most"
+  es: "%{now}, máximo %{peak}"
+  gl: "%{now}, máximo %{peak}"
+  it: "%{now}, massimo %{peak}"
+"panel.disk_total":
+  en: "%{read} read, %{written} written"
+  es: "leídos %{read}, escritos %{written}"
+  gl: "lidos %{read}, escritos %{written}"
+  it: "letti %{read}, scritti %{written}"
+"panel.cpu_time":
+  en: "CPU time"
+  es: "Tiempo de CPU"
+  gl: "Tempo de CPU"
+  it: "Tempo di CPU"
+"panel.file":
+  en: "File"
+  es: "Archivo"
+  gl: "Ficheiro"
+  it: "File"
+"panel.used_for":
+  en: "Use"
+  es: "Uso"
+  gl: "Uso"
+  it: "Uso"
+"panel.write":
+  en: "writing"
+  es: "escritura"
+  gl: "escritura"
+  it: "scrittura"
+"panel.read":
+  en: "reading"
+  es: "lectura"
+  gl: "lectura"
+  it: "lettura"
+"panel.is_program":
+  en: "program"
+  es: "programa"
+  gl: "programa"
+  it: "programma"
+"panel.library":
+  en: "library"
+  es: "biblioteca"
+  gl: "biblioteca"
+  it: "libreria"
+"panel.deleted":
+  en: "deleted"
+  es: "borrado"
+  gl: "borrado"
+  it: "eliminato"
+"panel.size":
+  en: "Size"
+  es: "Tamaño"
+  gl: "Tamaño"
+  it: "Dimensione"
+"panel.thread":
+  en: "Thread"
+  es: "Hilo"
+  gl: "Fío"
+  it: "Thread"
+"panel.works":
+  en: "works"
+  es: "trabaja"
+  gl: "traballa"
+  it: "lavora"
+"panel.waits":
+  en: "waits"
+  es: "espera"
+  gl: "agarda"
+  it: "attende"
+"panel.waits_disk":
+  en: "waits for the disk"
+  es: "espera al disco"
+  gl: "agarda polo disco"
+  it: "attende il disco"
+"panel.variable":
+  en: "Variable"
+  es: "Variable"
+  gl: "Variable"
+  it: "Variabile"
+"panel.value":
+  en: "Value"
+  es: "Valor"
+  gl: "Valor"
+  it: "Valore"
+"panel.private":
+  en: "It is a process of %{user}: only the administrator can see this."
+  es: "Es un proceso de %{user}: solo el administrador puede ver esto."
+  gl: "É un proceso de %{user}: só o administrador pode ver isto."
+  it: "È un processo di %{user}: solo l'amministratore può vederlo."
+"panel.private_unknown":
+  en: "Only the administrator can see this."
+  es: "Solo el administrador puede ver esto."
+  gl: "Só o administrador pode ver isto."
+  it: "Solo l'amministratore può vederlo."
+"panel.no_connections":
+  en: "This process has no connections"
+  es: "Este proceso no tiene conexiones"
+  gl: "Este proceso non ten conexións"
+  it: "Questo processo non ha connessioni"
+"panel.nothing":
+  en: "There is nothing to show"
+  es: "No hay nada que mostrar"
+  gl: "Non hai nada que amosar"
+  it: "Non c'è niente da mostrare"
+"panel.none_match":
+  en: "Nothing matches the filter"
+  es: "Nada coincide con el filtro"
+  gl: "Nada coincide co filtro"
+  it: "Niente corrisponde al filtro"

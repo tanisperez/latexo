@@ -178,7 +178,7 @@ fn owner(folder: &Path, proc: &Path) -> Option<Owner> {
 }
 
 /// The name of a service from the one of its group: `sshd@3.service` is `sshd`.
-fn service(group: &str) -> Option<&str> {
+pub fn service(group: &str) -> Option<&str> {
     let name = group.strip_suffix(".service")?;
     Some(name.split_once('@').map_or(name, |(name, _)| name))
 }

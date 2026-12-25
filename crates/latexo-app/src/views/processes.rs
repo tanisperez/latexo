@@ -8,6 +8,7 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::scroll::Scrollbar;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -22,7 +23,7 @@ use crate::state::format;
 use crate::state::lane::Lane;
 use crate::state::settings::ChartStyle;
 use crate::theme::metrics::{
-    MEMORY_BAR_HEIGHT, PROCESS_INDENT, RADIUS_MD, RADIUS_XS, SPARK_HEIGHT,
+    MEMORY_BAR_HEIGHT, PROCESS_INDENT, RADIUS_MD, RADIUS_XS, SPARK_HEIGHT, TEXT_CHIP,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
@@ -150,6 +151,7 @@ impl AppView {
             && !sample.processes.iter().any(|p| p.pid == selected.pid)
         {
             self.selected = None;
+            self.panel.clear();
         }
     }
 
@@ -185,6 +187,13 @@ impl AppView {
             return empty_line(t!("common.reading"), &palette).into_any_element();
         }
         let count = self.table.rows.len();
+        let nothing = match &self.file_filter {
+            Some(filter) if filter.users.is_none() => t!("common.reading"),
+            Some(filter) if filter.users.as_ref().is_some_and(|users| users.is_empty()) => {
+                t!("files.nobody")
+            }
+            _ => t!("processes.none_match"),
+        };
         let list = uniform_list(
             "process-rows",
             count,
@@ -210,9 +219,7 @@ impl AppView {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .when(count == 0, |area| {
-                        area.child(empty_line(t!("processes.none_match"), &palette))
-                    })
+                    .when(count == 0, |area| area.child(empty_line(nothing, &palette)))
                     .child(list)
                     .child(Scrollbar::vertical(&self.process_scroll)),
             )
@@ -274,10 +281,12 @@ impl AppView {
                     })),
             )
             .child(div().flex_1())
+            .children(self.file_chip(palette, cx))
             .when(KNOWS_FILE_USERS, |bar| {
                 bar.child(
                     h_flex()
-                        .id("process-file-users")
+                        .id("process-file-filter")
+                        .flex_none()
                         .h(px(28.0))
                         .px(px(10.0))
                         .gap(px(7.0))
@@ -288,8 +297,11 @@ impl AppView {
                         .text_color(palette.fg_muted)
                         .hover(move |style| style.bg(hover))
                         .active(move |style| style.bg(pressed))
-                        .child(Icon::new(IconName::File).with_size(px(14.0)))
-                        .child(t!("files.who").into_owned())
+                        .child(Icon::new(IconName::FileSearch).with_size(px(14.0)))
+                        .child(t!("files.filter").into_owned())
+                        .tooltip(|window, cx| {
+                            Tooltip::new(t!("files.or_drop").into_owned()).build(window, cx)
+                        })
                         .on_click(cx.listener(|view, _, window, cx| view.pick_file(window, cx))),
                 )
             })
@@ -330,7 +342,7 @@ impl AppView {
             }))
             .on_click(cx.listener(move |view, _, window, cx| {
                 match view.selected.is_some_and(|selected| selected.is(&chosen)) {
-                    true => view.selected = None,
+                    true => view.deselect(cx),
                     false => view.select(&chosen, cx),
                 }
                 view.focus_window(window, cx);
@@ -473,6 +485,13 @@ impl AppView {
                         .child(row.members.len().to_string()),
                 )
             })
+            .children(self.file_use(row).map(|text| {
+                div()
+                    .flex_none()
+                    .text_size(px(TEXT_CHIP))
+                    .text_color(palette.fg_muted)
+                    .child(text)
+            }))
             .children(mark.map(|text| {
                 div()
                     .flex_none()
@@ -509,7 +528,11 @@ impl AppView {
 }
 
 /// A line with its area, for a row.
-fn small_plot(first: Vec<latexo_core::trace::Run>, color: Hsla, palette: &Palette) -> Plot {
+pub(super) fn small_plot(
+    first: Vec<latexo_core::trace::Run>,
+    color: Hsla,
+    palette: &Palette,
+) -> Plot {
     Plot {
         first,
         second: Vec::new(),

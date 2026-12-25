@@ -15,6 +15,7 @@ use serde::Serialize;
 use telaio_ui::ColorTheme;
 
 use super::lane::Lane;
+use crate::theme::metrics::{PANEL_HEIGHT, PANEL_MIN_HEIGHT};
 
 pub use telaio_app::language::LanguageChoice;
 pub use telaio_app::logging::LogLevel;
@@ -290,6 +291,8 @@ pub struct Settings {
     pub check_updates: bool,
     /// The log level.
     pub log_level: LogLevel,
+    /// The height of the panel of the selected process.
+    pub process_panel_height: f32,
     /// The priority some programs get every time they open, by the name of their process.
     pub priorities: Priorities,
 }
@@ -317,6 +320,7 @@ impl Default for Settings {
             tray_icon: true,
             check_updates: true,
             log_level: LogLevel::default(),
+            process_panel_height: PANEL_HEIGHT,
             priorities: Priorities::new(),
         }
     }
@@ -532,6 +536,11 @@ fn parse_settings(content: &str) -> Settings {
     if let Some(value) = text("log_level").and_then(LogLevel::parse) {
         settings.log_level = value;
     }
+    if let Some(value) = table.get("process_panel_height").and_then(as_f32)
+        && value >= PANEL_MIN_HEIGHT
+    {
+        settings.process_panel_height = value;
+    }
     if let Some(priorities) = table.get("priorities").and_then(toml::Value::as_table) {
         settings.priorities = priorities
             .iter()
@@ -592,6 +601,7 @@ mod tests {
             tray_icon: false,
             check_updates: false,
             log_level: LogLevel::Debug,
+            process_panel_height: 412.0,
             priorities: Priorities::from([("rustc".to_string(), Priority::Low)]),
         };
         write_settings(dir.path(), &settings);
@@ -601,12 +611,13 @@ mod tests {
     #[test]
     fn each_field_falls_back_on_its_own() {
         let settings = parse_settings(
-            "theme = \"purple\"\ninterval = \"5s\"\nenergy_price = 99.0\ncurrency = \"\"\n",
+            "theme = \"purple\"\ninterval = \"5s\"\nenergy_price = 99.0\nprocess_panel_height = 3\ncurrency = \"\"\n",
         );
         assert_eq!(settings.theme, ThemeChoice::System);
         assert_eq!(settings.interval, Interval::FiveSeconds);
         assert_eq!(settings.energy_price, 0.16);
         assert_eq!(settings.currency, "€");
+        assert_eq!(settings.process_panel_height, PANEL_HEIGHT);
     }
 
     #[test]

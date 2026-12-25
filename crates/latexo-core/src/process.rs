@@ -171,6 +171,8 @@ pub struct ProcessQuery {
     pub hide_system: bool,
     /// The search text: part of the name, or the start of the PID.
     pub search: String,
+    /// Only these processes, by PID: the ones that use a file.
+    pub only: Option<HashSet<u32>>,
     /// The rows opened (applications) or closed (tree) by the user, by PID.
     pub toggled: HashSet<u32>,
 }
@@ -196,6 +198,13 @@ impl ProcessQuery {
 
     /// Whether the search finds `process`.
     fn finds(&self, process: &ProcessInfo) -> bool {
+        if self
+            .only
+            .as_ref()
+            .is_some_and(|only| !only.contains(&process.pid))
+        {
+            return false;
+        }
         let search = self.search.trim();
         let digits = !search.is_empty() && search.chars().all(|c| c.is_ascii_digit());
         search.is_empty()
@@ -471,6 +480,25 @@ mod tests {
             ..list("web")
         };
         assert_eq!(names(&query.rows(&processes, 1)), [("Web Content", 0)]);
+    }
+
+    #[test]
+    fn only_the_wanted_processes_show_in_any_view() {
+        let processes = [
+            process(10, 1, "app", 0.0),
+            process(11, 10, "helper", 0.0),
+            process(20, 1, "other", 0.0),
+        ];
+        let mut query = ProcessQuery {
+            only: Some(HashSet::from([11, 99])),
+            ..ProcessQuery::default()
+        };
+        for view in ProcessView::ALL {
+            query.view = view;
+            assert_eq!(names(&query.rows(&processes, 1)), [("helper", 0)]);
+        }
+        query.only = Some(HashSet::new());
+        assert!(query.rows(&processes, 1).is_empty());
     }
 
     #[test]

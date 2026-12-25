@@ -14,8 +14,8 @@ sysinfo = { workspace = true, features = ["gpu"] }
 log = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# The priority of a process and who opened a socket; the version gpui already builds.
-rustix = { version = "1.1", features = ["net", "process"] }
+# The priority of a process, the clock of its threads and who opened a socket; the version gpui already builds.
+rustix = { version = "1.1", features = ["net", "param", "process"] }
 
 # The battery on Windows (charge, power, plugged in); Linux reads /sys itself.
 [target.'cfg(windows)'.dependencies]

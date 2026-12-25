@@ -10,10 +10,12 @@
 pub mod busiest;
 pub mod connections;
 pub mod energy;
+pub mod environment;
 pub mod history;
 pub mod minutes;
 pub mod process;
 pub mod sample;
+pub mod threads;
 pub mod trace;
 pub mod tracks;
 pub mod units;

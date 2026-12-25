@@ -3,12 +3,14 @@
 mod chart;
 mod connections;
 mod dashboard;
-mod file_users;
+mod file_filter;
 mod flyout;
 mod lanes;
 mod logo;
 mod open_lane;
 mod palette;
+mod panel_state;
+mod panel_tables;
 mod pill;
 mod process_panel;
 mod processes;

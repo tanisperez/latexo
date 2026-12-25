@@ -103,15 +103,22 @@ pub const TABLE_BAR_HEIGHT: f32 = 46.0;
 pub const NETWORK_LANE_HEIGHT: f32 = 92.0;
 pub const CONNECTION_BAR_HEIGHT: f32 = 52.0;
 pub const STATE_DOT: f32 = 7.0;
-/// Height of a process in the dialog of who uses a file.
-pub const FILE_USER_HEIGHT: f32 = 44.0;
-/// The Processes view: the indent of a row under another, a small chart, a memory bar,
-/// and the panel of the selected process.
+/// The widest the filter by file gets in the bar over the table.
+pub const FILTER_MAX_WIDTH: f32 = 420.0;
+/// The Processes view: the indent of a row under another, a small chart and a memory bar.
 pub const PROCESS_INDENT: f32 = 18.0;
 pub const SPARK_HEIGHT: f32 = 22.0;
 pub const MEMORY_BAR_HEIGHT: f32 = 6.0;
-pub const PROCESS_PANEL_HEIGHT: f32 = 156.0;
-pub const PROCESS_INFO_WIDTH: f32 = 310.0;
+/// The panel of the selected process: its height until it is changed, the least it gets and the
+/// most, as a share of the view; its header, its tabs, their search box and the names of its facts.
+pub const PANEL_HEIGHT: f32 = 300.0;
+pub const PANEL_MIN_HEIGHT: f32 = 170.0;
+pub const PANEL_MAX_SHARE: f32 = 0.75;
+pub const PANEL_HEADER_HEIGHT: f32 = 46.0;
+pub const PANEL_TABS_HEIGHT: f32 = 32.0;
+pub const PANEL_SEARCH_WIDTH: f32 = 210.0;
+pub const PANEL_SEARCH_HEIGHT: f32 = 24.0;
+pub const FACT_NAME_WIDTH: f32 = 112.0;
 /// Settings: the height of a lane in its list, of the drawing of a style, and the width of a list
 /// box.
 pub const LANE_ROW_HEIGHT: f32 = 39.0;

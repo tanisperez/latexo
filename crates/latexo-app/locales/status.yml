@@ -40,6 +40,16 @@ _version: 2
   es: "%{found} de %{total} procesos, porcentajes sobre toda la CPU"
   gl: "%{found} de %{total} procesos, porcentaxes sobre toda a CPU"
   it: "%{found} di %{total} processi, percentuali su tutta la CPU"
+"status.file_users":
+  en: "Processes using this file: %{found} of %{total}"
+  es: "Procesos que usan este archivo: %{found} de %{total}"
+  gl: "Procesos que usan este ficheiro: %{found} de %{total}"
+  it: "Processi che usano questo file: %{found} di %{total}"
+"status.folder_users":
+  en: "Processes using this folder: %{found} of %{total}"
+  es: "Procesos que usan esta carpeta: %{found} de %{total}"
+  gl: "Procesos que usan este cartafol: %{found} de %{total}"
+  it: "Processi che usano questa cartella: %{found} di %{total}"
 "status.connections":
   en: "Read every 2 s while this view shows"
   es: "Se leen cada 2 s mientras se ve esta pantalla"

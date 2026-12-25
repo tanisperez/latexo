@@ -69,7 +69,10 @@ What can be done to the machine or asked about it:
 | `control`: priority | `setpriority`, only root can raise it | PowerShell |
 | `control`: programs that do not respond | none, only the compositor knows | `tasklist` |
 | `connections`: ports and their process | `/proc/net` and `/proc/<pid>/fd`; for other users, the control group of the socket (`sock_diag`, in `sockets`) | `netstat -ano` |
-| `files`: who uses a file | `/proc/<pid>` (`fd`, `maps`, `cwd`) | none without `unsafe` |
+| `control`: details, environment | sysinfo, the control group (service) and `VmHWM` (peak memory) | sysinfo, without service and peak |
+| `files`: who uses a file | `/proc/<pid>` (`fd`, `exe`, `cwd`) | none without `unsafe` |
+| `files`: what a process uses | `/proc/<pid>` (`fd`, `fdinfo`, `exe`, `maps`) | none without `unsafe` |
+| `threads`: its threads | `/proc/<pid>/task/<tid>/stat` | none without `unsafe` |
 
 The `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.
 
@@ -93,8 +96,11 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
 - `views/lanes.rs`, `views/open_lane.rs`: what every chart shares (the pointer, the selection, the
   scales), and the lanes with one open and its parts.
 - `views/chart.rs`: one chart, painted with a `canvas` in four styles.
-- `views/processes.rs`, `views/process_panel.rs`, `views/connections.rs`, `views/file_users.rs`:
-  the other views. The tables are `uniform_list`s: only the visible rows exist.
+- `views/processes.rs`, `views/connections.rs`: the other views. The tables are `uniform_list`s:
+  only the visible rows exist.
+- `views/file_filter.rs`: the processes that use a file, and the notice while one is dragged.
+- `views/process_panel.rs`, `views/panel_state.rs`, `views/panel_tables.rs`: the panel of the
+  selected process: its header and summary, what it knows and when it is read, and its tables.
 - `views/settings.rs`: the Settings modal. `views/palette.rs`: the search of `Ctrl+K`.
 - `views/tray.rs`, `views/tray_icon.rs`, `views/flyout.rs`, `views/pill.rs`: the tray icon with its
   menu, its picture, its flyout, and the pill.

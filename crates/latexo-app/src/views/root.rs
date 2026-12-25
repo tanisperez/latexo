@@ -1,6 +1,7 @@
 //! The window: the title bar, the view shown and the status bar. It owns the settings and the
 //! [`Monitor`], and runs the sampling task.
 
+use std::path::PathBuf;
 use std::time::Instant;
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -9,7 +10,6 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use latexo_core::process::ProcessQuery;
 use latexo_core::{Range, Sample};
-use latexo_sensors::control::Details;
 use latexo_sensors::files::KNOWS_FILE_USERS;
 use rust_i18n::t;
 use telaio_app::window::WindowCorners as _;
@@ -23,7 +23,9 @@ use crate::theme::PaletteExt;
 use crate::theme::metrics::TEXT_BASE;
 
 use super::connections::ConnectionsState;
+use super::file_filter::FileFilter;
 use super::lanes::LanesState;
+use super::panel_state::PanelState;
 use super::processes::{ProcessRows, Selected};
 use super::settings::SettingsPage;
 use super::tray_icon::TrayPicture;
@@ -44,8 +46,12 @@ pub struct AppView {
     pub(super) table: ProcessRows,
     /// The selected process or application.
     pub(super) selected: Option<Selected>,
-    /// What the list does not know about it.
-    pub(super) details: Option<Details>,
+    /// The panel of the selected process.
+    pub(super) panel: PanelState,
+    /// The file the process table is filtered by.
+    pub(super) file_filter: Option<FileFilter>,
+    /// The file dragged over the window.
+    pub(super) dropping: Option<PathBuf>,
     /// The programs that do not answer, and when they were asked for.
     pub(super) frozen: Vec<u32>,
     pub(super) frozen_read: Option<Instant>,
@@ -111,6 +117,12 @@ impl AppView {
                 view.change_connections(cx, |query| query.search = text);
             }
         });
+        let in_panel = cx.new(|cx| InputState::new(window, cx));
+        let panel_subscription = cx.subscribe(&in_panel, |_, _, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
         let keep_minutes = settings.history_keep.minutes();
         let keep_processes = settings.keep_processes;
         let updater = Self::new_updater(settings.check_updates, cx);
@@ -122,7 +134,9 @@ impl AppView {
             query: ProcessQuery::default(),
             table: ProcessRows::default(),
             selected: None,
-            details: None,
+            panel: PanelState::new(in_panel),
+            file_filter: None,
+            dropping: None,
             frozen: Vec::new(),
             frozen_read: None,
             search,
@@ -138,7 +152,7 @@ impl AppView {
             focus_handle: cx.focus_handle(),
             sampling,
             _samples: Task::ready(()),
-            _subscriptions: vec![subscription, ports_subscription],
+            _subscriptions: vec![subscription, ports_subscription, panel_subscription],
         };
         view.open_lane(crate::state::nav::startup_lane(), cx);
         view.read_connections(cx);
@@ -221,6 +235,8 @@ impl AppView {
             if self.screen == Screen::Processes {
                 self.check_frozen(cx);
                 self.refresh_rows();
+                self.refresh_file_users(cx);
+                self.read_panel(cx);
             }
         }
         self.draw_tray();
@@ -252,6 +268,10 @@ impl AppView {
         });
         self.connections.search.update(cx, |search, cx| {
             search.set_placeholder(t!("search.connections"), window, cx)
+        });
+        let in_panel = self.panel.tab.search();
+        self.panel.search.update(cx, |search, cx| {
+            search.set_placeholder(in_panel, window, cx)
         });
         crate::theme::apply(cx, &self.settings);
         telaio_ui::ThemeChoice::from(self.settings.theme).apply(Some(window), cx);
@@ -330,6 +350,7 @@ impl Render for AppView {
             Screen::Connections => self.render_connections(window, cx),
         };
         v_flex()
+            .relative()
             .size_full()
             .track_focus(&self.focus_handle)
             .key_context(if self.screen == Screen::Processes {
@@ -376,8 +397,12 @@ impl Render for AppView {
             )
             .on_action(cx.listener(|view, _: &crate::actions::Back, _, cx| {
                 if view.screen == Screen::Processes {
-                    view.selected = None;
-                    cx.notify();
+                    // First the panel, then the filter by file.
+                    if view.selected.is_some() {
+                        view.deselect(cx);
+                    } else {
+                        view.clear_file_filter(cx);
+                    }
                 } else if view.screen == Screen::Connections {
                     view.deselect_connection(cx);
                 } else if view.lanes.clear_selection() {
@@ -388,11 +413,18 @@ impl Render for AppView {
             }))
             // A file dropped anywhere shows who uses it.
             .when(KNOWS_FILE_USERS, |root| {
-                root.on_drop(|paths: &ExternalPaths, window, cx| {
+                root.on_drag_move(cx.listener(
+                    |view, event: &DragMoveEvent<ExternalPaths>, _, cx| {
+                        let path = event.drag(cx).paths().first().cloned();
+                        view.drag_file(path.as_deref(), cx);
+                    },
+                ))
+                .on_drop(cx.listener(|view, paths: &ExternalPaths, _, cx| {
+                    view.drag_file(None, cx);
                     if let Some(path) = paths.paths().first() {
-                        super::file_users::show_file_users(path.clone(), window, cx);
+                        view.filter_by_file(path.clone(), cx);
                     }
-                })
+                }))
             })
             .bg(palette.bg)
             .window_corners(window, cx)
@@ -401,6 +433,7 @@ impl Render for AppView {
             .child(self.render_title_bar(window, cx))
             .child(div().flex_1().min_h_0().w_full().child(content))
             .child(self.render_status_bar(window, cx))
+            .children(self.drop_notice(cx))
     }
 }
 

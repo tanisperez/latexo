@@ -157,7 +157,7 @@ impl AppView {
         );
         if KNOWS_FILE_USERS {
             actions.add(
-                t!("files.who").into_owned(),
+                t!("files.filter").into_owned(),
                 IconName::FileSearch,
                 None,
                 Choice::Run(|view, window, cx| view.pick_file(window, cx)),
