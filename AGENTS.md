@@ -35,8 +35,7 @@ Expo/React Native conventions here.
   workflow job; where the shared rules mention macOS, skip it.
 - License: Apache-2.0, as Postino.
 - Stack: Rust (edition 2024, stable toolchain) + `gpui-kit` 1.0.0 + telaio (`telaio-ui`,
-  `telaio-app`, `telaio-update`) pinned to one tag in `[workspace.dependencies]` (`v0.58.0`
-  today). `cargo tree -d --depth 0 | grep gpui` must stay empty.
+  `telaio-app`, `telaio-update`) pinned to one tag in `[workspace.dependencies]`. `cargo tree -d --depth 0 | grep gpui` must stay empty.
 - **Readings: `sysinfo` 0.40** (CPU, memory, disks, networks, processes, temperature sensors and
   GPUs through NVML, Vulkan and the Windows performance counters), plus Linux `/sys` readers of
   our own for what sysinfo lacks: fans (`hwmon`), the battery (`power_supply`), the processor
