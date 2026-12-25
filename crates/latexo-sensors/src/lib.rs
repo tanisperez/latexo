@@ -433,6 +433,7 @@ impl Sampler {
                     .copied()
                     .flatten()
                     .and_then(|id| core_temps.get(&id).copied()),
+                core_id: self.core_ids.get(index).copied().flatten(),
             })
             .collect();
         CpuSample {

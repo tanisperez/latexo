@@ -89,7 +89,9 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
   else. After three samples without a frame the window is out of sight, and the machine is read
   every 5 seconds.
 - `views/title_bar.rs`, `views/status_bar.rs`: the views, the search, the ranges and the state.
-- `views/lanes.rs`, `views/open_lane.rs`: the charts, and the lane that is open with its parts.
+- `views/dashboard.rs`: the Charts view, with the cores, the memory and the programs.
+- `views/lanes.rs`, `views/open_lane.rs`: what every chart shares (the pointer, the selection, the
+  scales), and the lanes with one open and its parts.
 - `views/chart.rs`: one chart, painted with a `canvas` in four styles.
 - `views/processes.rs`, `views/process_panel.rs`, `views/connections.rs`, `views/file_users.rs`:
   the other views. The tables are `uniform_list`s: only the visible rows exist.

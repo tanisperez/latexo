@@ -180,3 +180,13 @@ _version: 2
   es: "Más activos en el tramo"
   gl: "Máis activos no tramo"
   it: "Più attivi nel tratto"
+"charts.hottest":
+  en: "core %{core}, the hottest"
+  es: "núcleo %{core}, el más caliente"
+  gl: "núcleo %{core}, o máis quente"
+  it: "core %{core}, il più caldo"
+"charts.memory_share":
+  en: "%{share} of %{total}"
+  es: "%{share} de %{total}"
+  gl: "%{share} de %{total}"
+  it: "%{share} di %{total}"

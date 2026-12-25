@@ -12,7 +12,7 @@ only adds what is specific to Latexo, and wins where the two differ.
 
 Latexo ("heartbeat" in Galician) is a native system monitor for **Linux and Windows**, written in
 Rust with `gpui` (through `gpui-kit`) and telaio. It draws the CPU, memory, GPU, disks, network,
-temperatures and energy as lanes on one ruler of time, and has views for the processes and the
+temperatures and energy over the same stretch of time, and has views for the processes and the
 connections. Postino (`~/dev/postino`) is the reference implementation and ted
 (`~/dev/ted`) and Hórreo (`~/dev/horreo`) the closest siblings: copy their skeleton, conventions and
 patterns, and rename.
@@ -50,6 +50,12 @@ Expo/React Native conventions here.
 - **No side bar and no cards.** The views are in the title bar: Charts, Processes and
   Connections. The interface uses telaio's Blue Moon by default; the colors of the charts belong to the
   data and no theme changes them.
+- **The Charts view is a dashboard** (design A, "Como btop", chosen on 2026-12-25): the CPU with each
+  physical core and its temperature, the memory, then the GPU and the disk small, and the most
+  active programs. The network, the temperature and the energy are hidden by default. An open
+  resource is still shown as lanes. The heat map of the temperature of the cores (proposal B, in the
+  page "Guardado para más adelante" of the Artifact) is kept for a possible view of its own; its
+  history is already recorded (`SeriesKey::CoreTemperature`).
 - **What is not shown is not read** (`state/needs.rs`): a hidden lane costs nothing.
 - Ideas came from Argus (https://github.com/Ray-lea/Argus). It is AGPL-3.0 and Latexo is Apache-2.0:
   **never copy its code**. Services, startup programs, SMART and AI access were left out on purpose.
@@ -132,7 +138,8 @@ latexo-app ──> latexo-sensors ──> latexo-core
     (what has to be read), value formatting in the active language, navigation, autostart, the
     updater gate, locale tests.
   - `theme/`: telaio's themes, `LatexoColors` (the colors of the data) and `metrics`.
-  - `views/`: `root`, `title_bar` and `status_bar`; `lanes`, `open_lane` and `chart` (the charts);
+  - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `lanes`, `open_lane` and
+    `chart` (the charts);
     `processes`, `process_panel`, `connections` and `file_users`; `settings`, `palette`,
     `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).
 

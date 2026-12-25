@@ -2,6 +2,7 @@
 
 mod chart;
 mod connections;
+mod dashboard;
 mod file_users;
 mod flyout;
 mod lanes;

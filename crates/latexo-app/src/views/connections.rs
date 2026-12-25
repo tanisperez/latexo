@@ -176,15 +176,9 @@ impl AppView {
         .track_scroll(&state.scroll)
         .flex_1()
         .min_h_0();
-        let show_lane = self
-            .settings
-            .shown_lanes()
-            .any(|lane| lane == Lane::Network);
         v_flex()
             .size_full()
-            .when(show_lane, |view| {
-                view.child(self.network_lane(window, &palette))
-            })
+            .child(self.network_lane(window, &palette))
             .child(self.connection_bar(&palette, cx))
             .child(self.connection_header(&palette, cx))
             .child(

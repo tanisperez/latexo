@@ -32,6 +32,8 @@ pub struct CoreSample {
     pub frequency_mhz: u64,
     /// Temperature of the physical core it runs on, in °C, when the platform exposes one.
     pub temperature: Option<f32>,
+    /// The id of the physical core it runs on, when the platform tells.
+    pub core_id: Option<u32>,
 }
 
 /// The processor as a whole.
@@ -59,6 +61,22 @@ impl CpuSample {
             .filter(|mhz| *mhz > 0)
             .collect();
         (!known.is_empty()).then(|| known.iter().sum::<u64>() / known.len() as u64)
+    }
+
+    /// The logical processors of each physical core, in the order of the first of each. Without
+    /// the ids, every logical processor counts as a core.
+    pub fn physical_cores(&self) -> Vec<Vec<usize>> {
+        let mut found: Vec<(Option<u32>, Vec<usize>)> = Vec::new();
+        for (index, core) in self.cores.iter().enumerate() {
+            match found
+                .iter_mut()
+                .find(|(id, _)| id.is_some() && *id == core.core_id)
+            {
+                Some((_, threads)) => threads.push(index),
+                None => found.push((core.core_id, vec![index])),
+            }
+        }
+        found.into_iter().map(|(_, threads)| threads).collect()
     }
 
     /// The index and temperature of the hottest processor that reports one.
@@ -416,22 +434,26 @@ mod tests {
                     usage: 0.5,
                     frequency_mhz: 4000,
                     temperature: Some(60.0),
+                    core_id: Some(4),
                 },
                 CoreSample {
                     usage: 0.9,
                     frequency_mhz: 0,
                     temperature: Some(80.0),
+                    core_id: Some(4),
                 },
                 CoreSample {
                     usage: 0.1,
                     frequency_mhz: 2000,
                     temperature: None,
+                    core_id: None,
                 },
             ],
             ..CpuSample::default()
         };
         assert_eq!(cpu.average_frequency_mhz(), Some(3000));
         assert_eq!(cpu.hottest_core(), Some((1, 80.0)));
+        assert_eq!(cpu.physical_cores(), [vec![0, 1], vec![2]]);
         assert_eq!(CpuSample::default().average_frequency_mhz(), None);
     }
 

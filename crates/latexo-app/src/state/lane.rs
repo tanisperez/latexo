@@ -52,13 +52,4 @@ impl Lane {
         let code = code.trim().to_ascii_lowercase();
         Self::ALL.into_iter().find(|lane| lane.code() == code)
     }
-
-    /// The height it takes, next to the others.
-    pub fn weight(self) -> f32 {
-        match self {
-            Lane::Cpu => 1.7,
-            Lane::Memory => 1.2,
-            _ => 1.0,
-        }
-    }
 }

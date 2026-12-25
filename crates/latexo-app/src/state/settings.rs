@@ -266,7 +266,9 @@ pub struct Settings {
     pub slow_when_hidden: bool,
     /// Every lane of the charts, from top to bottom.
     pub lanes: Vec<Lane>,
-    /// The lanes not shown, nor read. Never all of them.
+    /// The lanes not shown, nor read. Never all of them. 0.1.0 wrote `hidden_lanes`, with every
+    /// lane shown by default.
+    #[serde(rename = "hidden_charts")]
     pub hidden_lanes: Vec<Lane>,
     /// How every chart is drawn.
     pub chart_style: ChartStyle,
@@ -304,7 +306,7 @@ impl Default for Settings {
             keep_processes: true,
             slow_when_hidden: true,
             lanes: Lane::ALL.to_vec(),
-            hidden_lanes: Vec::new(),
+            hidden_lanes: vec![Lane::Network, Lane::Temperature, Lane::Energy],
             chart_style: ChartStyle::default(),
             range: RangeChoice::default(),
             temperature_unit: TemperatureChoice::default(),
@@ -506,8 +508,11 @@ fn parse_settings(content: &str) -> Settings {
             settings.lanes.push(lane);
         }
     }
-    for lane in lanes("hidden_lanes") {
-        settings.show_lane(lane, false);
+    if table.contains_key("hidden_charts") {
+        settings.hidden_lanes.clear();
+        for lane in lanes("hidden_charts") {
+            settings.show_lane(lane, false);
+        }
     }
     if let Some(value) = flag("start_at_login") {
         settings.start_at_login = value;
@@ -607,7 +612,7 @@ mod tests {
     #[test]
     fn lanes_keep_their_order_and_one_stays() {
         let settings = parse_settings(
-            "lanes = [\"gpu\", \"nope\", \"cpu\", \"gpu\"]\nhidden_lanes = [\"cpu\"]\n",
+            "lanes = [\"gpu\", \"nope\", \"cpu\", \"gpu\"]\nhidden_charts = [\"cpu\"]\n",
         );
         assert_eq!(settings.lanes[..3], [Lane::Gpu, Lane::Cpu, Lane::Memory]);
         assert_eq!(settings.lanes.len(), Lane::ALL.len());
@@ -619,6 +624,9 @@ mod tests {
         assert_eq!(settings.lanes[..3], [Lane::Memory, Lane::Gpu, Lane::Cpu]);
         settings.move_lane(Lane::Cpu, Lane::Memory);
         assert_eq!(settings.lanes, Lane::ALL);
+        let shown = [Lane::Cpu, Lane::Memory, Lane::Gpu, Lane::Disk];
+        assert_eq!(settings.shown_lanes().collect::<Vec<_>>(), shown);
+        settings.hidden_lanes.clear();
         for lane in Lane::ALL {
             settings.show_lane(lane, false);
         }
@@ -629,7 +637,7 @@ mod tests {
 
     #[test]
     fn the_week_of_0_1_0_becomes_a_day() {
-        let settings = parse_settings("history_keep = \"7d\"\nrange = \"7d\"\n");
+        let settings = parse_settings("history_keep = \"7d\"\nrange = \"7d\"\nhidden_lanes = []\n");
         assert_eq!(settings, Settings::default());
     }
 

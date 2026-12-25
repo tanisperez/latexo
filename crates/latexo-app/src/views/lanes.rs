@@ -1,5 +1,6 @@
-//! The Charts view: one lane per resource, all over the same stretch of time. The pointer reads
-//! every lane at the same moment, and dragging over a stretch shows its averages.
+//! The Charts view: every resource over the same stretch of time, on the dashboard or, with one of
+//! them open, as lanes. The pointer reads every chart at the same moment, and dragging over a
+//! stretch shows its averages.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -20,9 +21,9 @@ use crate::state::lane::Lane;
 use crate::state::readings::{Moment, Readings, highest, lane_series, main_gpu};
 use crate::theme::metrics::{
     CHART_LAST_DOT, CHART_LAST_RING, CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH, LANE_ICON_SIZE,
-    LANE_MARGIN_RIGHT, LANE_SMALL_HEIGHT, LANE_VALUE_SIZE, LANE_VALUE_SIZE_CPU,
-    LANE_VALUE_SIZE_OPEN, NETWORK_LANE_HEIGHT, OPEN_CHART_MIN_HEIGHT, RADIUS_SM, RADIUS_XS,
-    ROW_PADDING, RULER_HEIGHT, TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
+    LANE_MARGIN_RIGHT, LANE_SMALL_HEIGHT, LANE_VALUE_SIZE, LANE_VALUE_SIZE_OPEN,
+    NETWORK_LANE_HEIGHT, OPEN_CHART_MIN_HEIGHT, RADIUS_SM, RADIUS_XS, ROW_PADDING, RULER_HEIGHT,
+    TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
@@ -40,6 +41,8 @@ const MINUTES_EDGE: f64 = 180.0;
 const MIN_DRAG: f32 = 0.008;
 /// From here on, the value under the pointer goes at its left.
 const CHIP_FLIP: f32 = 0.88;
+/// How far from the pointer a point of the line still is the one under it.
+const DOT_REACH: f32 = 0.02;
 /// The narrowest gap with room for its text, as a share of the width.
 const GAP_LABEL_MIN: f32 = 0.1;
 /// The lowest tops of the automatic scales.
@@ -59,16 +62,34 @@ struct End {
 pub struct LanesState {
     /// The moment under the pointer, 0 to 1 over the width.
     hover: Option<f32>,
-    /// Where the drag in progress started.
-    drag: Option<f32>,
+    /// Where the drag in progress started, and the chart it goes over.
+    drag: Option<(f32, Bounds<Pixels>)>,
     /// The stretch of time selected, in the clock of the history shown.
     selection: Option<(f64, f64)>,
     /// The lane open, with its details.
     open: Option<Lane>,
     /// Where the charts stopped, while they are paused.
     paused: Option<End>,
-    /// Where the charts are in the window, measured while painting.
-    area: Rc<Cell<Bounds<Pixels>>>,
+    /// Where the lanes are in the window with one open, measured while painting.
+    area: Area,
+    /// Where the chart of each lane is on the dashboard, in the order of `Lane::ALL`.
+    areas: [Area; Lane::ALL.len()],
+    /// Where the most active programs are.
+    pub(super) programs: Area,
+}
+
+/// A part of the window, measured while painting.
+pub(super) type Area = Rc<Cell<Bounds<Pixels>>>;
+
+/// How a chart is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Look {
+    /// A line of a lane, while another one is open.
+    Thin,
+    /// A whole lane.
+    Lane,
+    /// A block of the dashboard, with its values over it.
+    Block,
 }
 
 impl LanesState {
@@ -88,9 +109,9 @@ impl LanesState {
         self.selection.take().is_some()
     }
 
-    fn fraction(&self, position: Point<Pixels>) -> Option<f32> {
-        let area = self.area.get();
-        (area.size.width > px(0.0)).then(|| (position.x - area.origin.x) / area.size.width)
+    /// Where the chart of a lane is on the dashboard.
+    pub(super) fn area_of(&self, lane: Lane) -> Area {
+        self.areas[lane as usize].clone()
     }
 }
 
@@ -196,7 +217,7 @@ impl AppView {
 
     /// The selection, as it is while it is being dragged.
     fn selection(&self, axis: Axis) -> Option<(f64, f64)> {
-        if let (Some(from), Some(to)) = (self.lanes.drag, self.lanes.hover)
+        if let (Some((from, _)), Some(to)) = (self.lanes.drag, self.lanes.hover)
             && (to - from).abs() >= MIN_DRAG
         {
             return Some((axis.time_at(from.min(to)), axis.time_at(from.max(to))));
@@ -205,7 +226,7 @@ impl AppView {
     }
 
     /// The moment the headers describe: the selection, the pointer or now.
-    fn readings(&self, axis: Axis) -> Option<Readings<'_>> {
+    pub(super) fn readings(&self, axis: Axis) -> Option<Readings<'_>> {
         let history = self.shown_history();
         if let Some((since, until)) = self.selection(axis) {
             let indexes = history.between(since, until);
@@ -248,7 +269,32 @@ impl AppView {
             .collect()
     }
 
+    /// The chart at a place of the window: the whole width of the lanes, or a block.
+    fn chart_at(&self, position: Point<Pixels>) -> Option<Bounds<Pixels>> {
+        if self.lanes.open.is_some() {
+            let area = self.lanes.area.get();
+            return (area.size.width > px(0.0)).then_some(area);
+        }
+        self.shown_lanes(self.axis())
+            .into_iter()
+            .map(|lane| self.lanes.areas[lane as usize].get())
+            .find(|area| area.contains(&position))
+    }
+
     pub(super) fn render_charts(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        match self.lanes.open {
+            Some(open) => self.render_lanes(open, window, cx).into_any_element(),
+            None => self.render_dashboard(window, cx).into_any_element(),
+        }
+    }
+
+    /// The lanes, with one open and the others as lines.
+    fn render_lanes(
+        &self,
+        open: Lane,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let palette = cx.palette();
         let axis = self.axis();
         let lanes = self.shown_lanes(axis);
@@ -262,29 +308,17 @@ impl AppView {
                 window - LANE_HEADER_WIDTH - LANE_MARGIN_RIGHT
             }
         };
-        let area = self.lanes.area.clone();
-        let selection = self.selection(axis);
         let body = v_flex()
             .id("lanes")
             .relative()
             .flex_1()
             .min_h_0()
             // The lines of the ruler, under the charts, and where the charts are.
-            .child(
-                overlay()
-                    .child(
-                        canvas(move |bounds, _, _| area.set(bounds), |_, _, _, _| ())
-                            .absolute()
-                            .size_full(),
-                    )
-                    .children(marks(self.range()).into_iter().filter_map(|(at, _)| {
-                        (at > 0.0 && at < 1.0)
-                            .then(|| vertical(at).w(px(1.0)).bg(palette.border.opacity(0.7)))
-                    })),
-            )
+            .child(self.ruler_lines(self.lanes.area.clone(), LANE_HEADER_WIDTH, &palette))
             .children(lanes.iter().enumerate().map(|(index, lane)| {
                 self.lane(
                     *lane,
+                    *lane == open,
                     index == 0,
                     axis,
                     readings.as_ref(),
@@ -294,35 +328,73 @@ impl AppView {
                 )
             }))
             // The pointer and the selection, over every lane.
+            .child(self.pointer(axis, LANE_HEADER_WIDTH, &palette));
+        v_flex()
+            .size_full()
+            .child(self.ruler(axis, &palette))
+            .child(self.follow_pointer(body, cx))
+    }
+
+    /// The lines of the ruler under the charts, from `left` on, and where they are.
+    pub(super) fn ruler_lines(
+        &self,
+        area: Area,
+        left: f32,
+        palette: &Palette,
+    ) -> impl IntoElement + use<> {
+        overlay(left)
             .child(
-                overlay()
-                    .when_some(selection, |overlay, (since, until)| {
-                        let (from, to) = (axis.fraction(since), axis.fraction(until));
-                        let edge = palette.accent_text.opacity(0.6);
-                        overlay.child(
-                            vertical(from)
-                                .w(relative(to - from))
-                                .bg(palette.accent.opacity(0.14))
-                                .border_x_1()
-                                .border_color(edge),
-                        )
-                    })
-                    .when_some(self.lanes.hover, |overlay, at| {
-                        overlay.child(vertical(at).w(px(1.0)).bg(palette.fg.opacity(0.4)))
-                    }),
+                canvas(move |bounds, _, _| area.set(bounds), |_, _, _, _| ())
+                    .absolute()
+                    .size_full(),
             )
+            .children(marks(self.range()).into_iter().filter_map(|(at, _)| {
+                (at > 0.0 && at < 1.0)
+                    .then(|| vertical(at).w(px(1.0)).bg(palette.border.opacity(0.7)))
+            }))
+    }
+
+    /// The pointer and the selection over the charts, from `left` on.
+    pub(super) fn pointer(
+        &self,
+        axis: Axis,
+        left: f32,
+        palette: &Palette,
+    ) -> impl IntoElement + use<> {
+        overlay(left)
+            .when_some(self.selection(axis), |overlay, (since, until)| {
+                let (from, to) = (axis.fraction(since), axis.fraction(until));
+                let edge = palette.accent_text.opacity(0.6);
+                overlay.overflow_hidden().child(
+                    vertical(from)
+                        .w(relative(to - from))
+                        .bg(palette.accent.opacity(0.14))
+                        .border_x_1()
+                        .border_color(edge),
+                )
+            })
+            .when_some(self.lanes.hover, |overlay, at| {
+                overlay.child(vertical(at).w(px(1.0)).bg(palette.fg.opacity(0.4)))
+            })
+    }
+
+    /// Makes `charts` read the moment under the pointer and select what is dragged over.
+    pub(super) fn follow_pointer(
+        &self,
+        charts: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        charts
             .on_mouse_move(cx.listener(|view, event: &MouseMoveEvent, _, cx| {
-                let Some(at) = view.lanes.fraction(event.position) else {
-                    return;
-                };
-                let dragging = view.lanes.drag.is_some() && event.dragging();
                 if !event.dragging() {
                     view.lanes.drag = None;
                 }
-                let hover = if dragging {
-                    Some(at.clamp(0.0, 1.0))
-                } else {
-                    Some(at).filter(|at| (0.0..=1.0).contains(at))
+                let hover = match view.lanes.drag {
+                    Some((_, area)) => Some(fraction(area, event.position).clamp(0.0, 1.0)),
+                    None => view
+                        .chart_at(event.position)
+                        .map(|area| fraction(area, event.position))
+                        .filter(|at| (0.0..=1.0).contains(at)),
                 };
                 if view.lanes.hover != hover {
                     view.lanes.hover = hover;
@@ -338,9 +410,9 @@ impl AppView {
                 MouseButton::Left,
                 cx.listener(|view, event: &MouseDownEvent, _, _| {
                     view.lanes.drag = view
-                        .lanes
-                        .fraction(event.position)
-                        .filter(|at| (0.0..=1.0).contains(at));
+                        .chart_at(event.position)
+                        .map(|area| (fraction(area, event.position), area))
+                        .filter(|(at, _)| (0.0..=1.0).contains(at));
                 }),
             )
             .on_mouse_up(
@@ -353,15 +425,7 @@ impl AppView {
                     view.end_drag(cx);
                     view.lanes.hover = None;
                 }),
-            );
-        v_flex()
-            .size_full()
-            .child(self.ruler(axis, &palette))
-            .child(body)
-            .when(self.lanes.open.is_none(), |view| {
-                view.children(self.busiest_row(None, axis, &palette, cx))
-            })
-            .into_any_element()
+            )
     }
 
     /// Keeps the stretch dragged over; a click without moving forgets the one there was.
@@ -370,7 +434,7 @@ impl AppView {
             let axis = self.axis();
             let (from, to) = (self.lanes.drag.take(), self.lanes.hover);
             self.lanes.selection = match (from, to) {
-                (Some(from), Some(to)) if (to - from).abs() >= MIN_DRAG => {
+                (Some((from, _)), Some(to)) if (to - from).abs() >= MIN_DRAG => {
                     Some((axis.time_at(from.min(to)), axis.time_at(from.max(to))))
                 }
                 _ => None,
@@ -379,8 +443,24 @@ impl AppView {
         }
     }
 
+    /// Whether the values are the ones of now, not of the pointer, a selection or a pause.
+    pub(super) fn reads_now(&self, axis: Axis) -> bool {
+        self.lanes.paused.is_none() && self.moment_at(axis).is_none()
+    }
+
+    /// Where the moment read is over the width, `None` for the newest one.
+    pub(super) fn moment_at(&self, axis: Axis) -> Option<f32> {
+        if let Some((since, until)) = self.selection(axis) {
+            let middle = axis.fraction((since + until) / 2.0);
+            return Some(middle).filter(|at| (0.0..=1.0).contains(at));
+        }
+        self.lanes
+            .hover
+            .filter(|at| axis.end - axis.time_at(*at) >= self.settings.interval.secs())
+    }
+
     /// What moment the headers describe, in words.
-    fn moment_label(&self, axis: Axis) -> String {
+    pub(super) fn moment_label(&self, axis: Axis) -> String {
         if let Some((since, until)) = self.selection(axis) {
             return t!("charts.span", time = format::duration(until - since)).into_owned();
         }
@@ -443,12 +523,12 @@ impl AppView {
             )
     }
 
-    /// One lane, as wide as the window: whole, open with its details, or as a line while another
-    /// one is open.
+    /// One lane, as wide as the window: open with its details, or as a line while another one is.
     #[allow(clippy::too_many_arguments)]
     fn lane(
         &self,
         lane: Lane,
+        open: bool,
         first: bool,
         axis: Axis,
         readings: Option<&Readings>,
@@ -456,8 +536,6 @@ impl AppView {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let open = self.lanes.open == Some(lane);
-        let small = !open && self.lanes.open.is_some();
         let value = readings.and_then(|readings| readings.value(lane));
         let waiting = value.is_none() && self.lane_is_opening(lane);
         let value = match value {
@@ -487,7 +565,7 @@ impl AppView {
                     .font_weight(FontWeight::MEDIUM)
                     .child(lane_label(lane)),
             )
-            .when(small, |name| {
+            .when(!open, |name| {
                 name.child(
                     div()
                         .flex_none()
@@ -522,17 +600,12 @@ impl AppView {
             .hover(move |style| style.bg(hover))
             .active(move |style| style.bg(pressed))
             .child(name)
-            .when(!small && !waiting, |header| {
-                let size = match (open, lane) {
-                    (true, _) => LANE_VALUE_SIZE_OPEN,
-                    (false, Lane::Cpu) => LANE_VALUE_SIZE_CPU,
-                    _ => LANE_VALUE_SIZE,
-                };
+            .when(open && !waiting, |header| {
                 header
                     .child(
                         div()
                             .flex_none()
-                            .text_size(px(size))
+                            .text_size(px(LANE_VALUE_SIZE_OPEN))
                             .line_height(relative(1.2))
                             .font_weight(FontWeight::SEMIBOLD)
                             .whitespace_nowrap()
@@ -554,20 +627,19 @@ impl AppView {
             .on_click(cx.listener(move |view, _, _, cx| {
                 view.open_lane((!open).then_some(lane), cx);
             }));
+        let look = if open { Look::Lane } else { Look::Thin };
         let chart = h_flex()
             .w_full()
-            .map(|chart| match (open, small) {
-                (true, _) => chart.flex_1().min_h(px(OPEN_CHART_MIN_HEIGHT)),
-                (_, true) => chart.h(px(LANE_SMALL_HEIGHT)),
-                _ => chart.size_full(),
+            .map(|chart| match open {
+                true => chart.flex_1().min_h(px(OPEN_CHART_MIN_HEIGHT)),
+                false => chart.h(px(LANE_SMALL_HEIGHT)),
             })
             .child(header)
-            .child(self.lane_chart(lane, first, small, axis, width, palette));
+            .child(self.lane_chart(lane, first, look, axis, width, palette));
         v_flex()
-            .map(|row| match (open, small) {
-                (true, _) => row.flex_1(),
-                (_, true) => row.flex_none(),
-                _ => row.flex_grow(lane.weight()).flex_basis(px(0.0)),
+            .map(|row| match open {
+                true => row.flex_1(),
+                false => row.flex_none(),
             })
             .min_h_0()
             .overflow_hidden()
@@ -576,12 +648,12 @@ impl AppView {
             .child(chart)
             .when(open, |row| {
                 row.children(self.lane_parts(lane, axis, readings, width, palette))
-                    .children(self.busiest_row(Some(lane), axis, palette, cx))
+                    .children(self.busiest_row(lane, axis, palette, cx))
             })
             .into_any_element()
     }
 
-    fn lane_is_opening(&self, lane: Lane) -> bool {
+    pub(super) fn lane_is_opening(&self, lane: Lane) -> bool {
         match lane {
             Lane::Gpu => self.monitor.opening.gpu,
             Lane::Temperature | Lane::Energy => self.monitor.opening.sensors,
@@ -590,28 +662,43 @@ impl AppView {
     }
 
     /// The chart of a lane, with its scale, its gaps and the value under the pointer.
-    fn lane_chart(
+    pub(super) fn lane_chart(
         &self,
         lane: Lane,
         first: bool,
-        small: bool,
+        look: Look,
         axis: Axis,
         width: f32,
         palette: &Palette,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
+        let small = look == Look::Thin;
         let history = self.shown_history();
         let color = palette.lane(lane);
         let source = self.shown(axis);
         let scale = self.scale(lane, source);
         let mirrored = scale.bottom.is_some();
         let plot = self.plot(lane, source, scale.max, width, palette);
-        // The newest value, only while the chart reaches it.
-        let last = plot
-            .first
-            .last()
-            .and_then(|run| run.last())
-            .filter(|(x, _)| *x > 0.99)
-            .map(|(_, value)| position(*value, if mirrored { Half::Up } else { Half::Whole }));
+        let dot = match self.lanes.hover.filter(|_| look == Look::Block) {
+            // The point under the pointer.
+            Some(at) => plot
+                .first
+                .iter()
+                .flatten()
+                .min_by(|a, b| (a.0 - at).abs().total_cmp(&(b.0 - at).abs()))
+                .filter(|(x, _)| (x - at).abs() < DOT_REACH)
+                .map(|(_, value)| (at, *value)),
+            // The newest value, only while the chart reaches it.
+            None => plot
+                .first
+                .last()
+                .and_then(|run| run.last())
+                .filter(|(x, _)| *x > 0.99)
+                .map(|(_, value)| (1.0, *value)),
+        }
+        .map(|(x, value)| {
+            let half = if mirrored { Half::Up } else { Half::Whole };
+            (x, position(value, half))
+        });
         let closed = gaps(
             history.times(),
             |index| history.at(&SeriesKey::CpuUsage, index).is_some(),
@@ -630,7 +717,8 @@ impl AppView {
                 .text_color(palette.fg_muted)
                 .child(text)
         };
-        let chip = self.lanes.hover.and_then(|at| {
+        let chip = self.lanes.hover.filter(|_| look != Look::Block);
+        let chip = chip.and_then(|at| {
             let index = history.nearest(axis.time_at(at))?;
             let value = Readings::new(history, Moment::At(index)).value(lane)?;
             Some((at, self.lane_value(lane, value)))
@@ -662,12 +750,13 @@ impl AppView {
                     .filter(|_| !small)
                     .map(|text| label(text).bottom(px(4.0))),
             )
-            .when_some(last.filter(|_| !small), |chart, at| {
+            .when_some(dot.filter(|_| !small), |chart, (x, at)| {
                 let side = CHART_LAST_DOT + 2.0 * CHART_LAST_RING;
                 chart.child(
                     div()
                         .absolute()
-                        .right(px(-side / 2.0))
+                        .left(relative(x))
+                        .ml(px(-side / 2.0))
                         .top(relative(at))
                         .mt(px(-side / 2.0))
                         .size(px(side))
@@ -831,7 +920,7 @@ impl AppView {
                             .children(detail),
                     ),
             )
-            .child(self.lane_chart(Lane::Network, false, false, axis, width, palette))
+            .child(self.lane_chart(Lane::Network, false, Look::Lane, axis, width, palette))
     }
 
     /// Forgets the pointer and the selection, when the charts are left.
@@ -908,7 +997,7 @@ impl AppView {
     }
 
     /// The value of a lane in big, with its unit.
-    fn lane_value(&self, lane: Lane, value: f32) -> String {
+    pub(super) fn lane_value(&self, lane: Lane, value: f32) -> String {
         match lane {
             Lane::Cpu | Lane::Gpu => format::percent(value, 0),
             Lane::Memory => format::bytes(value as u64),
@@ -919,7 +1008,7 @@ impl AppView {
     }
 
     /// The line under the value: what it is made of, or the highest value of the selection.
-    fn lane_detail(&self, lane: Lane, readings: &Readings) -> String {
+    pub(super) fn lane_detail(&self, lane: Lane, readings: &Readings) -> String {
         if let Some(highest) = readings.highest(lane) {
             return t!("charts.span_detail", max = self.lane_value(lane, highest)).into_owned();
         }
@@ -1065,13 +1154,18 @@ impl AppView {
     }
 }
 
-/// The part of the lanes the charts take, over all of them.
-fn overlay() -> Div {
+/// Where a place of the window falls over the width of `area`, 0 to 1 inside of it.
+fn fraction(area: Bounds<Pixels>, position: Point<Pixels>) -> f32 {
+    (position.x - area.origin.x) / area.size.width
+}
+
+/// The part the charts take, from `left` on, over all of them.
+fn overlay(left: f32) -> Div {
     div()
         .absolute()
         .top_0()
         .bottom_0()
-        .left(px(LANE_HEADER_WIDTH))
+        .left(px(left))
         .right(px(LANE_MARGIN_RIGHT))
 }
 

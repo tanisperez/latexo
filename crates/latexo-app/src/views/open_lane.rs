@@ -545,20 +545,20 @@ impl AppView {
             .into_any_element()
     }
 
-    /// The row with the most active processes: of the processor, or of the open lane.
+    /// The row with the most active processes of the open lane.
     pub(super) fn busiest_row(
         &self,
-        open: Option<Lane>,
+        open: Lane,
         axis: Axis,
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement> {
         let resource = match open {
-            None | Some(Lane::Cpu) => Resource::Cpu,
-            Some(Lane::Memory) => Resource::Memory,
-            Some(Lane::Gpu) => Resource::Gpu,
-            Some(Lane::Disk) => Resource::Disk,
-            Some(Lane::Network | Lane::Temperature | Lane::Energy) => return None,
+            Lane::Cpu => Resource::Cpu,
+            Lane::Memory => Resource::Memory,
+            Lane::Gpu => Resource::Gpu,
+            Lane::Disk => Resource::Disk,
+            Lane::Network | Lane::Temperature | Lane::Energy => return None,
         };
         let value = |value: f32| match resource {
             Resource::Cpu => format::percent_value(f64::from(value), 1),
@@ -570,24 +570,19 @@ impl AppView {
         Some(
             h_flex()
                 .h(px(BUSIEST_ROW_HEIGHT))
-                .map(|row| match open {
-                    // The smallest window has no room for it whole under the heat map.
-                    Some(_) => row.flex_shrink_1().min_h(px(PART_MIN_HEIGHT)),
-                    None => row.flex_none(),
-                })
+                // The smallest window has no room for it whole under the heat map.
+                .flex_shrink_1()
+                .min_h(px(PART_MIN_HEIGHT))
                 .items_center()
-                .when(open.is_some(), |row| {
-                    row.border_t_1().border_color(palette.border)
-                })
+                .border_t_1()
+                .border_color(palette.border)
                 .child(
                     div()
                         .w(px(LANE_HEADER_WIDTH))
                         .flex_none()
                         .px(px(ROW_PADDING))
-                        .map(|text| match open {
-                            None => text.font_weight(FontWeight::MEDIUM),
-                            Some(_) => text.text_size(px(TEXT_SM)).text_color(palette.fg_muted),
-                        })
+                        .text_size(px(TEXT_SM))
+                        .text_color(palette.fg_muted)
                         .child(label),
                 )
                 .child(

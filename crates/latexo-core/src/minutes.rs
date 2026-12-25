@@ -23,6 +23,7 @@ impl SeriesKey {
             SeriesKey::CpuTemperature => "cpu_temperature".into(),
             SeriesKey::CpuFrequency => "cpu_frequency".into(),
             SeriesKey::Core(index) => format!("core:{index}"),
+            SeriesKey::CoreTemperature(index) => format!("core_temperature:{index}"),
             SeriesKey::MemoryUsed => "memory_used".into(),
             SeriesKey::MemoryCached => "memory_cached".into(),
             SeriesKey::SwapUsed => "swap_used".into(),
@@ -74,6 +75,7 @@ impl SeriesKey {
         let index = || rest.parse::<usize>().ok();
         match kind {
             "core" => index().map(SeriesKey::Core),
+            "core_temperature" => index().map(SeriesKey::CoreTemperature),
             "gpu_usage" => index().map(SeriesKey::GpuUsage),
             "gpu_memory" => index().map(SeriesKey::GpuMemory),
             "gpu_temperature" => index().map(SeriesKey::GpuTemperature),
@@ -205,6 +207,7 @@ mod tests {
         for key in [
             SeriesKey::CpuUsage,
             SeriesKey::Core(7),
+            SeriesKey::CoreTemperature(3),
             SeriesKey::GpuUsage(1),
             SeriesKey::Sensor("coretemp Core 4".into()),
             SeriesKey::Fan("thinkpad fan1".into()),

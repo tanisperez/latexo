@@ -55,6 +55,51 @@ impl Resource {
 /// A name and its value.
 pub type Named = (Arc<str>, f32);
 
+/// Every process with the same name, added up.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Program {
+    /// The name of its processes.
+    pub name: String,
+    /// The one that uses the processor most.
+    pub pid: u32,
+    /// Its share of the whole processor, in percent.
+    pub cpu: f32,
+    /// Its memory in bytes.
+    pub memory: u64,
+}
+
+/// The programs running on a machine with `threads` logical processors, the busiest first.
+pub fn programs(processes: &[ProcessInfo], threads: usize) -> Vec<Program> {
+    let threads = threads.max(1) as f32;
+    let mut found: HashMap<&str, (Program, f32)> = HashMap::new();
+    for process in processes {
+        let cpu = process.cpu_percent / threads;
+        let (program, highest) = found.entry(&process.name).or_insert_with(|| {
+            let program = Program {
+                name: process.name.clone(),
+                pid: process.pid,
+                cpu: 0.0,
+                memory: 0,
+            };
+            (program, cpu)
+        });
+        program.cpu += cpu;
+        program.memory += process.memory;
+        if cpu > *highest {
+            *highest = cpu;
+            program.pid = process.pid;
+        }
+    }
+    let mut programs: Vec<Program> = found.into_values().map(|(program, _)| program).collect();
+    programs.sort_by(|a, b| {
+        b.cpu
+            .total_cmp(&a.cpu)
+            .then(b.memory.cmp(&a.memory))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    programs
+}
+
 /// The most active processes of each reading.
 #[derive(Debug, Clone, Default)]
 pub struct Busiest {
@@ -240,6 +285,33 @@ mod tests {
             .iter()
             .map(|(name, value)| (name.as_ref(), *value))
             .collect()
+    }
+
+    #[test]
+    fn processes_add_up_by_name() {
+        let process = |name: &str, pid, cpu_percent, memory| ProcessInfo {
+            name: name.into(),
+            pid,
+            cpu_percent,
+            memory,
+            ..ProcessInfo::default()
+        };
+        let read = [
+            process("web", 1, 10.0, 5),
+            process("idle", 2, 0.0, 50),
+            process("web", 3, 30.0, 5),
+            process("build", 4, 20.0, 1),
+        ];
+        let found: Vec<_> = programs(&read, 4)
+            .into_iter()
+            .map(|p| (p.name, p.pid, p.cpu, p.memory))
+            .collect();
+        let expected = [
+            ("web".to_string(), 3, 10.0, 10),
+            ("build".to_string(), 4, 5.0, 1),
+            ("idle".to_string(), 2, 0.0, 50),
+        ];
+        assert_eq!(found, expected);
     }
 
     #[test]

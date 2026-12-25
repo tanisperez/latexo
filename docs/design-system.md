@@ -29,16 +29,23 @@ the same color, lighter. `warning` is only for states: paused charts and the lab
 - Status bar, 30 px: live or paused, the system, what Latexo itself uses, and the pill.
 - No side bar. The smallest window is 1024 by 680.
 
-## Charts
+## Charts (`views/dashboard.rs`)
 
-- One ruler of time for every lane, 28 px. The names and values are in a column of 232 px.
-- The order is CPU, memory, GPU, disk, network, temperature and energy. The lanes share the height,
-  the CPU takes more. Settings hides them and changes their order.
+- The processor first, with a bit more than half of the height: its usage at 34 px, the hottest core
+  at the right, its chart and the marks of the time under it. Next to it, 330 px (560 px with more
+  than 10) with each physical core: its number, its last usage as a line, its usage and its
+  temperature.
+- Under it, at the left, the memory with how it is shared out, and the other resources in rows of
+  up to three. At the right, the most active programs, in rows of 26 px.
+- The CPU, the memory, the GPU and the disk are shown by default. Settings shows the network, the
+  temperature (every sensor and fan) and the energy, and changes the order of the small ones.
 - Disk and network are mirrored: what comes in goes up, what goes out goes down.
-- The pointer reads every lane at that moment. A drag selects a stretch: the values become its
-  average and its highest, and the row below names the processes most active in it.
-- A click on a lane opens it: the others shrink to 40 px, and the open one shows its parts (threads,
-  engines, volumes, interfaces, sensors) on the same ruler.
+- The pointer over any chart reads all of them at that moment, which goes over the marks of the
+  time. A drag selects a stretch: the values become its average and its highest, and the programs
+  the most active in it.
+- A click on a name opens the resource (`views/lanes.rs`): lanes on one ruler of time, with the names
+  in a column of 232 px. The others shrink to 40 px, and the open one shows its parts (threads,
+  engines, volumes, interfaces, sensors).
 - The minutes Latexo was closed are hatched.
 - Styles: **line** (1.75 px, area at 17 %; the second series 1.25 px at 60 %, area at 10 %),
   **bars**, **steps** and **dots**.

@@ -1,36 +1,37 @@
 title: Charts
-description: The lanes, the ruler of time, the selection, the open lanes and the history of Latexo.
+description: The main view, the selection, the open resources and the history of Latexo.
 ---
 <h1>Charts</h1>
-<p class="lead">Every resource is a lane on the same ruler of time, so what happened together is seen together.</p>
+<p class="lead">Every resource over the same stretch of time, so what happened together is seen together.</p>
 
 <div class="shot">
     <img class="light" src="../img/hero-light.webp" width="1800" height="1125" loading="lazy" alt="The charts of the last hours, with the value of each lane at the moment under the pointer.">
     <img class="dark" src="../img/hero-dark.webp" width="1800" height="1125" loading="lazy" alt="The charts of the last hours, with the value of each lane at the moment under the pointer.">
 </div>
 
-<h2>The lanes</h2>
+<h2>The main view</h2>
+<p>The processor goes first, with every core next to it: its last usage, its usage now and its temperature. Two threads of the same core count as one. Below are the memory, the other resources, and the most active programs with their CPU and memory. A click on a program shows it in <a href="processes.html">Processes</a>.</p>
 <div class="table"><table>
-    <thead><tr><th>Lane</th><th>What it draws</th></tr></thead>
+    <thead><tr><th>Resource</th><th>What it draws</th></tr></thead>
     <tbody>
         <tr><td>CPU</td><td>The usage of the whole processor. The lighter band is the system's part (Linux).</td></tr>
         <tr><td>Memory</td><td>What programs use, and the cache above it.</td></tr>
         <tr><td>GPU</td><td>The usage of the graphics card.</td></tr>
         <tr><td>Disk</td><td>What is read, upwards, and what is written, downwards.</td></tr>
-        <tr><td>Network</td><td>What is received, upwards, and what is sent, downwards.</td></tr>
-        <tr><td>Temperature</td><td>The processor.</td></tr>
-        <tr><td>Energy</td><td>The power being used, when <a href="readings.html#energy">the computer reports it</a>.</td></tr>
+        <tr><td>Network</td><td>What is received, upwards, and what is sent, downwards. Hidden at first.</td></tr>
+        <tr><td>Temperature</td><td>The processor, with every sensor and fan when it is open. Hidden at first.</td></tr>
+        <tr><td>Energy</td><td>The power being used, when <a href="readings.html#energy">the computer reports it</a>. Hidden at first.</td></tr>
     </tbody>
 </table></div>
-<p>A lane the computer cannot fill is left out. <a href="settings.html#charts">Settings, Charts</a> hides lanes and changes their order.</p>
+<p>A resource the computer cannot tell is left out. <a href="settings.html#charts">Settings, Charts</a> shows and hides them and changes their order.</p>
 
-<h2>The ruler</h2>
+<h2>The time</h2>
 <p>The ranges are 1, 5 and 15 minutes, and 1, 6 and 24 hours. Up to an hour, the charts draw every reading. From 6 hours on, they draw the average of each minute, and the map of threads only has the last hour.</p>
 <p>The hatched stretches are the time Latexo was closed.</p>
 
 <h2 id="selection">Moments and stretches</h2>
 <ul>
-    <li>The <strong>pointer</strong> over the charts shows the value of each lane at that moment, and the row below the lanes the processes most active then.</li>
+    <li>The <strong>pointer</strong> over the charts shows the value of every resource at that moment, and the programs most active then.</li>
     <li>A <strong>drag</strong> selects a stretch: its average, its highest and its most active processes.</li>
     <li><strong>Live</strong>, in the status bar, pauses the charts and lets them go on. Latexo keeps reading meanwhile.</li>
 </ul>
@@ -40,10 +41,10 @@ description: The lanes, the ruler of time, the selection, the open lanes and the
     <img class="dark" src="../img/selection-dark.webp" width="1800" height="1125" loading="lazy" alt="A stretch selected, with the average and the highest of each lane.">
 </div>
 
-<h2 id="open">Open lanes</h2>
-<p>A click on a lane opens it, and the others become thin.</p>
+<h2 id="open">Open resources</h2>
+<p>A click on the name of a resource opens it, and the others become thin. Another click, or <kbd>Esc</kbd>, goes back.</p>
 <div class="table"><table>
-    <thead><tr><th>Lane</th><th>What is inside</th></tr></thead>
+    <thead><tr><th>Resource</th><th>What is inside</th></tr></thead>
     <tbody>
         <tr><td>CPU</td><td>Each thread, the clock, the load and the hottest core.</td></tr>
         <tr><td>Memory</td><td>Programs, cache and swap.</td></tr>

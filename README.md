@@ -7,7 +7,7 @@
 
 Latexo ("heartbeat" in Galician) is a native system monitor for Linux and Windows, written in Rust.
 It draws the processor, the memory, the graphics card, the disks, the network, the temperatures and
-the energy as lanes on one ruler of time, from the last minute to the last day, and tells which
+the energy over the same stretch of time, from the last minute to the last day, and tells which
 processes were busy at each moment.
 
 [Website](https://latexo.tanis.codes) · [Documentation](https://latexo.tanis.codes/docs/) ·
@@ -18,8 +18,9 @@ processes were busy at each moment.
   <img alt="Latexo's charts: a lane per resource over the last hours" src="site/img/hero-light.webp">
 </picture>
 
-- **Charts**: every resource on one ruler of time. The pointer reads every lane at that moment, a
-  drag selects a stretch, and a click on a lane opens it with its cores, engines, volumes or
+- **Charts**: the processor with the temperature of each core, the memory, the GPU, the disk and
+  the most active programs in one view. The pointer reads every chart at that moment, a drag
+  selects a stretch, and a click on a resource opens it with its cores, engines, volumes or
   sensors.
 - **Processes** as applications, as a tree or as a list, each with its last minute. End, pause or
   give another priority to one, once or every time it opens.

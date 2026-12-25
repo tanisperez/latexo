@@ -25,6 +25,8 @@ pub enum SeriesKey {
     CpuFrequency,
     /// One logical processor's usage, 0 to 1.
     Core(usize),
+    /// The temperature of a physical core, °C, by its place in `CpuSample::physical_cores`.
+    CoreTemperature(usize),
     /// Memory in use, bytes.
     MemoryUsed,
     /// The page cache and other reclaimable memory, bytes.
@@ -334,6 +336,14 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
     }
     for (index, core) in sample.cpu.cores.iter().enumerate() {
         values.push((SeriesKey::Core(index), core.usage));
+    }
+    for (index, threads) in sample.cpu.physical_cores().iter().enumerate() {
+        let first = threads
+            .first()
+            .and_then(|first| sample.cpu.cores.get(*first));
+        if let Some(celsius) = first.and_then(|core| core.temperature) {
+            values.push((SeriesKey::CoreTemperature(index), celsius));
+        }
     }
     for sensor in &sample.sensors {
         values.push((SeriesKey::Sensor(sensor.label.clone()), sensor.celsius));

@@ -97,7 +97,6 @@ theme = "$theme"
 range = "${RANGE:-24h}"
 tray_icon = false
 check_updates = false
-hidden_lanes = ["energy"]
 TOML
     bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --tmpfs /run \
         --bind "$home" /home/alex --ro-bind "$bin" /tmp/latexo --ro-bind "$demo" /tmp/demo \

@@ -23,8 +23,9 @@ pub fn needs(settings: &Settings, screen: Screen, open: Option<Lane>) -> Wants {
         gpu: lane(Lane::Gpu) || lane(Lane::Energy),
         gpu_engines: charts && open == Some(Lane::Gpu),
         disk: lane(Lane::Disk),
-        network: lane(Lane::Network),
-        sensors: lane(Lane::Temperature),
+        network: lane(Lane::Network) || screen == Screen::Connections,
+        // With the processor goes the temperature of each core.
+        sensors: lane(Lane::Temperature) || lane(Lane::Cpu),
         power: lane(Lane::Energy),
     }
 }
@@ -36,11 +37,14 @@ mod tests {
     #[test]
     fn a_hidden_lane_is_not_read() {
         let mut settings = Settings::default();
-        for lane in [Lane::Gpu, Lane::Disk, Lane::Temperature, Lane::Energy] {
+        for lane in [Lane::Cpu, Lane::Gpu, Lane::Disk] {
             settings.show_lane(lane, false);
         }
         let wants = needs(&settings, Screen::Charts, None);
-        assert!(wants.network);
-        assert!(!wants.gpu && !wants.disk && !wants.sensors && !wants.power);
+        assert!(!wants.gpu && !wants.disk && !wants.network && !wants.sensors && !wants.power);
+        // The Connections view has the chart of the network.
+        assert!(needs(&settings, Screen::Connections, None).network);
+        settings.show_lane(Lane::Cpu, true);
+        assert!(needs(&settings, Screen::Charts, None).sensors);
     }
 }

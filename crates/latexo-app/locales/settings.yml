@@ -111,10 +111,10 @@ _version: 2
   gl: "Vale para todas as gráficas, tamén as da bandexa."
   it: "Per tutti i grafici, anche quelli dell'area di notifica."
 "settings.lanes":
-  en: "Lanes"
-  es: "Carriles"
-  gl: "Carrís"
-  it: "Corsie"
+  en: "Resources"
+  es: "Recursos"
+  gl: "Recursos"
+  it: "Risorse"
 "settings.lanes_detail":
   en: "The ones shown and their order: drag them. A hidden one is not read either, so Latexo uses less."
   es: "Los que se ven y su orden: se arrastran. Uno oculto tampoco se lee, así Latexo gasta menos."

@@ -29,9 +29,8 @@ pub const ROW_PADDING: f32 = 14.0;
 pub const RULER_HEIGHT: f32 = 28.0;
 /// Height of the row with the most active processes.
 pub const BUSIEST_ROW_HEIGHT: f32 = 44.0;
-/// Size of a lane's value, and of the processor's.
+/// Size of the value of the network over the Connections view.
 pub const LANE_VALUE_SIZE: f32 = 21.0;
-pub const LANE_VALUE_SIZE_CPU: f32 = 30.0;
 /// Height of a range button of the title bar.
 pub const RANGE_HEIGHT: f32 = 22.0;
 /// Size of the value of an open lane.
@@ -75,6 +74,27 @@ pub const TEXT_AXIS: f32 = 10.5;
 pub const TEXT_CHIP: f32 = 11.5;
 /// The smallest window.
 pub const MIN_WINDOW: (f32, f32) = (1024.0, 680.0);
+/// The dashboard: the size of the value of a lane, of the memory and of the processor.
+pub const BLOCK_VALUE_SIZE: f32 = 19.0;
+pub const BLOCK_VALUE_SIZE_MEMORY: f32 = 26.0;
+pub const BLOCK_VALUE_SIZE_CPU: f32 = 34.0;
+/// Height of the marks of the time under the processor, and of the bar of the memory.
+pub const TIME_ROW_HEIGHT: f32 = 20.0;
+pub const MEMORY_SHARE_HEIGHT: f32 = 10.0;
+/// The cores: the most in one column, the width with one column and with more, the number of a
+/// core, a value and the height of its chart.
+pub const CORE_COLUMN_MAX: usize = 10;
+pub const CORES_WIDTH: f32 = 330.0;
+pub const CORES_WIDTH_WIDE: f32 = 560.0;
+pub const CORE_NUMBER_WIDTH: f32 = 18.0;
+pub const CORE_VALUE_WIDTH: f32 = 42.0;
+pub const CORE_SPARK_HEIGHT: f32 = 18.0;
+/// The most active programs: their header, a row and the columns.
+pub const PROGRAM_HEADER_HEIGHT: f32 = 36.0;
+pub const PROGRAM_ROW_HEIGHT: f32 = 26.0;
+pub const PROGRAM_BAR_WIDTH: f32 = 90.0;
+pub const PROGRAM_CPU_WIDTH: f32 = 64.0;
+pub const PROGRAM_MEMORY_WIDTH: f32 = 82.0;
 /// Height of the floating pill.
 pub const PILL_HEIGHT: f32 = 40.0;
 /// Height of the bar over a table.
