@@ -12,6 +12,8 @@ pub mod control;
 pub mod files;
 pub mod linux;
 #[cfg(target_os = "linux")]
+mod power;
+#[cfg(target_os = "linux")]
 mod sockets;
 pub mod threads;
 
@@ -97,6 +99,8 @@ pub struct Sampler {
     net_received_session: u64,
     net_sent_session: u64,
     pending: VecDeque<Part>,
+    #[cfg(target_os = "linux")]
+    power: Option<power::PowerMeter>,
 }
 
 impl Sampler {
@@ -142,6 +146,8 @@ impl Sampler {
             net_received_session: 0,
             net_sent_session: 0,
             pending: VecDeque::from([Part::Sensors, Part::Processes, Part::Gpu]),
+            #[cfg(target_os = "linux")]
+            power: None,
         };
         if cfg!(target_os = "linux") {
             sampler.cpu_times.read(&sampler.proc.clone());
@@ -157,6 +163,10 @@ impl Sampler {
                 self.components = optional("sensors", Components::new_with_refreshed_list());
                 if cfg!(target_os = "linux") {
                     self.core_ids = linux::core_ids(&self.sys, self.system.cpus().len());
+                }
+                #[cfg(target_os = "linux")]
+                {
+                    self.power = power::PowerMeter::open();
                 }
             }
             Part::Processes => {
@@ -288,11 +298,14 @@ impl Sampler {
             self.cached_processes = Arc::new(self.processes(process_secs));
         }
         let (sensors, core_temps) = self.sensors();
-        let gpus = self.gpus(&sensors, wants.gpu_engines);
+        let (cpu_power, graphics_power) = self.power();
+        let mut cpu = self.cpu(&core_temps);
+        cpu.power = cpu_power;
+        let gpus = self.gpus(&sensors, wants.gpu_engines, graphics_power);
         Sample {
             elapsed_secs: now.duration_since(self.started).as_secs_f64(),
             uptime_secs: System::uptime().unwrap_or(0),
-            cpu: self.cpu(&core_temps),
+            cpu,
             memory: self.memory(),
             disk_io: Some(self.disk_io(secs)),
             volumes: self.volumes(),
@@ -307,6 +320,39 @@ impl Sampler {
             processes: self.cached_processes.clone(),
             processes_read: read_processes,
         }
+    }
+
+    /// The watts of the processor and of the graphics inside of it.
+    #[cfg(target_os = "linux")]
+    fn power(&mut self) -> (Option<f32>, Option<f32>) {
+        let Some(meter) = self.power.as_mut() else {
+            return (None, None);
+        };
+        if let Some(power) = meter.read() {
+            return (power.processor, power.graphics);
+        }
+        log::warn!("the program that reads the power ended");
+        self.power = None;
+        (None, None)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn power(&mut self) -> (Option<f32>, Option<f32>) {
+        (None, None)
+    }
+
+    /// The watts of a graphics card: its own reading, or the one of the processor it is part of.
+    #[cfg(target_os = "linux")]
+    fn gpu_power(&self, gpu: &sysinfo::Gpu, inside: Option<f32>) -> Option<f32> {
+        let pci = gpu.pci();
+        // The graphics of an Intel processor are always on the first bus, a card never is.
+        let integrated = pci.bus == 0 && gpu.vendor().is_some_and(|name| name.contains("Intel"));
+        power::card(&self.sys, &pci.to_string()).or(inside.filter(|_| integrated))
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn gpu_power(&self, _: &sysinfo::Gpu, _: Option<f32>) -> Option<f32> {
+        None
     }
 
     fn cpu(&mut self, core_temps: &HashMap<u32, f32>) -> CpuSample {
@@ -351,6 +397,7 @@ impl Sampler {
                 .then(|| System::load_average().ok())
                 .flatten()
                 .map(|load| [load.one, load.five, load.fifteen]),
+            power: None,
         }
     }
 
@@ -491,7 +538,7 @@ impl Sampler {
         (sensors, core_temps)
     }
 
-    fn gpus(&mut self, sensors: &[Sensor], engines: bool) -> Vec<GpuSample> {
+    fn gpus(&mut self, sensors: &[Sensor], engines: bool, inside: Option<f32>) -> Vec<GpuSample> {
         let Some(gpus) = self.gpus.as_ref() else {
             return Vec::new();
         };
@@ -543,7 +590,7 @@ impl Sampler {
                     memory_used: gpu.used_memory().filter(|_| known),
                     memory_total: gpu.total_memory().filter(|_| known),
                     temperature,
-                    power: None,
+                    power: self.gpu_power(gpu, inside),
                     frequency_mhz: None,
                 }
             })

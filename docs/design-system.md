@@ -26,19 +26,21 @@ the same color, lighter. `warning` is only for states: paused charts and the lab
 ## Window (`theme/metrics.rs`)
 
 - Title bar, 40 px: the logo, the three views, the search, the ranges and Settings.
-- Status bar, 30 px: live or paused, the system, what Latexo itself uses, and the pill.
+- Status bar, 30 px: live or paused, the system, what Latexo itself uses, and the mini monitor.
 - No side bar. The smallest window is 1024 by 680.
 
 ## Charts (`views/dashboard.rs`)
 
 - The processor first, with a bit more than half of the height: its usage at 34 px, the hottest core
-  at the right, its chart and the marks of the time under it. Next to it, 330 px (560 px with more
-  than 10) with each physical core: its number, its last usage as a line, its usage and its
-  temperature.
+  at the right, with the watts before it, its chart and the marks of the time under it. Next to it,
+  460 px with its model, its cores and its clock, then each thread in two columns (its number, its
+  usage as a line and as a figure, and the temperature of its core), and the load average. More than
+  32 threads take 600 px and four columns, and more than fit scroll.
 - Under it, at the left, the memory with how it is shared out, and under it the GPU and the disk. At the right, the most active programs, in rows of 26 px.
 - The CPU, the memory, the GPU and the disk are always there. The network and the temperature (every
   sensor and fan) open from `Ctrl+K`.
-- Disk and network are mirrored: what comes in goes up, what goes out goes down.
+- Disk and network are mirrored: what comes in goes up, what goes out goes down. The small chart of the
+  disk has its two rates inside.
 - The pointer over any chart reads all of them at that moment, which goes over the marks of the
   time. A drag selects a stretch: the values become its average and its highest, and the programs
   the most active in it.
@@ -56,9 +58,9 @@ has its last minute as a small chart and its memory as a bar. A small label tell
 that does not respond and a possible leak. The selected process opens a panel at the bottom with its
 charts and what can be done to it.
 
-## Tray and pill
+## Tray and mini monitor
 
 - The icon: the last five readings of the processor as bars on a dark tile, gray while the charts are paused.
 - The flyout: 360 px wide, a 49 px row per lane with its last 5 minutes, and the buttons Open Latexo
-  and Pill.
-- The pill: 40 px high, CPU, memory, GPU and temperature with their last 5 minutes.
+  and Mini monitor.
+- The mini monitor (`pill` in the code): 40 px high, CPU, memory, GPU and temperature with their last 5 minutes.

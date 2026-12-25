@@ -683,7 +683,16 @@ impl AppView {
         let history = self.shown_history();
         let color = palette.lane(lane);
         let source = self.shown(axis);
-        let scale = self.scale(lane, source);
+        let mut scale = self.scale(lane, source);
+        // The small block of the disk has no room for its rates next to its name.
+        let rates = self.readings(axis);
+        if let Some(rates) = rates.filter(|_| look == Look::Block && lane == Lane::Disk) {
+            let rate = |key| format::rate(f64::from(rates.get(key).unwrap_or(0.0)));
+            let read = rate(&SeriesKey::DiskRead);
+            let written = rate(&SeriesKey::DiskWrite);
+            scale.top = t!("charts.reading_at", rate = read).into_owned();
+            scale.bottom = Some(t!("charts.writing_at", rate = written).into_owned());
+        }
         let mirrored = scale.bottom.is_some();
         let plot = self.plot(lane, source, scale.max, width, palette);
         let dot = match self.lanes.hover.filter(|_| look == Look::Block) {

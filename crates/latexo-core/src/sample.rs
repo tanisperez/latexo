@@ -49,6 +49,8 @@ pub struct CpuSample {
     pub cores: Vec<CoreSample>,
     /// Load average over 1, 5 and 15 minutes (Linux), `None` on Windows.
     pub load_average: Option<[f64; 3]>,
+    /// Power draw of the whole processor in watts, when this user may read it.
+    pub power: Option<f32>,
 }
 
 impl CpuSample {

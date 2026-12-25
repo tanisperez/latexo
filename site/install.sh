@@ -87,7 +87,7 @@ uninstall() {
             rm -f "$file"
         done <"$manifest"
         rm -f "$manifest"
-        rmdir "$(dirname "$manifest")" 2>/dev/null || true
+        rmdir "$(dirname "$manifest")" "$prefix/lib/$name" 2>/dev/null || true
         refresh_caches "$prefix"
         say "removed latexo $version from $prefix"
     else
@@ -211,6 +211,15 @@ install_release() {
     local files=()
     install -Dm755 "$src/bin/$name" "$prefix/bin/$name"
     files+=("$prefix/bin/$name")
+    # The program that reads the watts keeps its permission only while its file is the same, so it is
+    # not written again unless what it does has changed.
+    local power=$prefix/lib/$name/$name-power
+    if [[ -x $src/lib/$name/$name-power ]]; then
+        if [[ ! -x $power || $("$power" --protocol 2>/dev/null) != $("$src/lib/$name/$name-power" --protocol 2>/dev/null) ]]; then
+            install -Dm755 "$src/lib/$name/$name-power" "$power"
+        fi
+        files+=("$power")
+    fi
     local rel
     while IFS= read -r rel; do
         if [[ $rel == applications/$app_id.desktop ]]; then
@@ -238,6 +247,8 @@ install_release() {
     install -Dm644 "$new_manifest" "$manifest"
     refresh_caches "$prefix"
 
+    rmdir "$(dirname "$power")" 2>/dev/null || true
+
     say "installed latexo $version"
     case ":$PATH:" in
     *":$prefix/bin:"*) say "start it from your applications menu or with: $name" ;;
@@ -246,6 +257,11 @@ install_release() {
         say "$prefix/bin is not on your PATH, add it to run it as: $name"
         ;;
     esac
+    # Only where there are counters and it cannot read them yet: it ends with an error then.
+    if [[ -x $power && -e /sys/class/powercap/intel-rapl:0 ]] && ! "$power" </dev/null 2>/dev/null; then
+        say "optional, to see the watts of the processor, once:"
+        say "  sudo setcap cap_dac_read_search=ep $power"
+    fi
 }
 
 main() {

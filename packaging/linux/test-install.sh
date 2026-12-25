@@ -41,6 +41,13 @@ make_release() {
     mkdir -p "$top/bin" "$dir"
     printf '#!/bin/sh\necho "latexo %s"\n' "$version" >"$top/bin/latexo"
     chmod 755 "$top/bin/latexo"
+    # 0.9.0 is from before the program that reads the watts.
+    if [[ $version != 0.9.0 ]]; then
+        mkdir -p "$top/lib/latexo"
+        printf '#!/bin/sh\n# %s\n[ "$1" = --protocol ] && echo "%s"\nexit 1\n' \
+            "$version" "${protocol:-1}" >"$top/lib/latexo/latexo-power"
+        chmod 755 "$top/lib/latexo/latexo-power"
+    fi
     install -Dm644 "$root/packaging/linux/$app_id.desktop" "$top/share/applications/$app_id.desktop"
     install -Dm644 "$root/packaging/icons/latexo.svg" \
         "$top/share/icons/hicolor/scalable/apps/$app_id.svg"
@@ -71,6 +78,7 @@ manifest=$prefix/share/latexo/installed-files
 old_icon=icons/hicolor/1024x1024/apps/$app_id.png
 mkdir -p "$tmp/home"
 
+power=$prefix/lib/latexo/latexo-power
 make_release 0.9.0 "$old_icon"
 make_release 0.9.1
 publish_latest 0.9.1
@@ -91,9 +99,21 @@ check "icon installed" test -f "$prefix/share/icons/hicolor/scalable/apps/$app_i
 check "manifest records 0.9.1" grep -qx "# latexo 0.9.1" "$manifest"
 check "manifest lists the binary" grep -qx "$prefix/bin/latexo" "$manifest"
 
+check "power program installed" test -x "$power"
+check "manifest lists the power program" grep -qx "$power" "$manifest"
+
+# An update keeps the power program, which has a permission, until its protocol changes.
+make_release 0.9.3
+check "update to 0.9.3" run --version 0.9.3 >/dev/null 2>&1
+check "power program kept" grep -qx "# 0.9.1" "$power"
+protocol=2 make_release 0.9.4
+check "update to 0.9.4" run --version 0.9.4 >/dev/null 2>&1
+check "power program replaced" grep -qx "# 0.9.4" "$power"
+
 # A specific version, then an update that drops a file.
 check "install --version 0.9.0" run --version 0.9.0 >/dev/null 2>&1
 check "binary is 0.9.0" grep -q 0.9.0 "$prefix/bin/latexo"
+check "power program removed with 0.9.0" test ! -e "$prefix/lib/latexo"
 check "0.9.0 icon installed" test -f "$prefix/share/$old_icon"
 out=$(run 2>&1) || fail "update to latest"
 check "update message" grep -q "updating latexo 0.9.0 to 0.9.1" <<<"$out"
@@ -140,6 +160,7 @@ install -Dm644 /dev/null "$tmp/home/.config/autostart/$app_id.desktop"
 check "uninstall" run --uninstall >/dev/null
 check "binary removed" test ! -e "$prefix/bin/latexo"
 check "autostart entry removed" test ! -e "$tmp/home/.config/autostart/$app_id.desktop"
+check "power program removed" test ! -e "$prefix/lib/latexo"
 check "manifest removed" test ! -e "$manifest"
 left=$(find "$prefix" -type f -name "*latexo*" ! -path "$tmp/home/.local/state/*")
 check "no installed file left ($left)" test -z "$left"

@@ -10,7 +10,7 @@ description: How to install Latexo on Linux and Windows, how it updates and how 
 ```shell
 $ curl -fsSL https://latexo.tanis.codes/install.sh | bash
 ```
-<p>The script downloads the <a href="#binary">binary</a> of the latest release from GitHub, checks it against <code>SHA256SUMS</code> and installs it under <code>~/.local</code>: the program in <code>~/.local/bin/latexo</code>, and the menu entry and the icons under <code>~/.local/share</code>. The list of installed files goes to <code>~/.local/share/latexo/installed-files</code>, so updating and uninstalling touch exactly those. If <code>~/.local/bin</code> is not on the <code>PATH</code>, the script says so. The menu entry works either way.</p>
+<p>The script downloads the <a href="#binary">binary</a> of the latest release from GitHub, checks it against <code>SHA256SUMS</code> and installs it under <code>~/.local</code>: the program in <code>~/.local/bin/latexo</code>, the one that reads <a href="readings.html#watts">the watts</a> in <code>~/.local/lib/latexo</code>, and the menu entry and the icons under <code>~/.local/share</code>. The list of installed files goes to <code>~/.local/share/latexo/installed-files</code>, so updating and uninstalling touch exactly those. If <code>~/.local/bin</code> is not on the <code>PATH</code>, the script says so. The menu entry works either way.</p>
 <p>The same command updates Latexo to the latest release. Options go after <code>bash -s --</code>:</p>
 ```shell
 $ curl -fsSL https://latexo.tanis.codes/install.sh | bash -s -- --uninstall

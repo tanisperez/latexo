@@ -46,6 +46,8 @@ engines only with its lane open.
 | CPU, each logical processor, clock | sysinfo | sysinfo |
 | User and kernel split | `/proc/stat` | not read |
 | Load average | sysinfo | none |
+| Watts of the processor and its graphics | RAPL (`intel-rapl`, AMD too), through `latexo-power` | none |
+| Watts of a graphics card | `hwmon` (AMD) | none |
 | Memory, swap | sysinfo | sysinfo (page file) |
 | Volumes, disk throughput | sysinfo, each device counted once | sysinfo |
 | Network, interfaces | sysinfo | sysinfo |
@@ -71,6 +73,22 @@ What can be done to the machine or asked about it:
 | `threads`: its threads | `/proc/<pid>/task/<tid>/stat` | none without `unsafe` |
 
 The `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.
+
+## latexo-power
+
+The kernel lets only root read the energy counters (RAPL). btop solves it with a permission on its
+own file, given once with `setcap`. Latexo gives it to `latexo-power`, a program of its own without
+dependencies, and not to the window, for three reasons: `cap_dac_read_search` lets a program read every
+file, a program with permissions cannot be inspected by the others of the user, and the in-app updater
+writes a new `latexo`, which would lose it.
+
+`PowerMeter` (`latexo-sensors`, `power`) starts it from `lib/latexo/` of the prefix, or from next to
+`latexo` in a build, and writes an empty line for each sample. It answers with the watts of the processor
+and of its graphics, and ends with Latexo. Without the permission it ends at once, and the watts are not
+shown. It takes no paths, and never measures over less than 400 ms, because fine readings of the power can
+leak keys (CVE-2020-8694). `install.sh` does not write it again while `latexo-power --protocol`
+is the same, so an update keeps the permission. A change of what it answers, or a fix of its security,
+must raise `PROTOCOL`.
 
 ## latexo-app
 
@@ -99,7 +117,7 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
   selected process: its header and summary, what it knows and when it is read, and its tables.
 - `views/settings.rs`: the Settings modal. `views/palette.rs`: the search of `Ctrl+K`.
 - `views/tray.rs`, `views/tray_icon.rs`, `views/flyout.rs`, `views/pill.rs`: the tray icon with its
-  menu, its picture, its flyout, and the pill.
+  menu, its picture, its flyout, and the mini monitor.
 - `state/` also has the formatting in the active language, autostart, the updater gate and the tests
   of the translations.
 

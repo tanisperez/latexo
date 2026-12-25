@@ -50,7 +50,7 @@ Expo/React Native conventions here.
   Connections. The interface uses telaio's Blue Moon by default; the colors of the charts belong to the
   data and no theme changes them.
 - **The Charts view is a dashboard** (design A, "Como btop", chosen on 2026-12-25): the CPU with each
-  physical core and its temperature, the memory, then the GPU and the disk small, and the most
+  thread (design A of 0.3.0: two columns, four over 32 threads) and the temperature of its core, the memory, then the GPU and the disk small, and the most
   active programs. Those four are fixed: Settings has no list of resources (removed on
   2026-12-25). The network and the temperature open from `Ctrl+K`. An open
   resource is still shown as lanes. The heat map of the temperature of the cores (proposal B, in the
@@ -78,8 +78,14 @@ Expo/React Native conventions here.
   and saved in `history.tsv` every 10 minutes and on close, for the 6 and 24 hour ranges (0.2.0
   removed the 7 day one, 2026-12-25). The minutes Latexo was not running are gaps. Settings exports the last hour as
   CSV.
-- **No energy** (decided on 2026-12-25): 0.1.0 measured it, with the price of a kWh. 0.2.0 removed it
-  with the readings only it used, the battery and the power of the processor.
+- **Watts, but no energy** (decided on 2026-12-25): 0.1.0 measured the energy, with the price of a kWh,
+  and 0.2.0 removed it. 0.3.0 shows the watts of the processor and the GPU on Linux, as btop, and
+  nothing else: no kWh, no price, no battery.
+- **Only `latexo-power` has a permission** (`cap_dac_read_search`, given once with `setcap`), to read
+  the watts. Latexo itself never has one and never needs sudo to run. Raise its `PROTOCOL` when it
+  changes, see `docs/architecture.md`.
+- **gpui stays as released** (decided on 2026-12-25): gpui 0.3.0 loads OpenGL next to Vulkan and takes
+  130 MB more (#49). Its main branch has the fix; wait for the release, no patched copy.
 - **No alerts** (decided on 2026-12-25): 0.1.0 had them, 0.2.0 removed the whole feature.
 - Tray flyout: a click on the tray icon opens `views/flyout.rs` at the bottom right of the
   primary display (a layer shell surface on Wayland, a pop-up elsewhere). It closes when it loses
@@ -90,7 +96,8 @@ Expo/React Native conventions here.
   icon is only logged as missing) and `tray-icon` on Windows, driven by the main thread's message
   loop. Both send the menu choices through a channel the window waits on. Closing the window still
   quits.
-- Floating pill: `views/pill.rs`, a layer shell overlay on Wayland, an always-on-top pop-up
+- Mini monitor ("Minimonitor" in Spanish, never "Pastilla"; `pill` in the code and
+  `floating_pill` in the settings): `views/pill.rs`, a layer shell overlay on Wayland, an always-on-top pop-up
   dragged by its logo on Windows and X11.
 - Keyboard: `Ctrl+K` (the palette: processes, views, lanes and actions), `Ctrl+F` (the search of the
   table shown), `Up`/`Down` (move the selection) and `Delete` (end the selected process), both only
@@ -101,7 +108,7 @@ Expo/React Native conventions here.
   `reg.exe` on Windows (no registry crate, no `unsafe`).
 - Design: the prototype lives in a claude.ai Artifact (Design canvas),
   https://claude.ai/artifact/BBz9jnvQ18edWBrTdvJwki (every view in light and dark, the open lanes,
-  the chart styles, the settings, the tray, the pill and the icon). UI changes are
+  the chart styles, the settings, the tray, the mini monitor and the icon). UI changes are
   designed there first; read its pages with the Artifact tool, never a local copy.
 
 ## Pending decisions (ask before choosing)
@@ -121,6 +128,7 @@ latexo-app ──> latexo-sensors ──> latexo-core
     ├────────> latexo-core
     ├────────> latexo-cli (standalone, depends on no other latexo crate)
     └────────> telaio-ui, telaio-app, telaio-update
+latexo-power (a program of its own, only the standard library, Linux)
 ```
 
 - `latexo-core`: the domain model, no IO and no gpui. `Sample` (one reading of the whole
@@ -135,6 +143,7 @@ latexo-app ──> latexo-sensors ──> latexo-core
   `files` who uses a file and
   which ones a process uses, and `threads` its threads. The
   `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.
+- `latexo-power`: tells `latexo-sensors` (`power`) the watts of the processor.
 - `latexo-cli`: `-h/--help`, `-V/--version`, `IDENTITY`, `build.rs` with the commit, as
   `ted-cli`, without paths (Latexo opens no files).
 - `latexo-app`: the gpui binary (`latexo`).

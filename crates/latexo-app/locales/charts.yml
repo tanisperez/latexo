@@ -176,10 +176,25 @@ _version: 2
   gl: "Máis activos no tramo"
   it: "Più attivi nel tratto"
 "charts.hottest":
-  en: "core %{core}, the hottest"
-  es: "núcleo %{core}, el más caliente"
-  gl: "núcleo %{core}, o máis quente"
-  it: "core %{core}, il più caldo"
+  en: "thread %{thread}, the hottest"
+  es: "hilo %{thread}, el más caliente"
+  gl: "fío %{thread}, o máis quente"
+  it: "thread %{thread}, il più caldo"
+"charts.cores":
+  en: "%{cores} cores, %{threads} threads"
+  es: "%{cores} núcleos, %{threads} hilos"
+  gl: "%{cores} núcleos, %{threads} fíos"
+  it: "%{cores} core, %{threads} thread"
+"charts.reading_at":
+  en: "reading at %{rate}"
+  es: "leyendo a %{rate}"
+  gl: "lendo a %{rate}"
+  it: "lettura a %{rate}"
+"charts.writing_at":
+  en: "writing at %{rate}"
+  es: "escribiendo a %{rate}"
+  gl: "escribindo a %{rate}"
+  it: "scrittura a %{rate}"
 "charts.memory_share":
   en: "%{share} of %{total}"
   es: "%{share} de %{total}"

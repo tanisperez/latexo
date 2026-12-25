@@ -16,12 +16,19 @@ description: Each reading of Latexo on Linux and on Windows, and what needs the 
         <tr><td>GPU engines</td><td>With the drivers that report them</td><td>No</td></tr>
         <tr><td>CPU temperature</td><td>Yes</td><td>Only as administrator, and not on every computer</td></tr>
         <tr><td>Temperature of each core</td><td>On Intel</td><td>No</td></tr>
+        <tr><td>Watts of the processor</td><td>With <a href="#watts">a permission</a>, on Intel and AMD</td><td>No</td></tr>
+        <tr><td>Watts of the GPU</td><td>On AMD cards, and on the graphics inside of an Intel processor with the same permission</td><td>No</td></tr>
         <tr><td>Fans</td><td>If the board reports them</td><td>No</td></tr>
         <tr><td>CPU and memory of the processes of the system</td><td>Yes</td><td>Only as administrator</td></tr>
         <tr><td>Programs that do not respond</td><td>No</td><td>Yes</td></tr>
         <tr><td>Who uses a file, pausing a process</td><td>Yes</td><td>No</td></tr>
     </tbody>
 </table></div>
+
+<h2 id="watts">Watts on Linux</h2>
+<p>Linux lets only the administrator read the power of the processor. Latexo never runs as the administrator: a small program of its own, <code>latexo-power</code>, reads only that, with a permission given once:</p>
+<pre><code>$ sudo setcap cap_dac_read_search=ep ~/.local/lib/latexo/latexo-power</code></pre>
+<p>Open Latexo again and the watts show next to the temperature. The updates keep the permission, except when that program changes, and then the watts disappear until the command runs again. Without it everything else works the same. <code>sudo setcap -r</code> with the same path takes it away.</p>
 
 <h2>Privacy</h2>
 <p>Everything stays on the computer. Latexo only connects to GitHub, to look for a new version, and <a href="settings.html#about">that can be turned off</a>.</p>

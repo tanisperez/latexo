@@ -15,8 +15,9 @@ use crate::state::format;
 use crate::state::lane::Lane;
 use crate::state::readings::{Readings, main_gpu};
 use crate::theme::metrics::{
-    BLOCK_VALUE_SIZE, BLOCK_VALUE_SIZE_CPU, BLOCK_VALUE_SIZE_MEMORY, CORE_COLUMN_MAX,
-    CORE_NUMBER_WIDTH, CORE_SPARK_HEIGHT, CORE_VALUE_WIDTH, CORES_WIDTH, CORES_WIDTH_WIDE,
+    BLOCK_VALUE_SIZE, BLOCK_VALUE_SIZE_CPU, BLOCK_VALUE_SIZE_MEMORY, CORE_HEAT_WIDTH,
+    CORE_HEAT_WIDTH_MANY, CORE_NUMBER_WIDTH, CORE_ROW_MIN_HEIGHT, CORE_SPARK_HEIGHT,
+    CORE_VALUE_WIDTH, CORES_FOOT_HEIGHT, CORES_HEADER_HEIGHT, CORES_WIDTH, CORES_WIDTH_WIDE,
     LANE_ICON_SIZE, LANE_MARGIN_RIGHT, MEMORY_SHARE_HEIGHT, PROGRAM_BAR_WIDTH, PROGRAM_CPU_WIDTH,
     PROGRAM_HEADER_HEIGHT, PROGRAM_MEMORY_WIDTH, PROGRAM_ROW_HEIGHT, RADIUS_SM, ROW_PADDING,
     TEXT_AXIS, TEXT_SM, TIME_ROW_HEIGHT,
@@ -34,10 +35,8 @@ const CPU_SHARE: f32 = 1.05;
 const CHARTS_SHARE: f32 = 1.25;
 /// The share of the height of the memory, over the row of the other lanes.
 const MEMORY_SHARE: f32 = 1.2;
-/// More cores than this have no room for their charts.
-const CORES_WITH_CHART: usize = 32;
-/// The bar of a temperature goes from the first to the second, °C.
-const TEMPERATURE_BAR: (f32, f32) = (30.0, 100.0);
+/// The most threads in two columns, more go in four.
+const THREADS_IN_TWO: usize = 32;
 /// The rows of the programs until their room is measured.
 const PROGRAMS_AT_FIRST: usize = 12;
 /// The time over the ruler stays inside of it this close to its sides.
@@ -101,7 +100,7 @@ impl AppView {
                             .when(index > 0, |view| {
                                 view.border_l_1().border_color(palette.border)
                             })
-                            .child(name)
+                            .child(name.children(self.block_power(*lane, readings)))
                             .child(chart)
                     }));
                 view.child(row)
@@ -217,16 +216,8 @@ impl AppView {
         }
         let latest = self.monitor.latest.as_deref();
         match lane {
-            Lane::Cpu => [
-                Some(detail).filter(|detail| !detail.is_empty()),
-                readings
-                    .get(&SeriesKey::CpuFrequency)
-                    .map(|mhz| format::frequency(mhz as u64)),
-            ]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(", "),
+            // They are in the chart.
+            Lane::Disk => String::new(),
             Lane::Memory => {
                 let total = latest.map_or(0, |sample| sample.memory.total);
                 let used = readings.get(&SeriesKey::MemoryUsed).unwrap_or(0.0);
@@ -268,19 +259,60 @@ impl AppView {
             .flex_1()
             .child(
                 self.block_name(Lane::Cpu, BLOCK_VALUE_SIZE_CPU, readings, palette, cx)
+                    .children(readings.and_then(|readings| self.power(readings, palette)))
                     .children(readings.and_then(|readings| self.hottest(readings, palette))),
             )
             .child(self.block_chart(Lane::Cpu, axis, width, palette))
             .child(self.time_row(axis, palette))
     }
 
+    /// The watts of the processor, when this user may read them.
+    fn power(&self, readings: &Readings, palette: &Palette) -> Option<impl IntoElement + use<>> {
+        let watts = readings.get(&SeriesKey::CpuPower)?;
+        Some(
+            h_flex()
+                .flex_none()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    Icon::new(IconName::Zap)
+                        .with_size(px(14.0))
+                        .text_color(palette.warning),
+                )
+                .child(
+                    div()
+                        .text_size(px(BLOCK_VALUE_SIZE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(format::watts(watts)),
+                ),
+        )
+    }
+
+    /// The watts of the graphics card, at the end of its header.
+    fn block_power(&self, lane: Lane, readings: Option<&Readings>) -> Option<Div> {
+        let gpu = main_gpu(&self.monitor.history);
+        let watts = readings
+            .filter(|_| lane == Lane::Gpu)?
+            .get(&SeriesKey::GpuPower(gpu))?;
+        Some(
+            div()
+                .flex_none()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(format::watts(watts)),
+        )
+    }
+
     /// The temperature of the hottest core, or of the processor when it does not tell each one.
     fn hottest(&self, readings: &Readings, palette: &Palette) -> Option<impl IntoElement + use<>> {
         let core = self
-            .cores_shown()
+            .threads_shown()
             .into_iter()
             .enumerate()
-            .filter_map(|(core, _)| Some((core, readings.get(&SeriesKey::CoreTemperature(core))?)))
+            .filter_map(|(thread, core)| {
+                Some((thread, readings.get(&SeriesKey::CoreTemperature(core))?))
+            })
+            // The first of the threads of a core.
+            .rev()
             .max_by(|a, b| a.1.total_cmp(&b.1));
         let celsius = match core {
             Some((_, celsius)) => celsius,
@@ -288,175 +320,241 @@ impl AppView {
         };
         Some(
             h_flex()
-                .flex_none()
+                .min_w_0()
                 .items_center()
                 .gap(px(6.0))
                 .child(
                     Icon::new(IconName::Thermometer)
                         .with_size(px(14.0))
+                        .flex_none()
                         .text_color(palette.lane(Lane::Temperature)),
                 )
                 .child(
                     div()
+                        .flex_none()
                         .text_size(px(BLOCK_VALUE_SIZE))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(self.lane_value(Lane::Temperature, celsius)),
                 )
-                .children(core.map(|(core, _)| {
+                .children(core.map(|(thread, _)| {
                     div()
+                        .min_w_0()
+                        .truncate()
                         .text_size(px(TEXT_SM))
                         .text_color(palette.fg_muted)
-                        .child(t!("charts.hottest", core = core + 1).into_owned())
+                        .child(t!("charts.hottest", thread = thread).into_owned())
                 })),
         )
     }
 
-    /// The logical processors of each core.
-    fn cores_shown(&self) -> Vec<Vec<usize>> {
-        let latest = self.monitor.latest.as_deref();
-        latest
-            .map(|sample| sample.cpu.physical_cores())
-            .unwrap_or_default()
+    /// The core of each thread, by its place in `CpuSample::physical_cores`.
+    fn threads_shown(&self) -> Vec<usize> {
+        let Some(sample) = self.monitor.latest.as_deref() else {
+            return Vec::new();
+        };
+        let mut found = vec![0; sample.cpu.cores.len()];
+        for (core, threads) in sample.cpu.physical_cores().into_iter().enumerate() {
+            for thread in threads {
+                found[thread] = core;
+            }
+        }
+        found
     }
 
-    /// Every core with its last usage as a line, its usage and its temperature.
+    /// The processor by its threads: its name and clock, each thread, and the load.
     fn cores(
         &self,
         axis: Axis,
         readings: Option<&Readings>,
         palette: &Palette,
     ) -> impl IntoElement + use<> {
-        let cores = self.cores_shown();
-        let with_chart = cores.len() <= CORES_WITH_CHART;
-        let columns = match cores.len() {
-            0..=CORE_COLUMN_MAX => 1,
-            _ if with_chart => 2,
-            _ => 4,
-        };
-        let width = if columns == 1 {
-            CORES_WIDTH
+        let threads = self.threads_shown();
+        let many = threads.len() > THREADS_IN_TWO;
+        let (columns, width, gap) = if many {
+            (4, CORES_WIDTH_WIDE, 14.0)
         } else {
-            CORES_WIDTH_WIDE
+            (2, CORES_WIDTH, 22.0)
         };
         let warm = readings.is_some_and(|readings| {
-            (0..cores.len()).any(|core| readings.get(&SeriesKey::CoreTemperature(core)).is_some())
+            (0..threads.len()).any(|core| readings.get(&SeriesKey::CoreTemperature(core)).is_some())
         });
-        let rows = cores.len().div_ceil(columns).max(1);
-        h_flex()
-            .flex_none()
-            .w(px(width))
+        let rows = threads.len().div_ceil(columns).max(1);
+        let grid = h_flex()
+            .id("threads")
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .items_stretch()
-            .gap(px(if with_chart { 24.0 } else { 14.0 }))
-            .px(px(ROW_PADDING))
-            .py(px(8.0))
-            .border_l_1()
-            .border_color(palette.border)
-            .children(cores.chunks(rows).enumerate().map(|(column, chunk)| {
+            .gap(px(gap))
+            .overflow_y_scroll()
+            .children(threads.chunks(rows).enumerate().map(|(column, chunk)| {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .h_full()
-                    .children(chunk.iter().enumerate().map(|(row, threads)| {
-                        let core = column * rows + row;
-                        let plot = with_chart.then(|| {
-                            self.core_plot(threads, axis, width / columns as f32, palette)
-                        });
-                        self.core_row(core, threads, plot, warm, readings, palette)
+                    .min_h(px(rows as f32 * CORE_ROW_MIN_HEIGHT))
+                    .children(chunk.iter().enumerate().map(|(row, core)| {
+                        let thread = column * rows + row;
+                        let plot = self.thread_plot(thread, axis, width / columns as f32, palette);
+                        let core = warm.then_some(*core);
+                        self.thread_row(thread, core, plot, many, readings, palette)
                     }))
                     // The last column is as tall as the others.
                     .children((chunk.len()..rows).map(|_| div().flex_1()))
-            }))
+            }));
+        v_flex()
+            .flex_none()
+            .w(px(width))
+            .px(px(ROW_PADDING))
+            .border_l_1()
+            .border_color(palette.border)
+            .text_size(px(TEXT_SM))
+            .child(self.cores_header(readings, palette))
+            .child(grid)
+            .child(self.cores_foot(palette))
     }
 
-    fn core_row(
+    /// The model of the processor, its cores and its clock.
+    fn cores_header(
         &self,
-        core: usize,
-        threads: &[usize],
-        plot: Option<Plot>,
-        warm: bool,
         readings: Option<&Readings>,
         palette: &Palette,
     ) -> impl IntoElement + use<> {
-        let usage = average(threads, |thread| readings?.get(&SeriesKey::Core(thread)));
-        let celsius = readings.and_then(|readings| readings.get(&SeriesKey::CoreTemperature(core)));
-        let number = |width: f32| {
+        let info = self.monitor.info.as_ref();
+        let clock = readings.and_then(|readings| readings.get(&SeriesKey::CpuFrequency));
+        h_flex()
+            .flex_none()
+            .h(px(CORES_HEADER_HEIGHT))
+            .items_center()
+            .gap(px(10.0))
+            .whitespace_nowrap()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(info.map(|info| format::processor(&info.cpu_brand))),
+            )
+            .children(info.map(|info| {
+                div().flex_none().text_color(palette.fg_muted).child(
+                    t!(
+                        "charts.cores",
+                        cores = info.physical_cores.unwrap_or(info.logical_cores),
+                        threads = info.logical_cores
+                    )
+                    .into_owned(),
+                )
+            }))
+            .children(clock.map(|mhz| {
+                div()
+                    .flex_none()
+                    .font_family(palette_mono())
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(format::frequency(mhz as u64))
+            }))
+    }
+
+    /// The load average, on the systems that have it.
+    fn cores_foot(&self, palette: &Palette) -> impl IntoElement + use<> {
+        let latest = self.monitor.latest.as_deref();
+        let load = latest.and_then(|sample| sample.cpu.load_average);
+        h_flex()
+            .flex_none()
+            .h(px(if load.is_some() {
+                CORES_FOOT_HEIGHT
+            } else {
+                8.0
+            }))
+            .items_center()
+            .justify_between()
+            .children(load.map(|_| {
+                div()
+                    .text_color(palette.fg_muted)
+                    .child(t!("open.load").into_owned())
+            }))
+            .children(load.map(|load| {
+                div()
+                    .font_family(palette_mono())
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(load.map(|value| format::decimal(value, 2)).join("  "))
+            }))
+    }
+
+    /// A thread: its number, its usage as a line and as a figure, and the temperature of its core.
+    fn thread_row(
+        &self,
+        thread: usize,
+        core: Option<usize>,
+        plot: Plot,
+        many: bool,
+        readings: Option<&Readings>,
+        palette: &Palette,
+    ) -> impl IntoElement + use<> {
+        let read = |key: &SeriesKey| readings.and_then(|readings| readings.get(key));
+        let figure = |width: f32| {
             h_flex()
                 .flex_none()
                 .w(px(width))
                 .justify_end()
-                .items_center()
-                .gap(px(6.0))
                 .font_weight(FontWeight::MEDIUM)
         };
         h_flex()
             .flex_1()
-            .min_h_0()
+            .min_h(px(CORE_ROW_MIN_HEIGHT))
             .items_center()
-            .gap(px(8.0))
+            .gap(px(if many { 5.0 } else { 8.0 }))
             .whitespace_nowrap()
             .font_family(palette_mono())
-            .text_size(px(TEXT_SM))
+            .line_height(relative(1.15))
             .child(
                 div()
                     .flex_none()
                     .w(px(CORE_NUMBER_WIDTH))
                     .text_color(palette.fg_muted)
-                    .child((core + 1).to_string()),
+                    .child(thread.to_string()),
             )
-            .child(match plot {
-                Some(plot) => div()
+            .child(
+                div()
                     .flex_1()
                     .min_w_0()
-                    .h(px(CORE_SPARK_HEIGHT))
+                    .h_full()
+                    .max_h(px(CORE_SPARK_HEIGHT))
                     .border_b_1()
                     .border_color(palette.border)
                     .child(plot),
-                None => div().flex_1(),
-            })
-            .child(number(CORE_VALUE_WIDTH).children(usage.map(|usage| format::percent(usage, 0))))
-            .when(warm, |row| {
-                row.child(
-                    number(CORE_VALUE_WIDTH + 10.0)
-                        .children(celsius.map(|celsius| {
-                            let (low, high) = TEMPERATURE_BAR;
-                            let share = ((celsius - low) / (high - low)).clamp(0.05, 1.0);
-                            div()
-                                .flex_none()
-                                .w(px(4.0))
-                                .h(px(14.0))
-                                .flex()
-                                .flex_col()
-                                .justify_end()
-                                .rounded(px(2.0))
-                                .bg(palette.hover)
-                                .child(
-                                    div()
-                                        .w_full()
-                                        .h(relative(share))
-                                        .rounded(px(2.0))
-                                        .bg(palette.lane(Lane::Temperature)),
-                                )
-                        }))
-                        .children(
-                            celsius.map(|celsius| self.lane_value(Lane::Temperature, celsius)),
-                        ),
+            )
+            .child(
+                figure(CORE_VALUE_WIDTH).children(
+                    read(&SeriesKey::Core(thread)).map(|usage| format::percent(usage, 0)),
+                ),
+            )
+            .children(core.map(|core| {
+                figure(if many {
+                    CORE_HEAT_WIDTH_MANY
+                } else {
+                    CORE_HEAT_WIDTH
+                })
+                .text_color(palette.heat_text())
+                .children(
+                    read(&SeriesKey::CoreTemperature(core))
+                        .map(|celsius| self.lane_value(Lane::Temperature, celsius))
+                        // Without the unit, for the charts to have some room.
+                        .map(|text| match text.split_once(' ').filter(|_| many) {
+                            Some((value, _)) => format!("{value}°"),
+                            None => text,
+                        }),
                 )
-            })
+            }))
     }
 
-    /// The usage of a core: the average of its logical processors.
-    fn core_plot(&self, threads: &[usize], axis: Axis, width: f32, palette: &Palette) -> Plot {
+    fn thread_plot(&self, thread: usize, axis: Axis, width: f32, palette: &Palette) -> Plot {
         let history: &History = self.shown_history();
-        let series: Vec<_> = threads
-            .iter()
-            .map(|thread| history.series(&SeriesKey::Core(*thread)))
-            .collect();
-        let all: Vec<usize> = (0..series.len()).collect();
+        let series = history.series(&SeriesKey::Core(thread));
         let style = self.settings.chart_style;
         Plot {
             first: trace(
                 history.times(),
-                |index| average(&all, |thread| series[thread]?.at(index)),
+                |index| series?.at(index),
                 axis,
                 points_for(style, width / 2.0),
                 self.max_step(),
@@ -698,16 +796,6 @@ fn centered(element: Div, at: f32) -> Div {
         .justify_center()
 }
 
-/// The average of what `value` gives for each of `of`, `None` when it gives nothing.
-fn average(of: &[usize], value: impl Fn(usize) -> Option<f32>) -> Option<f32> {
-    let (mut sum, mut count) = (0.0, 0.0);
-    for value in of.iter().filter_map(|item| value(*item)) {
-        sum += value;
-        count += 1.0;
-    }
-    (count > 0.0).then_some(sum / count)
-}
-
 /// How the memory is shared out: a bar and its legend.
 fn memory_shares(
     total: u64,
@@ -857,17 +945,4 @@ fn program_row(
                     view.show_process(pid, window, cx);
                 }))
         })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::average;
-
-    #[test]
-    fn a_core_is_the_average_of_its_threads() {
-        let usage = [Some(0.2), Some(0.6), None];
-        assert_eq!(average(&[0, 1], |thread| usage[thread]), Some(0.4));
-        assert_eq!(average(&[1, 2], |thread| usage[thread]), Some(0.6));
-        assert_eq!(average(&[2], |thread| usage[thread]), None);
-    }
 }

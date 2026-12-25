@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Linux release asset: a tarball with the binary, the desktop entry, the icons and the
+# Build the Linux release asset: a tarball with the binary, latexo-power (found next to it), the desktop entry, the icons and the
 # install script.
 #
 # Usage: packaging/linux/package.sh <version> <path-to-latexo-binary> <out-dir> [arch]
@@ -47,6 +47,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 top=$stage/$name
 install -Dm755 "$binary" "$top/bin/latexo"
+install -Dm755 "$(dirname "$binary")/latexo-power" "$top/lib/latexo/latexo-power"
 install -Dm644 "$linux_dir/$app_id.desktop" "$top/share/applications/$app_id.desktop"
 install -Dm644 "$icons_dir/latexo.svg" \
     "$top/share/icons/hicolor/scalable/apps/$app_id.svg"

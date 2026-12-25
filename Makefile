@@ -23,7 +23,7 @@ help:
 	@echo "  clean         Remove build artifacts"
 
 run:
-	cargo run
+	cargo run -p latexo-app
 
 build:
 	cargo build

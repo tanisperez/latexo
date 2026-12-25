@@ -65,6 +65,17 @@ pub fn watts(watts: f32) -> String {
     format!("{} W", format_decimal(value, decimals))
 }
 
+/// The model of a processor without the marks and words around it: `Intel Core i5-1235U`.
+pub fn processor(brand: &str) -> String {
+    let name = brand.replace("(R)", "").replace("(TM)", "");
+    let name = name.split_once(" Gen ").map_or(&*name, |(_, name)| name);
+    let name = name.split(" @ ").next().unwrap_or(name);
+    name.split_whitespace()
+        .filter(|word| !word.ends_with("-Core") && !matches!(*word, "CPU" | "Processor"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// A clock: `4,62 GHz`, `800 MHz`.
 pub fn frequency(mhz: u64) -> String {
     if mhz >= 1000 {
@@ -167,6 +178,16 @@ mod tests {
         assert_eq!(short_path(path, 40), "/srv/one/two/three/file.txt");
         assert_eq!(short_path(path, 20), "…/two/three/file.txt");
         assert_eq!(short_path(path, 5), "…/file.txt");
+    }
+
+    #[test]
+    fn a_processor_is_only_its_model() {
+        let intel = "12th Gen Intel(R) Core(TM) i5-1235U";
+        assert_eq!(processor(intel), "Intel Core i5-1235U");
+        let older = "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz";
+        assert_eq!(processor(older), "Intel Core i7-8700K");
+        let amd = "AMD Ryzen 9 9900X 12-Core Processor";
+        assert_eq!(processor(amd), "AMD Ryzen 9 9900X");
     }
 
     #[test]

@@ -81,14 +81,19 @@ pub const BLOCK_VALUE_SIZE_CPU: f32 = 34.0;
 /// Height of the marks of the time under the processor, and of the bar of the memory.
 pub const TIME_ROW_HEIGHT: f32 = 20.0;
 pub const MEMORY_SHARE_HEIGHT: f32 = 10.0;
-/// The cores: the most in one column, the width with one column and with more, the number of a
-/// core, a value and the height of its chart.
-pub const CORE_COLUMN_MAX: usize = 10;
-pub const CORES_WIDTH: f32 = 330.0;
-pub const CORES_WIDTH_WIDE: f32 = 560.0;
+/// The threads of the processor: the width of their part and with many of them, its header and its
+/// foot, the number of a thread, its usage, its temperature, the most its chart grows and the least
+/// height of a row.
+pub const CORES_WIDTH: f32 = 460.0;
+pub const CORES_WIDTH_WIDE: f32 = 600.0;
+pub const CORES_HEADER_HEIGHT: f32 = 34.0;
+pub const CORES_FOOT_HEIGHT: f32 = 30.0;
 pub const CORE_NUMBER_WIDTH: f32 = 18.0;
-pub const CORE_VALUE_WIDTH: f32 = 42.0;
-pub const CORE_SPARK_HEIGHT: f32 = 18.0;
+pub const CORE_VALUE_WIDTH: f32 = 38.0;
+pub const CORE_HEAT_WIDTH: f32 = 42.0;
+pub const CORE_HEAT_WIDTH_MANY: f32 = 24.0;
+pub const CORE_SPARK_HEIGHT: f32 = 22.0;
+pub const CORE_ROW_MIN_HEIGHT: f32 = 14.0;
 /// The most active programs: their header, a row and the columns.
 pub const PROGRAM_HEADER_HEIGHT: f32 = 36.0;
 pub const PROGRAM_ROW_HEIGHT: f32 = 26.0;

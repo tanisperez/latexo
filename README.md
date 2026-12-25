@@ -18,15 +18,15 @@ processes were busy at each moment.
   <img alt="Latexo's charts: the CPU with each core and its temperature, the memory, the GPU, the disk and the most active programs" src="site/img/hero-light.webp">
 </picture>
 
-- **Charts**: the processor with the temperature of each core, the memory, the GPU, the disk and
+- **Charts**: the processor with each thread and its temperature, the memory, the GPU, the disk and
   the most active programs in one view. The pointer reads every chart at that moment, a drag
   selects a stretch, and a click on a resource opens it with its cores, engines, volumes or
   sensors.
 - **Processes** as applications, as a tree or as a list, each with its last minute. End, pause or
   give another priority to one, once or every time it opens.
 - **Connections**: which process uses each port. And which one uses a file (Linux).
-- **Tray and pill**: an icon that draws the processor, a flyout with the last minutes, and a pill that
-  stays above the other windows.
+- **Tray and mini monitor**: an icon that draws the processor, a flyout with the last minutes, and a
+  mini monitor that stays above the other windows.
 - **History**: the average of each minute for a day, on this computer only.
 - **Light**: the processes are read less often while no list shows them. An idle Latexo draws once per reading.
 - Blue Moon, Indigo and Graphite, light and dark. English, Spanish, Galician and Italian.

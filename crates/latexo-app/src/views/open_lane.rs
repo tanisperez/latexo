@@ -81,6 +81,10 @@ impl AppView {
                     get(&SeriesKey::CpuFrequency).map(|mhz| format::frequency(mhz as u64)),
                 );
                 add(
+                    t!("open.power"),
+                    get(&SeriesKey::CpuPower).map(format::watts),
+                );
+                add(
                     t!("open.load"),
                     sample
                         .cpu
@@ -440,7 +444,7 @@ impl AppView {
                 t!("open.busiest").into_owned(),
                 t!(
                     "open.thread_value",
-                    thread = core + 1,
+                    thread = core,
                     usage = format::percent(*usage, 0)
                 )
                 .into_owned(),
@@ -455,7 +459,7 @@ impl AppView {
                 t!("open.hottest").into_owned(),
                 t!(
                     "open.thread_value",
-                    thread = core + 1,
+                    thread = core,
                     usage = format::temperature(celsius, self.settings.temperature_unit.into())
                 )
                 .into_owned(),

@@ -32,6 +32,9 @@ pub trait LatexoColors {
     /// The color of a lane: blue for the processor, violet for the GPU, green for memory, magenta
     /// for what flows and orange for heat.
     fn lane(&self, lane: Lane) -> Hsla;
+
+    /// The orange of heat for a figure, readable on the background.
+    fn heat_text(&self) -> Hsla;
 }
 
 impl LatexoColors for Palette {
@@ -44,5 +47,9 @@ impl LatexoColors for Palette {
             Lane::Temperature => (0xe07a2e, 0xd9661a),
         };
         rgb(if self.dark { dark } else { light }).into()
+    }
+
+    fn heat_text(&self) -> Hsla {
+        rgb(if self.dark { 0xf0985a } else { 0xb04c0c }).into()
     }
 }
