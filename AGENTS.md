@@ -43,7 +43,8 @@ Expo/React Native conventions here.
 - **Sampling runs on a thread of its own** (`latexo-sampler`), not on gpui's background
   executor: sysinfo's GPU handles are not `Send`. It sends one sample per interval through an
   `async-channel`; the interval is an `AtomicU64` the settings update.
-- **Settings is a modal**, as in the other apps (decided on 2026-12-22), with five pages: General,
+- **Settings is a modal**, as in the other apps (decided on 2026-12-22), with five pages: Appearance
+  (the one of the sibling apps: language, theme, mode and window),
   Charts, Reading and history, System and About.
 - **No side bar and no cards.** The views are in the title bar: Charts, Processes and
   Connections. The interface uses telaio's Blue Moon by default; the colors of the charts belong to the

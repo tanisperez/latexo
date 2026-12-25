@@ -37,10 +37,10 @@ impl Screen {
 /// One category of the Settings modal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SettingsCategory {
-    /// The appearance and the language.
+    /// The language, the theme and the window.
     #[default]
-    General,
-    /// The style and the lanes.
+    Appearance,
+    /// The style and the units.
     Charts,
     /// The interval and the history.
     Reading,
@@ -53,7 +53,7 @@ pub enum SettingsCategory {
 impl SettingsCategory {
     /// Every category, from top to bottom.
     pub const ALL: [SettingsCategory; 5] = [
-        SettingsCategory::General,
+        SettingsCategory::Appearance,
         SettingsCategory::Charts,
         SettingsCategory::Reading,
         SettingsCategory::System,
@@ -62,7 +62,7 @@ impl SettingsCategory {
 
     fn parse(code: &str) -> Option<Self> {
         Some(match code.trim().to_ascii_lowercase().as_str() {
-            "settings" => SettingsCategory::General,
+            "settings" => SettingsCategory::Appearance,
             "settings-charts" => SettingsCategory::Charts,
             "settings-reading" => SettingsCategory::Reading,
             "settings-system" => SettingsCategory::System,

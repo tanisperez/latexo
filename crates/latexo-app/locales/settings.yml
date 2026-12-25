@@ -1,10 +1,10 @@
 # The settings area. Glossary and rules: docs/i18n.md
 _version: 2
-"settings.category.general":
-  en: "General"
-  es: "General"
-  gl: "Xeral"
-  it: "Generale"
+"settings.category.appearance":
+  en: "Appearance"
+  es: "Apariencia"
+  gl: "Aparencia"
+  it: "Aspetto"
 "settings.category.reading":
   en: "Reading and history"
   es: "Lectura e historial"
@@ -36,45 +36,35 @@ _version: 2
   gl: "Restablecer"
   it: "Ripristina"
 "settings.theme":
-  en: "Appearance"
-  es: "Aspecto"
-  gl: "Aspecto"
-  it: "Aspetto"
+  en: "Mode"
+  es: "Modo"
+  gl: "Modo"
+  it: "Modalità"
 "settings.theme_detail":
-  en: "With System, it changes with the desktop."
-  es: "Con Sistema, cambia a la vez que el escritorio."
-  gl: "Con Sistema, cambia á vez que o escritorio."
-  it: "Con Sistema, cambia insieme al desktop."
-"settings.theme_system":
-  en: "System"
-  es: "Sistema"
-  gl: "Sistema"
-  it: "Sistema"
-"settings.theme_light":
-  en: "Light"
-  es: "Claro"
-  gl: "Claro"
-  it: "Chiaro"
-"settings.theme_dark":
-  en: "Dark"
-  es: "Oscuro"
-  gl: "Escuro"
-  it: "Scuro"
+  en: "System follows the light or dark mode of the desktop."
+  es: "Sistema sigue el modo claro u oscuro del escritorio."
+  gl: "Sistema segue o modo claro ou escuro do escritorio."
+  it: "Sistema segue la modalità chiara o scura del desktop."
 "settings.color_theme":
-  en: "Interface color"
-  es: "Color de la interfaz"
-  gl: "Cor da interface"
-  it: "Colore dell'interfaccia"
+  en: "Theme"
+  es: "Tema"
+  gl: "Tema"
+  it: "Tema"
 "settings.color_theme_detail":
-  en: "The colors of the charts do not change."
-  es: "Los colores de las gráficas no cambian."
-  gl: "As cores das gráficas non cambian."
-  it: "I colori dei grafici non cambiano."
+  en: "The colors of the window. Each theme has a light and a dark version. The colors of the charts do not change."
+  es: "Los colores de la ventana. Cada tema tiene una versión clara y otra oscura. Los de las gráficas no cambian."
+  gl: "As cores da xanela. Cada tema ten unha versión clara e outra escura. As das gráficas non cambian."
+  it: "I colori della finestra. Ogni tema ha una versione chiara e una scura. Quelli dei grafici non cambiano."
 "settings.language":
   en: "Language"
   es: "Idioma"
   gl: "Idioma"
   it: "Lingua"
+"settings.language_label":
+  en: "Interface language"
+  es: "Idioma de la interfaz"
+  gl: "Idioma da interface"
+  it: "Lingua dell'interfaccia"
 "settings.language_detail":
   en: "Automatic uses the one of the system."
   es: "Automático usa el del sistema."
@@ -90,6 +80,11 @@ _version: 2
   es: "Temperaturas en"
   gl: "Temperaturas en"
   it: "Temperature in"
+"settings.window":
+  en: "Window"
+  es: "Ventana"
+  gl: "Xanela"
+  it: "Finestra"
 "settings.corners":
   en: "Rounded corners"
   es: "Esquinas redondeadas"

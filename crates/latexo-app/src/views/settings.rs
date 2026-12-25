@@ -8,11 +8,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
 use telaio_app::language::LanguageChoice;
-use telaio_ui::ColorTheme;
 use telaio_ui::components::{
     GhostButton, LabeledRow, SearchableSelect, SecondaryButton, SectionHeading, SegmentedControl,
     SegmentedItem, SelectHandle, SelectOption, SettingsCategory as NavCategory, SettingsLayout,
-    on_pick, pick, select_state, set_options, settings_dialog, switch_halo,
+    ThemeCard, ThemePicker, on_pick, pick, select_state, set_options, settings_dialog, switch_halo,
 };
 
 use crate::state::format;
@@ -104,7 +103,7 @@ impl AppView {
         let palette = cx.palette();
         let category = self.settings_page.category;
         let sections = match category {
-            SettingsCategory::General => self.general_sections(cx),
+            SettingsCategory::Appearance => self.appearance_sections(cx),
             SettingsCategory::Charts => self.chart_sections(cx),
             SettingsCategory::Reading => self.reading_sections(cx),
             SettingsCategory::System => self.system_sections(cx),
@@ -151,54 +150,49 @@ impl AppView {
             .into_any_element()
     }
 
-    fn general_sections(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// The page the sibling apps share: the language, the theme, the mode and the window.
+    fn appearance_sections(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let settings = &self.settings;
-        let theme = segmented(
-            "settings-theme",
-            [
-                (
-                    ThemeChoice::System,
-                    t!("settings.theme_system").into_owned(),
-                ),
-                (ThemeChoice::Light, t!("settings.theme_light").into_owned()),
-                (ThemeChoice::Dark, t!("settings.theme_dark").into_owned()),
-            ],
-            settings.theme,
-            cx,
-            |settings, value| settings.theme = value,
+        let weak = cx.weak_entity();
+        let themes = ThemePicker::new("settings-color-theme", settings.color_theme).on_select(
+            move |theme, window, cx| {
+                let _ = weak.update(cx, |view, cx| {
+                    view.change(window, cx, |settings| settings.color_theme = theme)
+                });
+            },
         );
-        let color = segmented(
-            "settings-color-theme",
-            ColorTheme::ALL.map(|theme| (theme, theme.name().to_string())),
-            settings.color_theme,
-            cx,
-            |settings, value| settings.color_theme = value,
-        );
-        let unit = segmented(
-            "settings-temperature",
-            [
-                (TemperatureChoice::Celsius, "°C".to_string()),
-                (TemperatureChoice::Fahrenheit, "°F".to_string()),
-            ],
-            settings.temperature_unit,
-            cx,
-            |settings, value| settings.temperature_unit = value,
-        );
-        let mut rows = vec![
-            LabeledRow::new(t!("settings.theme"), theme).description(t!("settings.theme_detail")),
-            LabeledRow::new(t!("settings.color_theme"), color)
-                .description(t!("settings.color_theme_detail")),
-        ];
+        let modes = [
+            (ThemeChoice::System, "settings-theme-system"),
+            (ThemeChoice::Light, "settings-theme-light"),
+            (ThemeChoice::Dark, "settings-theme-dark"),
+        ]
+        .map(|(choice, id)| {
+            ThemeCard::new(id, choice.into())
+                .selected(choice == settings.theme)
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    view.change(window, cx, |settings| settings.theme = choice)
+                }))
+        });
+        let mut sections = Vec::new();
         if let Some((select, _)) = &self.settings_page.language {
-            rows.push(
+            sections.push(section(
+                SectionHeading::new(t!("settings.language")),
                 LabeledRow::new(
-                    t!("settings.language"),
+                    t!("settings.language_label"),
                     SearchableSelect::new("settings-language", select).width(SELECT_WIDTH),
                 )
                 .description(t!("settings.language_detail")),
-            );
+            ));
         }
-        rows.push(LabeledRow::new(t!("settings.temperature"), unit));
+        sections.push(section(
+            SectionHeading::new(t!("settings.color_theme"))
+                .description(t!("settings.color_theme_detail")),
+            themes,
+        ));
+        sections.push(section(
+            SectionHeading::new(t!("settings.theme")).description(t!("settings.theme_detail")),
+            h_flex().gap(px(12.0)).children(modes),
+        ));
         // The only system where the window draws its own corners.
         if cfg!(target_os = "linux") {
             let corners = self.toggle(
@@ -207,27 +201,36 @@ impl AppView {
                 cx,
                 |settings, on| settings.rounded_corners = on,
             );
-            rows.push(
+            sections.push(section(
+                SectionHeading::new(t!("settings.window")),
                 LabeledRow::new(t!("settings.corners"), corners)
                     .description(t!("settings.corners_detail")),
-            );
+            ));
         }
-        elements(rows)
+        sections
     }
 
     fn chart_sections(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let styles = h_flex()
             .gap(px(12.0))
             .children(ChartStyle::ALL.map(|style| self.style_card(style, cx)));
+        let unit = segmented(
+            "settings-temperature",
+            [
+                (TemperatureChoice::Celsius, "°C".to_string()),
+                (TemperatureChoice::Fahrenheit, "°F".to_string()),
+            ],
+            self.settings.temperature_unit,
+            cx,
+            |settings, value| settings.temperature_unit = value,
+        );
         vec![
-            v_flex()
-                .gap(px(12.0))
-                .child(
-                    SectionHeading::new(t!("settings.chart_style"))
-                        .description(t!("settings.chart_style_detail")),
-                )
-                .child(styles)
-                .into_any_element(),
+            section(
+                SectionHeading::new(t!("settings.chart_style"))
+                    .description(t!("settings.chart_style_detail")),
+                styles,
+            ),
+            LabeledRow::new(t!("settings.temperature"), unit).into_any_element(),
         ]
     }
 
@@ -552,6 +555,15 @@ fn segmented<T: Copy + PartialEq + 'static, const N: usize>(
 }
 
 /// One section per row, so a line splits them.
+/// A part of a page with its own heading.
+fn section(heading: SectionHeading, content: impl IntoElement) -> AnyElement {
+    v_flex()
+        .gap(px(12.0))
+        .child(heading)
+        .child(content)
+        .into_any_element()
+}
+
 fn elements(rows: Vec<LabeledRow>) -> Vec<AnyElement> {
     rows.into_iter()
         .map(IntoElement::into_any_element)
@@ -560,7 +572,7 @@ fn elements(rows: Vec<LabeledRow>) -> Vec<AnyElement> {
 
 fn label(category: SettingsCategory) -> String {
     match category {
-        SettingsCategory::General => t!("settings.category.general"),
+        SettingsCategory::Appearance => t!("settings.category.appearance"),
         SettingsCategory::Charts => t!("nav.charts"),
         SettingsCategory::Reading => t!("settings.category.reading"),
         SettingsCategory::System => t!("settings.category.system"),
@@ -571,7 +583,7 @@ fn label(category: SettingsCategory) -> String {
 
 fn category_icon(category: SettingsCategory) -> IconName {
     match category {
-        SettingsCategory::General => IconName::SlidersHorizontal,
+        SettingsCategory::Appearance => IconName::Sun,
         SettingsCategory::Charts => IconName::Activity,
         SettingsCategory::Reading => IconName::Clock,
         SettingsCategory::System => IconName::Monitor,
