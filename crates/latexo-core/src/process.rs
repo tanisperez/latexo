@@ -98,6 +98,8 @@ pub struct Row {
     pub name: String,
     /// Its owner.
     pub user: Option<String>,
+    /// Whether that is the user running Latexo.
+    pub own: bool,
     /// How deep it hangs from another row.
     pub depth: usize,
     /// Whether other rows hang from it, and whether they show.
@@ -128,6 +130,7 @@ impl Row {
             pid: process.pid,
             name: process.name.clone(),
             user: process.user.clone(),
+            own: process.own,
             members: vec![process.pid],
             cpu: process.cpu_percent / threads,
             memory: process.memory,

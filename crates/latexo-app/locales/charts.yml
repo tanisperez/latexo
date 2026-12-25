@@ -141,10 +141,10 @@ _version: 2
   gl: "%{share} de %{total}, caché %{cached}"
   it: "%{share} di %{total}, cache %{cached}"
 "charts.disk_detail":
-  en: "reads %{read}, writes %{write}"
-  es: "lee %{read}, escribe %{write}"
-  gl: "le %{read}, escribe %{write}"
-  it: "legge %{read}, scrive %{write}"
+  en: "reading at %{read}, writing at %{write}"
+  es: "leyendo a %{read}, escribiendo a %{write}"
+  gl: "lendo a %{read}, escribindo a %{write}"
+  it: "lettura a %{read}, scrittura a %{write}"
 "charts.network_detail":
   en: "down %{down}, up %{up}"
   es: "baja %{down}, sube %{up}"

@@ -307,13 +307,12 @@ impl AppView {
                     .hover(move |style| style.border_color(hovered))
                     .child(
                         Icon::new(IconName::Search)
-                            .with_size(px(12.0))
+                            .with_size(px(13.0))
                             .text_color(palette.fg_muted),
                     )
                     .child(
                         edit_menu_area(search).flex_1().min_w_0().child(
                             Input::new(search)
-                                .xsmall()
                                 .appearance(false)
                                 .px_0()
                                 .cleanable(true)

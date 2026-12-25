@@ -1,10 +1,10 @@
 # The status area. Glossary and rules: docs/i18n.md
 _version: 2
 "status.live":
-  en: "Live, every %{interval}"
-  es: "En vivo, cada %{interval}"
-  gl: "En directo, cada %{interval}"
-  it: "In tempo reale, ogni %{interval}"
+  en: "Every %{interval}"
+  es: "Cada %{interval}"
+  gl: "Cada %{interval}"
+  it: "Ogni %{interval}"
 "status.paused":
   en: "Paused"
   es: "En pausa"

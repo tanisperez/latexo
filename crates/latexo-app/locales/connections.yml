@@ -30,16 +30,16 @@ _version: 2
   es: "Todas"
   gl: "Todas"
   it: "Tutte"
-"connections.listening":
-  en: "Listening"
-  es: "Escuchan"
-  gl: "Escoitan"
-  it: "In ascolto"
-"connections.connected":
-  en: "Connected"
-  es: "Conectadas"
-  gl: "Conectadas"
-  it: "Connesse"
+"connections.incoming":
+  en: "Incoming"
+  es: "Entrantes"
+  gl: "Entrantes"
+  it: "In entrata"
+"connections.outgoing":
+  en: "Outgoing"
+  es: "Salientes"
+  gl: "Saíntes"
+  it: "In uscita"
 "connections.listens":
   en: "listening"
   es: "escucha"

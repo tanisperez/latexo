@@ -170,6 +170,11 @@ _version: 2
   es: "Es un proceso de %{user}: solo el administrador puede ver esto."
   gl: "É un proceso de %{user}: só o administrador pode ver isto."
   it: "È un processo di %{user}: solo l'amministratore può vederlo."
+"panel.private_own":
+  en: "The system protects this process, even from the user who opened it: only the administrator can see this."
+  es: "El sistema protege este proceso, incluso del usuario que lo abrió: solo el administrador puede ver esto."
+  gl: "O sistema protexe este proceso, mesmo do usuario que o abriu: só o administrador pode ver isto."
+  it: "Il sistema protegge questo processo, anche dall'utente che lo ha aperto: solo l'amministratore può vederlo."
 "panel.private_unknown":
   en: "Only the administrator can see this."
   es: "Solo el administrador puede ver esto."

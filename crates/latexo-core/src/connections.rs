@@ -2,6 +2,7 @@
 //! ([`ConnectionQuery::rows`]), filtered, searched and sorted.
 
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -85,18 +86,18 @@ pub enum ConnectionFilter {
     /// All of them.
     #[default]
     All,
-    /// The ones that wait for others.
-    Listening,
-    /// The ones connected to another side.
-    Connected,
+    /// The ones others open: the ports that wait for them and what connected to those ports.
+    Incoming,
+    /// The ones this machine opened to another side.
+    Outgoing,
 }
 
 impl ConnectionFilter {
     /// Every filter, in the order of the selector.
     pub const ALL: [ConnectionFilter; 3] = [
         ConnectionFilter::All,
-        ConnectionFilter::Listening,
-        ConnectionFilter::Connected,
+        ConnectionFilter::Incoming,
+        ConnectionFilter::Outgoing,
     ];
 }
 
@@ -147,12 +148,21 @@ impl ConnectionQuery {
         name: impl Fn(u32) -> Option<String>,
     ) -> Vec<ConnectionRow> {
         let search = self.search.trim().to_lowercase();
+        // The system does not tell who opened a connection: one on a port that listens came in.
+        let listening: HashSet<(Protocol, u16)> = connections
+            .iter()
+            .filter(|connection| connection.listens())
+            .map(|connection| (connection.protocol, connection.local.port()))
+            .collect();
+        let incoming = |connection: &Connection| {
+            listening.contains(&(connection.protocol, connection.local.port()))
+        };
         let mut rows: Vec<ConnectionRow> = connections
             .iter()
             .filter(|connection| match self.filter {
                 ConnectionFilter::All => true,
-                ConnectionFilter::Listening => connection.listens(),
-                ConnectionFilter::Connected => !connection.listens(),
+                ConnectionFilter::Incoming => incoming(connection),
+                ConnectionFilter::Outgoing => !incoming(connection),
             })
             .map(|connection| ConnectionRow {
                 connection: connection.clone(),
@@ -241,10 +251,32 @@ mod tests {
         assert_eq!(ports(&query), [51820, 8080, 22]);
         query.clicked(ConnectionColumn::Pid);
         assert_eq!(ports(&query), [22, 51820, 8080]);
-        query.filter = ConnectionFilter::Listening;
+        query.filter = ConnectionFilter::Incoming;
         assert_eq!(ports(&query), [22, 8080]);
-        query.filter = ConnectionFilter::Connected;
+        query.filter = ConnectionFilter::Outgoing;
         assert_eq!(ports(&query), [51820]);
+    }
+
+    #[test]
+    fn what_connects_to_a_port_that_listens_is_incoming() {
+        let list = [
+            connection("[::]:22", None, 9),
+            connection("192.0.2.10:22", Some("198.51.100.24:50000"), 10),
+            connection("192.0.2.10:40000", Some("198.51.100.24:22"), 11),
+        ];
+        let pids = |filter| {
+            let query = ConnectionQuery {
+                filter,
+                column: ConnectionColumn::Pid,
+                ..ConnectionQuery::default()
+            };
+            let rows = query.rows(&list, |_| None);
+            rows.iter()
+                .filter_map(|row| row.connection.pid)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(pids(ConnectionFilter::Incoming), [9, 10]);
+        assert_eq!(pids(ConnectionFilter::Outgoing), [11]);
     }
 
     #[test]

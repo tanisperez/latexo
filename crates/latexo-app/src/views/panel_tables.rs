@@ -92,6 +92,9 @@ impl AppView {
         let message = match empty {
             _ if !shown.is_empty() => None,
             Empty::Unread => Some(t!("common.reading")),
+            // Programs with special permissions, as btop, and some of the session are closed to
+            // their own user too.
+            Empty::Private if row.own => Some(t!("panel.private_own")),
             Empty::Private => Some(match &row.user {
                 Some(user) => t!("panel.private", user = user),
                 None => t!("panel.private_unknown"),

@@ -21,6 +21,7 @@ $ LATEXO_LOG=debug latexo
 
 <h2>A process cannot be ended or paused</h2>
 <p>It belongs to another user or to the system. Latexo runs without special permissions, on purpose.</p>
+<p>On Linux, the kernel also closes some processes to the user who opened them: programs with special permissions, as <code>btop</code> or <code>ssh-agent</code>, and some of the desktop.</p>
 
 <h2>Latexo does not start on Linux</h2>
 <p>It needs a Wayland or X11 session and a graphics driver with Vulkan. Running <code>latexo</code> from a terminal shows the error.</p>

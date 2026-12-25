@@ -222,8 +222,8 @@ impl AppView {
                 let weak = cx.weak_entity();
                 let label = match choice {
                     ConnectionFilter::All => t!("connections.all"),
-                    ConnectionFilter::Listening => t!("connections.listening"),
-                    ConnectionFilter::Connected => t!("connections.connected"),
+                    ConnectionFilter::Incoming => t!("connections.incoming"),
+                    ConnectionFilter::Outgoing => t!("connections.outgoing"),
                 };
                 control.item(
                     SegmentedItem::new(label.into_owned())
