@@ -16,11 +16,11 @@ use crate::state::lane::Lane;
 use crate::state::readings::{Readings, main_gpu};
 use crate::theme::metrics::{
     BLOCK_VALUE_SIZE, BLOCK_VALUE_SIZE_CPU, BLOCK_VALUE_SIZE_MEMORY, CORE_HEAT_WIDTH,
-    CORE_HEAT_WIDTH_MANY, CORE_NUMBER_WIDTH, CORE_ROW_MIN_HEIGHT, CORE_SPARK_HEIGHT,
+    CORE_HEAT_WIDTH_MANY, CORE_NUMBER_WIDTH, CORE_ROW_MIN_HEIGHT, CORE_SPARK_SHARE,
     CORE_VALUE_WIDTH, CORES_FOOT_HEIGHT, CORES_HEADER_HEIGHT, CORES_WIDTH, CORES_WIDTH_WIDE,
-    LANE_ICON_SIZE, LANE_MARGIN_RIGHT, MEMORY_SHARE_HEIGHT, PROGRAM_BAR_WIDTH, PROGRAM_CPU_WIDTH,
-    PROGRAM_HEADER_HEIGHT, PROGRAM_MEMORY_WIDTH, PROGRAM_ROW_HEIGHT, RADIUS_SM, ROW_PADDING,
-    TEXT_AXIS, TEXT_SM, TIME_ROW_HEIGHT,
+    CORES_WINDOW, LANE_ICON_SIZE, LANE_MARGIN_RIGHT, MEMORY_SHARE_HEIGHT, PROGRAM_BAR_WIDTH,
+    PROGRAM_CPU_WIDTH, PROGRAM_HEADER_HEIGHT, PROGRAM_MEMORY_WIDTH, PROGRAM_ROW_HEIGHT, RADIUS_SM,
+    ROW_PADDING, TEXT_AXIS, TEXT_SM, TIME_ROW_HEIGHT,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
@@ -119,7 +119,7 @@ impl AppView {
                         .border_b_1()
                         .border_color(palette.border)
                         .child(self.cpu_block(axis, readings, guess * 0.7, &palette, cx))
-                        .child(self.cores(axis, readings, &palette)),
+                        .child(self.cores(axis, readings, guess, &palette)),
                 )
             })
             .child(
@@ -366,18 +366,21 @@ impl AppView {
         &self,
         axis: Axis,
         readings: Option<&Readings>,
+        window: f32,
         palette: &Palette,
     ) -> impl IntoElement + use<> {
         let threads = self.threads_shown();
         let many = threads.len() > THREADS_IN_TWO;
-        let (columns, width, gap) = if many {
+        let (columns, least, gap) = if many {
             (4, CORES_WIDTH_WIDE, 14.0)
         } else {
             (2, CORES_WIDTH, 22.0)
         };
-        let warm = readings.is_some_and(|readings| {
-            (0..threads.len()).any(|core| readings.get(&SeriesKey::CoreTemperature(core)).is_some())
-        });
+        // It grows with the window, as the chart next to it.
+        let width = least * (window / CORES_WINDOW).max(1.0);
+        // From the last sample: the columns stay in place over a moment without temperatures.
+        let latest = self.monitor.latest.as_deref();
+        let warm = latest.is_some_and(|sample| sample.cpu.hottest_core().is_some());
         let rows = threads.len().div_ceil(columns).max(1);
         let grid = h_flex()
             .id("threads")
@@ -517,8 +520,7 @@ impl AppView {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .h_full()
-                    .max_h(px(CORE_SPARK_HEIGHT))
+                    .h(relative(CORE_SPARK_SHARE))
                     .border_b_1()
                     .border_color(palette.border)
                     .child(plot),

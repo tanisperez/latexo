@@ -35,7 +35,8 @@ the same color, lighter. `warning` is only for states: paused charts and the lab
   at the right, with the watts before it, its chart and the marks of the time under it. Next to it,
   460 px with its model, its cores and its clock, then each thread in two columns (its number, its
   usage as a line and as a figure, and the temperature of its core), and the load average. More than
-  32 threads take 600 px and four columns, and more than fit scroll.
+  32 threads take 600 px and four columns, and more than fit scroll. Both widths
+  are for a window of 1280 px and grow with it, and the chart of a thread fills its row.
 - Under it, at the left, the memory with how it is shared out, and under it the GPU and the disk. At the right, the most active programs, in rows of 26 px.
 - The CPU, the memory, the GPU and the disk are always there. The network and the temperature (every
   sensor and fan) open from `Ctrl+K`.
