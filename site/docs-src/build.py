@@ -42,7 +42,7 @@ NAV = [
         ("charts.html", "Charts"),
         ("processes.html", "Processes"),
         ("connections.html", "Connections and files"),
-        ("tray.html", "Tray and pill"),
+        ("tray.html", "Tray and mini monitor"),
     ]),
     ("Reference", [
         ("readings.html", "What Latexo reads"),

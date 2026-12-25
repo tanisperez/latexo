@@ -26,10 +26,10 @@ _version: 2
   gl: "Latexo usa %{cpu} de CPU e %{memory}"
   it: "Latexo usa %{cpu} di CPU e %{memory}"
 "status.pill":
-  en: "Pill"
-  es: "Pastilla"
-  gl: "Pastilla"
-  it: "Pillola"
+  en: "Mini monitor"
+  es: "Minimonitor"
+  gl: "Minimonitor"
+  it: "Mini monitor"
 "status.processes":
   en: "%{total} processes, percentages of the whole CPU"
   es: "%{total} procesos, porcentajes sobre toda la CPU"

@@ -221,15 +221,15 @@ _version: 2
   gl: "Un clic abre as gráficas pequenas."
   it: "Un clic apre i grafici piccoli."
 "settings.floating_pill":
-  en: "Floating pill"
-  es: "Pastilla flotante"
-  gl: "Pastilla flotante"
-  it: "Pillola fluttuante"
+  en: "Mini monitor"
+  es: "Minimonitor"
+  gl: "Minimonitor"
+  it: "Mini monitor"
 "settings.pill_failed":
-  en: "This desktop cannot show the floating pill: %{error}"
-  es: "Este escritorio no puede mostrar la pastilla flotante: %{error}"
-  gl: "Este escritorio non pode amosar a pastilla flotante: %{error}"
-  it: "Questo desktop non può mostrare la pillola fluttuante: %{error}"
+  en: "This desktop cannot show the mini monitor: %{error}"
+  es: "Este escritorio no puede mostrar el minimonitor: %{error}"
+  gl: "Este escritorio non pode amosar o minimonitor: %{error}"
+  it: "Questo desktop non può mostrare il mini monitor: %{error}"
 "settings.log_level":
   en: "Log level"
   es: "Nivel de registro"
