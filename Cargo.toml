@@ -5,7 +5,7 @@ default-members = ["crates/*"]
 
 [workspace.package]
 edition = "2024"
-version = "0.2.0-dev"
+version = "0.2.0"
 publish = false
 license = "Apache-2.0"
 authors = ["Estanislao Pérez Nartallo <tanisperez@gmail.com>"]
@@ -25,7 +25,6 @@ pretty_assertions = "1.4"
 tempfile = "3"
 toml = "1"
 log = "0.4"
-# Local dates for the energy account; the version gpui already builds.
 # Already built by gpui-component (translations); same version.
 rust-i18n = "4.2"
 # CPU, memory, disks, networks, processes and the temperature sensors, on Linux and Windows.
