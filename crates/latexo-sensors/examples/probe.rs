@@ -12,7 +12,7 @@ fn main() {
         return;
     };
     println!("basics open after {:?}", started.elapsed());
-    while let Some(part) = sampler.open_next(Wants::default()) {
+    while let Some(part) = sampler.open_next() {
         println!("{part:?} open after {:?}", started.elapsed());
     }
     println!("{:#?}", sampler.system_info());

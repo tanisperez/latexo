@@ -96,10 +96,7 @@ fn main() {
     let Ok(mut sampler) = latexo_sensors::Sampler::new() else {
         return;
     };
-    while sampler
-        .open_next(latexo_sensors::Wants::default())
-        .is_some()
-    {}
+    while sampler.open_next().is_some() {}
     time("whole sample", runs, || {
         let _ = sampler.sample(latexo_sensors::Wants::default());
     });

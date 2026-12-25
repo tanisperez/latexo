@@ -136,7 +136,7 @@ impl AppView {
             };
             places.add(screen_label(screen), icon, None, Choice::Screen(screen));
         }
-        for lane in self.shown_lanes(self.axis()) {
+        for lane in self.reported(&Lane::ALL, self.axis()) {
             let place = Some(t!("nav.charts").into_owned());
             places.add(lane_label(lane), lane_icon(lane), place, Choice::Lane(lane));
         }

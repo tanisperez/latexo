@@ -55,20 +55,12 @@ pub enum SeriesKey {
     GpuMemory(usize),
     /// One graphics card's temperature, °C.
     GpuTemperature(usize),
-    /// One graphics card's power, W.
-    GpuPower(usize),
     /// One engine of the graphics card, by its name, 0 to 1.
     GpuEngine(String),
     /// A temperature sensor by label, °C.
     Sensor(String),
     /// A fan by label, rpm.
     Fan(String),
-    /// The measured power of the whole machine, W.
-    PowerTotal,
-    /// The processor package power, W.
-    PowerCpu,
-    /// The battery charge, 0 to 1.
-    BatteryCharge,
 }
 
 /// The values of one series, oldest first, aligned with [`History::times`].
@@ -316,12 +308,6 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
         SeriesKey::CpuFrequency,
         sample.cpu.average_frequency_mhz().map(|mhz| mhz as f32),
     );
-    optional(SeriesKey::PowerTotal, sample.power.measured_total());
-    optional(SeriesKey::PowerCpu, sample.power.cpu_package);
-    optional(
-        SeriesKey::BatteryCharge,
-        sample.power.battery.map(|battery| battery.charge),
-    );
     for (index, gpu) in sample.gpus.iter().enumerate() {
         optional(SeriesKey::GpuUsage(index), gpu.usage);
         optional(
@@ -329,7 +315,6 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
             gpu.memory_used.map(|b| b as f32),
         );
         optional(SeriesKey::GpuTemperature(index), gpu.temperature);
-        optional(SeriesKey::GpuPower(index), gpu.power);
     }
     for engine in sample.gpus.iter().flat_map(|gpu| &gpu.engines) {
         values.push((SeriesKey::GpuEngine(engine.name.clone()), engine.usage));

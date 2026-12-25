@@ -10,9 +10,9 @@ use rust_i18n::t;
 use telaio_app::language::LanguageChoice;
 use telaio_ui::ColorTheme;
 use telaio_ui::components::{
-    GhostButton, LabeledRow, NumberStepper, SearchableSelect, SecondaryButton, SectionHeading,
-    SegmentedControl, SegmentedItem, SelectHandle, SelectOption, SettingsCategory as NavCategory,
-    SettingsLayout, on_pick, pick, select_state, set_options, settings_dialog, switch_halo,
+    GhostButton, LabeledRow, SearchableSelect, SecondaryButton, SectionHeading, SegmentedControl,
+    SegmentedItem, SelectHandle, SelectOption, SettingsCategory as NavCategory, SettingsLayout,
+    on_pick, pick, select_state, set_options, settings_dialog, switch_halo,
 };
 
 use crate::state::format;
@@ -20,16 +20,13 @@ use crate::state::lane::Lane;
 use crate::state::monitor::history_csv;
 use crate::state::nav::SettingsCategory;
 use crate::state::settings::{
-    ChartStyle, HistoryKeep, Interval, LogLevel, PRICE_RANGE, PRICE_STEP, Settings,
-    TemperatureChoice, ThemeChoice, config_dir,
+    ChartStyle, HistoryKeep, Interval, LogLevel, Settings, TemperatureChoice, ThemeChoice,
+    config_dir,
 };
-use crate::theme::metrics::{
-    LANE_ICON_SIZE, LANE_ROW_HEIGHT, RADIUS_MD, RADIUS_SM, SELECT_WIDTH, STYLE_CARD_HEIGHT, TEXT_SM,
-};
+use crate::theme::metrics::{RADIUS_MD, SELECT_WIDTH, STYLE_CARD_HEIGHT, TEXT_SM};
 use crate::theme::{LatexoColors, PaletteExt};
 
 use super::chart::Plot;
-use super::lanes::{lane_icon, lane_label};
 use super::logo::logo;
 use super::root::AppView;
 use super::widgets::palette_mono;
@@ -40,34 +37,6 @@ pub struct SettingsPage {
     category: SettingsCategory,
     scroll: ScrollHandle,
     language: Option<(SelectHandle, Subscription)>,
-}
-
-/// A lane carried to another place of the list, and what follows the pointer meanwhile.
-#[derive(Clone, Copy)]
-struct DraggedLane {
-    lane: Lane,
-    index: usize,
-}
-
-impl Render for DraggedLane {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.palette();
-        h_flex()
-            .gap(px(8.0))
-            .px(px(10.0))
-            .py(px(6.0))
-            .rounded(px(RADIUS_SM))
-            .bg(palette.overlay)
-            .border_1()
-            .border_color(palette.border_strong)
-            .text_color(palette.fg)
-            .child(
-                Icon::new(lane_icon(self.lane))
-                    .with_size(px(LANE_ICON_SIZE))
-                    .text_color(palette.lane(self.lane)),
-            )
-            .child(lane_label(self.lane))
-    }
 }
 
 impl AppView {
@@ -247,17 +216,9 @@ impl AppView {
     }
 
     fn chart_sections(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let palette = cx.palette();
         let styles = h_flex()
             .gap(px(12.0))
             .children(ChartStyle::ALL.map(|style| self.style_card(style, cx)));
-        let lanes = v_flex()
-            .rounded(px(RADIUS_MD))
-            .border_1()
-            .border_color(palette.border)
-            .bg(palette.raised)
-            .overflow_hidden()
-            .children((0..self.settings.lanes.len()).map(|index| self.lane_row(index, cx)));
         vec![
             v_flex()
                 .gap(px(12.0))
@@ -266,14 +227,6 @@ impl AppView {
                         .description(t!("settings.chart_style_detail")),
                 )
                 .child(styles)
-                .into_any_element(),
-            v_flex()
-                .gap(px(12.0))
-                .child(
-                    SectionHeading::new(t!("settings.lanes"))
-                        .description(t!("settings.lanes_detail")),
-                )
-                .child(lanes)
                 .into_any_element(),
         ]
     }
@@ -333,64 +286,6 @@ impl AppView {
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.change(window, cx, |settings| settings.chart_style = style)
             }))
-    }
-
-    /// A lane of the list: dragged to its place, with the switch that shows it.
-    fn lane_row(&self, index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let palette = cx.palette();
-        let lane = self.settings.lanes[index];
-        let shown = !self.settings.hidden_lanes.contains(&lane);
-        let last = shown && self.settings.shown_lanes().count() == 1;
-        let weak = cx.weak_entity();
-        let (hover, target) = (palette.hover, palette.accent);
-        h_flex()
-            .id(("settings-lane", index))
-            .h(px(LANE_ROW_HEIGHT))
-            .px(px(14.0))
-            .gap(px(10.0))
-            .items_center()
-            .when(index > 0, |row| {
-                row.border_t_1().border_color(palette.border)
-            })
-            .cursor_grab()
-            .hover(move |row| row.bg(hover))
-            .on_drag(DraggedLane { lane, index }, |dragged, _, _, cx| {
-                cx.new(|_| *dragged)
-            })
-            // The line where it would land.
-            .drag_over::<DraggedLane>(move |row, dragged, _, _| match dragged.index.cmp(&index) {
-                std::cmp::Ordering::Less => row.border_b_2().border_color(target),
-                std::cmp::Ordering::Equal => row,
-                std::cmp::Ordering::Greater => row.border_t_2().border_color(target),
-            })
-            .on_drop(cx.listener(move |view, dragged: &DraggedLane, window, cx| {
-                let from = dragged.lane;
-                view.change(window, cx, |settings| settings.move_lane(from, lane));
-            }))
-            .child(
-                Icon::new(IconName::GripVertical)
-                    .with_size(px(14.0))
-                    .text_color(palette.fg_muted),
-            )
-            .child(
-                Icon::new(lane_icon(lane))
-                    .with_size(px(LANE_ICON_SIZE))
-                    .text_color(palette.lane(lane)),
-            )
-            .child(div().flex_1().min_w_0().truncate().child(lane_label(lane)))
-            .child(switch_halo(
-                ("settings-lane-halo", index),
-                Switch::new(("settings-lane-shown", index))
-                    .checked(shown)
-                    .disabled(last)
-                    .on_click(move |on, window, cx| {
-                        let on = *on;
-                        let _ = weak.update(cx, |view, cx| {
-                            view.change(window, cx, |settings| settings.show_lane(lane, on))
-                        });
-                    }),
-                &palette,
-            ))
     }
 
     fn reading_sections(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -466,19 +361,6 @@ impl AppView {
                 }),
             &cx.palette(),
         );
-        let weak = cx.weak_entity();
-        let currency = settings.currency.clone();
-        let price = NumberStepper::new("settings-price", settings.energy_price)
-            .step(PRICE_STEP)
-            .range(*PRICE_RANGE.start(), *PRICE_RANGE.end())
-            .format(move |value| format!("{} {currency}", format::decimal(f64::from(value), 2)))
-            .on_change(move |value, window, cx| {
-                let _ = weak.update(cx, |view, cx| {
-                    view.change(window, cx, |settings| {
-                        settings.energy_price = (value * 100.0).round() / 100.0
-                    })
-                });
-            });
         let log_level = segmented(
             "settings-log-level",
             [
@@ -506,14 +388,7 @@ impl AppView {
                 }),
             )
             .description(t!("settings.tray_icon_detail")),
-            LabeledRow::new(t!("settings.price"), price).description(t!("settings.price_detail")),
         ];
-        if let Some(note) = self.power_note() {
-            let missing = div()
-                .text_color(cx.palette().fg_muted)
-                .child(t!("common.dash").into_owned());
-            rows.push(LabeledRow::new(t!("settings.cpu_power"), missing).description(note));
-        }
         rows.push(log);
         elements(rows)
     }
@@ -597,18 +472,6 @@ impl AppView {
                 cx.notify();
             }
         }
-    }
-
-    /// Why the power of the processor cannot be read, `None` when it can or it is not known yet.
-    fn power_note(&self) -> Option<String> {
-        let readable = self.monitor.capabilities?.package_power;
-        let note = match readable {
-            Some(true) => return None,
-            _ if cfg!(windows) => t!("settings.power_note_windows"),
-            Some(false) => t!("settings.power_note_root"),
-            None => t!("settings.power_note_none"),
-        };
-        Some(note.into_owned())
     }
 
     pub(super) fn set_floating_pill(

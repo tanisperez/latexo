@@ -11,8 +11,8 @@ only adds what is specific to Latexo, and wins where the two differ.
 ## Project
 
 Latexo ("heartbeat" in Galician) is a native system monitor for **Linux and Windows**, written in
-Rust with `gpui` (through `gpui-kit`) and telaio. It draws the CPU, memory, GPU, disks, network,
-temperatures and energy over the same stretch of time, and has views for the processes and the
+Rust with `gpui` (through `gpui-kit`) and telaio. It draws the CPU, memory, GPU, disks, network and
+temperatures over the same stretch of time, and has views for the processes and the
 connections. Postino (`~/dev/postino`) is the reference implementation and ted
 (`~/dev/ted`) and Hórreo (`~/dev/horreo`) the closest siblings: copy their skeleton, conventions and
 patterns, and rename.
@@ -38,10 +38,8 @@ Expo/React Native conventions here.
   `telaio-app`, `telaio-update`) pinned to one tag in `[workspace.dependencies]`. `cargo tree -d --depth 0 | grep gpui` must stay empty.
 - **Readings: `sysinfo` 0.40** (CPU, memory, disks, networks, processes, temperature sensors and
   GPUs through NVML, Vulkan and the Windows performance counters), plus Linux `/sys` readers of
-  our own for what sysinfo lacks: fans (`hwmon`), the battery (`power_supply`), the processor
-  package power (`powercap`, root only on most distributions), the user and kernel split
+  our own for what sysinfo lacks: fans (`hwmon`), the user and kernel split
   (`/proc/stat`) and the temperature of each core (`topology/core_id` matched with `coretemp`).
-  On Windows, the battery through `starship-battery`.
 - **Sampling runs on a thread of its own** (`latexo-sampler`), not on gpui's background
   executor: sysinfo's GPU handles are not `Send`. It sends one sample per interval through an
   `async-channel`; the interval is an `AtomicU64` the settings update.
@@ -52,11 +50,13 @@ Expo/React Native conventions here.
   data and no theme changes them.
 - **The Charts view is a dashboard** (design A, "Como btop", chosen on 2026-12-25): the CPU with each
   physical core and its temperature, the memory, then the GPU and the disk small, and the most
-  active programs. The network, the temperature and the energy are hidden by default. An open
+  active programs. Those four are fixed: Settings has no list of resources (removed on
+  2026-12-25). The network and the temperature open from `Ctrl+K`. An open
   resource is still shown as lanes. The heat map of the temperature of the cores (proposal B, in the
   page "Guardado para más adelante" of the Artifact) is kept for a possible view of its own; its
   history is already recorded (`SeriesKey::CoreTemperature`).
-- **What is not shown is not read** (`state/needs.rs`): a hidden lane costs nothing.
+- **What is expensive is read only when it shows** (`state/needs.rs`): the processes less often
+  outside of their view, and the GPU engines only with its lane open.
 - **The panel of the selected process** (`views/process_panel.rs`, `panel_state.rs`,
   `panel_tables.rs`) has parts: summary, files, connections, threads and environment. The one in
   sight is read every 2 s, all of them every 10 s for the numbers of the tabs, and the environment
@@ -77,9 +77,8 @@ Expo/React Native conventions here.
   and saved in `history.tsv` every 10 minutes and on close, for the 6 and 24 hour ranges (0.2.0
   removed the 7 day one, 2026-12-25). The minutes Latexo was not running are gaps. Settings exports the last hour as
   CSV.
-- Energy: the measured power (the battery discharge on a laptop on battery, else the package and
-  GPU power when readable) added up into watt hours today and this month, saved in
-  `energy.toml`, priced with the `energy_price` setting. Nothing is estimated.
+- **No energy** (decided on 2026-12-25): 0.1.0 measured it, with the price of a kWh. 0.2.0 removed it
+  with the readings only it used, the battery and the power of the processor.
 - **No alerts** (decided on 2026-12-25): 0.1.0 had them, 0.2.0 removed the whole feature.
 - Tray flyout: a click on the tray icon opens `views/flyout.rs` at the bottom right of the
   primary display (a layer shell surface on Wayland, a pop-up elsewhere). It closes when it loses
@@ -107,12 +106,8 @@ Expo/React Native conventions here.
 ## Pending decisions (ask before choosing)
 
 - **Fan curves and fan control**: the design's profiles need a board driver; Latexo only reads.
-- **Estimated power** of the parts without a sensor (memory, disks, board): left out, nothing is
-  estimated today.
-- **Windows sensors beyond sysinfo** (CPU package power, fans, more temperatures) need a kernel
+- **Windows sensors beyond sysinfo** (fans, more temperatures) need a kernel
   driver such as the one of LibreHardwareMonitor. Not planned without the user.
-- **Running elevated** to read root-only counters (RAPL on Linux): not done; Settings
-  explains it.
 - **Code signing on Windows**, and an AUR package.
 
 ## Architecture
@@ -130,8 +125,8 @@ latexo-app ──> latexo-sensors ──> latexo-core
 - `latexo-core`: the domain model, no IO and no gpui. `Sample` (one reading of the whole
   machine), `History` (every series aligned on one ring of times, `NaN` for gaps), the minute
   history (`minutes`: averages per minute, gaps, the `history.tsv` text format), the processes as
-  rows (`process`), their last minute (`tracks`), the busiest ones (`busiest`), the connections, the
-  energy account and the units.
+  rows (`process`), their last minute (`tracks`), the busiest ones (`busiest`), the connections and
+  the units.
 - `latexo-sensors`: reads the machine. `Sampler::new` opens the handles, `Sampler::sample`
   returns one `Sample` with rates over the time since the previous call. `linux` holds the `/sys`
   readers (each takes the root folder, so tests use fixtures), `classify` groups sensors by their
@@ -161,7 +156,7 @@ Everything except `latexo-app` is testable with `cargo test`, with no window and
   The sampling thread sleeps between samples; the UI task sleeps on the channel. Charts never
   draw more points than pixels (`views/chart.rs` buckets at paint time).
 - **Never a made up value**: a reading the platform does not give is `None` and shows as "Not
-  available" or is left out, with a note that explains why when it helps (the package power).
+  available" or is left out, with a note that explains why when it helps.
 - A change the user sees updates `site/docs-src/pages/` in the same commit, and `make docs` passes.
 - New strings go to `crates/latexo-app/locales/<area>.yml` in the four languages at once.
 
@@ -176,7 +171,7 @@ Everything except `latexo-app` is testable with `cargo test`, with no window and
   `target/xwin`, copy `latexo.exe` to the `windows11` VM and run it there.
 - Debug hooks, read once at startup: `LATEXO_LOG=<level>`, `LATEXO_UPDATE_URL` (updater manifest)
   and `LATEXO_OPEN=<view>`: `charts`, `processes`, `connections`, a lane open in the charts
-  (`cpu`, `memory`, `gpu`, `disk`, `network`, `temperature`, `energy`), `settings`,
+  (`cpu`, `memory`, `gpu`, `disk`, `network`, `temperature`), `settings`,
   `settings-charts`, `settings-reading`, `settings-system`, `about` or `flyout`.
 
 ## Working rules

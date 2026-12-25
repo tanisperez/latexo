@@ -6,8 +6,8 @@
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows-blue)
 
 Latexo ("heartbeat" in Galician) is a native system monitor for Linux and Windows, written in Rust.
-It draws the processor, the memory, the graphics card, the disks, the network, the temperatures and
-the energy over the same stretch of time, from the last minute to the last day, and tells which
+It draws the processor, the memory, the graphics card, the disks, the network and the
+temperatures over the same stretch of time, from the last minute to the last day, and tells which
 processes were busy at each moment.
 
 [Website](https://latexo.tanis.codes) · [Documentation](https://latexo.tanis.codes/docs/) ·
@@ -28,7 +28,7 @@ processes were busy at each moment.
 - **Tray and pill**: an icon that draws the processor, a flyout with every lane, and a pill that
   stays above the other windows.
 - **History**: the average of each minute for a day, on this computer only.
-- **Light**: a lane that is hidden is not read. An idle Latexo draws once per reading.
+- **Light**: the processes are read less often while no list shows them. An idle Latexo draws once per reading.
 - Blue Moon, Indigo and Graphite, light and dark. English, Spanish, Galician and Italian.
 
 ## Install
@@ -43,8 +43,8 @@ curl -fsSL https://latexo.tanis.codes/install.sh | bash
 [latest release](https://github.com/tanisperez/latexo/releases/latest). The installer needs no
 administrator.
 
-Some readings need more than a normal user can read: on Linux the power of the processor is for root
-only, and on Windows the fans and most temperatures need a driver. Latexo shows what the computer
+Some readings need more than a normal user can read: on Windows the fans and most temperatures
+need a driver. Latexo shows what the computer
 gives and never makes a value up.
 
 ## Building from source

@@ -14,7 +14,6 @@ use latexo_sensors::control::Priority;
 use serde::Serialize;
 use telaio_ui::ColorTheme;
 
-use super::lane::Lane;
 use crate::theme::metrics::{PANEL_HEIGHT, PANEL_MIN_HEIGHT};
 
 pub use telaio_app::language::LanguageChoice;
@@ -240,11 +239,6 @@ fn serialize_color_theme<S: serde::Serializer>(
     serializer.serialize_str(theme.key())
 }
 
-/// Bounds of the price of a kWh.
-pub const PRICE_RANGE: std::ops::RangeInclusive<f32> = 0.0..=5.0;
-/// Step of the price stepper.
-pub const PRICE_STEP: f32 = 0.01;
-
 /// Every setting.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Settings {
@@ -265,22 +259,12 @@ pub struct Settings {
     pub keep_processes: bool,
     /// Read the machine less often while no chart is in sight.
     pub slow_when_hidden: bool,
-    /// Every lane of the charts, from top to bottom.
-    pub lanes: Vec<Lane>,
-    /// The lanes not shown, nor read. Never all of them. 0.1.0 wrote `hidden_lanes`, with every
-    /// lane shown by default.
-    #[serde(rename = "hidden_charts")]
-    pub hidden_lanes: Vec<Lane>,
     /// How every chart is drawn.
     pub chart_style: ChartStyle,
     /// The range every chart shows.
     pub range: RangeChoice,
     /// °C or °F.
     pub temperature_unit: TemperatureChoice,
-    /// The price of a kWh, for the cost of the energy used.
-    pub energy_price: f32,
-    /// The currency symbol written after the cost.
-    pub currency: String,
     /// Start Latexo when the user logs in.
     pub start_at_login: bool,
     /// Show the floating pill, always above the other windows.
@@ -308,13 +292,9 @@ impl Default for Settings {
             history_keep: HistoryKeep::default(),
             keep_processes: true,
             slow_when_hidden: true,
-            lanes: Lane::ALL.to_vec(),
-            hidden_lanes: vec![Lane::Network, Lane::Temperature, Lane::Energy],
             chart_style: ChartStyle::default(),
             range: RangeChoice::default(),
             temperature_unit: TemperatureChoice::default(),
-            energy_price: 0.16,
-            currency: "€".to_string(),
             start_at_login: false,
             floating_pill: false,
             tray_icon: true,
@@ -322,33 +302,6 @@ impl Default for Settings {
             log_level: LogLevel::default(),
             process_panel_height: PANEL_HEIGHT,
             priorities: Priorities::new(),
-        }
-    }
-}
-
-impl Settings {
-    /// The lanes shown, from top to bottom.
-    pub fn shown_lanes(&self) -> impl Iterator<Item = Lane> {
-        self.lanes
-            .iter()
-            .copied()
-            .filter(|lane| !self.hidden_lanes.contains(lane))
-    }
-
-    /// Shows or hides a lane. The last one shown stays.
-    pub fn show_lane(&mut self, lane: Lane, on: bool) {
-        self.hidden_lanes.retain(|hidden| *hidden != lane);
-        if !on && self.shown_lanes().count() > 1 {
-            self.hidden_lanes.push(lane);
-        }
-    }
-
-    /// Moves a lane to the place of another one.
-    pub fn move_lane(&mut self, lane: Lane, to: Lane) {
-        let place = |wanted: Lane| self.lanes.iter().position(|other| *other == wanted);
-        if let (Some(from), Some(to)) = (place(lane), place(to)) {
-            self.lanes.remove(from);
-            self.lanes.insert(to, lane);
         }
     }
 }
@@ -481,42 +434,11 @@ fn parse_settings(content: &str) -> Settings {
     }) {
         settings.temperature_unit = value;
     }
-    if let Some(value) = table.get("energy_price").and_then(as_f32)
-        && PRICE_RANGE.contains(&value)
-    {
-        settings.energy_price = value;
-    }
-    if let Some(value) = text("currency").filter(|c| !c.trim().is_empty() && c.len() <= 8) {
-        settings.currency = value.trim().to_string();
-    }
     if let Some(value) = flag("keep_processes") {
         settings.keep_processes = value;
     }
     if let Some(value) = flag("slow_when_hidden") {
         settings.slow_when_hidden = value;
-    }
-    let lanes = |key: &str| -> Vec<Lane> {
-        let mut lanes = Vec::new();
-        let names = table.get(key).and_then(toml::Value::as_array);
-        for name in names.into_iter().flatten().filter_map(toml::Value::as_str) {
-            if let Some(lane) = Lane::parse(name).filter(|lane| !lanes.contains(lane)) {
-                lanes.push(lane);
-            }
-        }
-        lanes
-    };
-    // The ones the file does not name go last.
-    settings.lanes = lanes("lanes");
-    for lane in Lane::ALL {
-        if !settings.lanes.contains(&lane) {
-            settings.lanes.push(lane);
-        }
-    }
-    if table.contains_key("hidden_charts") {
-        settings.hidden_lanes.clear();
-        for lane in lanes("hidden_charts") {
-            settings.show_lane(lane, false);
-        }
     }
     if let Some(value) = flag("start_at_login") {
         settings.start_at_login = value;
@@ -585,17 +507,9 @@ mod tests {
             history_keep: HistoryKeep::OneHour,
             keep_processes: false,
             slow_when_hidden: false,
-            lanes: {
-                let mut lanes = Lane::ALL.to_vec();
-                lanes.reverse();
-                lanes
-            },
-            hidden_lanes: vec![Lane::Gpu, Lane::Disk],
             chart_style: ChartStyle::Steps,
             range: RangeChoice::OneHour,
             temperature_unit: TemperatureChoice::Fahrenheit,
-            energy_price: 0.25,
-            currency: "$".to_string(),
             start_at_login: true,
             floating_pill: true,
             tray_icon: false,
@@ -610,45 +524,24 @@ mod tests {
 
     #[test]
     fn each_field_falls_back_on_its_own() {
-        let settings = parse_settings(
-            "theme = \"purple\"\ninterval = \"5s\"\nenergy_price = 99.0\nprocess_panel_height = 3\ncurrency = \"\"\n",
-        );
+        let settings =
+            parse_settings("theme = \"purple\"\ninterval = \"5s\"\nprocess_panel_height = 3\n");
         assert_eq!(settings.theme, ThemeChoice::System);
         assert_eq!(settings.interval, Interval::FiveSeconds);
-        assert_eq!(settings.energy_price, 0.16);
-        assert_eq!(settings.currency, "€");
         assert_eq!(settings.process_panel_height, PANEL_HEIGHT);
-    }
-
-    #[test]
-    fn lanes_keep_their_order_and_one_stays() {
-        let settings = parse_settings(
-            "lanes = [\"gpu\", \"nope\", \"cpu\", \"gpu\"]\nhidden_charts = [\"cpu\"]\n",
-        );
-        assert_eq!(settings.lanes[..3], [Lane::Gpu, Lane::Cpu, Lane::Memory]);
-        assert_eq!(settings.lanes.len(), Lane::ALL.len());
-        assert_eq!(settings.shown_lanes().next(), Some(Lane::Gpu));
-        assert_eq!(settings.shown_lanes().count(), Lane::ALL.len() - 1);
-
-        let mut settings = Settings::default();
-        settings.move_lane(Lane::Cpu, Lane::Gpu);
-        assert_eq!(settings.lanes[..3], [Lane::Memory, Lane::Gpu, Lane::Cpu]);
-        settings.move_lane(Lane::Cpu, Lane::Memory);
-        assert_eq!(settings.lanes, Lane::ALL);
-        let shown = [Lane::Cpu, Lane::Memory, Lane::Gpu, Lane::Disk];
-        assert_eq!(settings.shown_lanes().collect::<Vec<_>>(), shown);
-        settings.hidden_lanes.clear();
-        for lane in Lane::ALL {
-            settings.show_lane(lane, false);
-        }
-        assert_eq!(settings.shown_lanes().collect::<Vec<_>>(), [Lane::Energy]);
-        settings.show_lane(Lane::Cpu, true);
-        assert_eq!(settings.shown_lanes().count(), 2);
     }
 
     #[test]
     fn the_week_of_0_1_0_becomes_a_day() {
         let settings = parse_settings("history_keep = \"7d\"\nrange = \"7d\"\nhidden_lanes = []\n");
+        assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn the_resources_and_the_price_of_0_1_0_are_ignored() {
+        let settings = parse_settings(
+            "lanes = [\"gpu\", \"energy\"]\nhidden_charts = [\"cpu\"]\nenergy_price = 0.25\ncurrency = \"$\"\n",
+        );
         assert_eq!(settings, Settings::default());
     }
 

@@ -14,7 +14,7 @@ latexo-app ──> latexo-sensors ──> latexo-core
 The domain model, plain data and plain functions, no IO:
 
 - `sample`: `Sample`, one reading of the whole machine (CPU and each logical processor, memory,
-  disk throughput, volumes, network and interfaces, temperature sensors, fans, power, GPUs,
+  disk throughput, volumes, network and interfaces, temperature sensors, fans, GPUs,
   processes), and `SystemInfo`, what does not change while the app runs. A value the platform
   cannot read is `None` or an empty list, never zero.
 - `history`: `History`, every series (`SeriesKey`) aligned on one ring of times. Entry `i` of
@@ -27,8 +27,6 @@ The domain model, plain data and plain functions, no IO:
 - `busiest`: the processes that used each resource most, reading by reading and minute by minute.
 - `connections`: `Connection` and the query of the Connections view.
 - `trace`: turns a series into the points a chart has room for, with its gaps.
-- `energy`: `EnergyAccount`, watt hours today and this month, reset when the local day or month
-  changes. Gaps over a minute (a suspended laptop) are not counted.
 - `minutes`: the minute history of the long ranges: `Aggregator` turns samples into the average
   of each minute, `fill_gap` marks the minutes Latexo was not running, and `to_text` and
   `from_text` write and read `history.tsv` (a header with the series names, then one line per
@@ -40,8 +38,8 @@ The domain model, plain data and plain functions, no IO:
 `Sampler::new` opens the processor and the memory, so the first values show at once, and
 `Sampler::open_next` opens the rest one part at a time (sensors, processes, graphics cards, the
 slowest). `Sampler::sample` returns one `Sample` whose rates cover the time since the previous call.
-It takes a `Wants`: a lane that is hidden is not read, and the processes are read less often in the
-views that do not list them.
+It takes a `Wants`: the processes are read less often in the views that do not list them, and the GPU
+engines only with its lane open.
 
 | Reading | Linux | Windows |
 | --- | --- | --- |
@@ -54,8 +52,6 @@ views that do not list them.
 | Temperatures | sysinfo (`hwmon`), grouped by `classify` | sysinfo (WMI thermal zones, needs administrator) |
 | Temperature of each core | `coretemp` matched with `topology/core_id` | none |
 | Fans | `hwmon` `fan*_input` | none without a board driver |
-| Package power | `powercap` `intel-rapl:0` (root only on most systems) | none without a driver |
-| Battery | `power_supply` (charge, power, mains) | `starship-battery` |
 | GPUs, usage per process | sysinfo (NVML, Vulkan, `gpu_busy_percent`); without a device reading, the processes' share added up | sysinfo (performance counters) |
 | GPU engines (3D, video, copy) | the DRM `fdinfo` of the processes this user can read, only while the GPU lane is open | none |
 | Processes | sysinfo; kernel threads left out; names cut at 15 characters take the executable's name | sysinfo |
@@ -85,8 +81,8 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
   sleeps for the rest of the interval. The interval and the `Wants` are shared values the views
   update. The sampler stays on its thread because sysinfo's GPU handles are not `Send`.
 - `state/monitor.rs`: `Monitor`, what has been read: the history, the minutes, the tracks, the
-  busiest processes and the energy.
-- `state/needs.rs`: what the view shown and the lanes need read.
+  busiest processes.
+- `state/needs.rs`: what the view shown and the open lane need read.
 - `views/root.rs`: `AppView` owns the settings and the `Monitor`. A task on the window waits on the
   channel, pushes each sample and notifies: an idle Latexo draws once per sample and does nothing
   else. After three samples without a frame the window is out of sight, and the machine is read
@@ -112,7 +108,6 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
 | File | Where | What |
 | --- | --- | --- |
 | `settings.toml` | config folder (`~/.config/latexo`, `%APPDATA%\latexo`) | every setting |
-| `energy.toml` | config folder | watt hours today and this month |
 | `history.tsv` | config folder | the average of every series per minute, for 24 h (none with "1 h") |
 | `processes.tsv` | config folder | the most active processes of each minute, with "Keep the most active processes" |
 | `window.toml` | config folder | the window size and whether it was maximized |

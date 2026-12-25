@@ -1,15 +1,13 @@
 //! The domain model of Latexo, with no IO and no `gpui`: what one sample of the machine holds
 //! ([`sample`]), the history of every series ([`history`]) and its averages per minute
 //! ([`minutes`]), its lines on a chart ([`trace`]), the process list ([`process`]), its last
-//! minute ([`tracks`]) and who was the most active at each moment ([`busiest`]), the energy account
-//! ([`energy`]) and the units the values are shown in ([`units`]).
+//! minute ([`tracks`]) and who was the most active at each moment ([`busiest`]), and the units the values are shown in ([`units`]).
 //!
 //! `latexo-sensors` fills a [`sample::Sample`] once per interval; the app keeps the history and
 //! draws it. Everything here is plain data and plain functions, unit tested without a machine.
 
 pub mod busiest;
 pub mod connections;
-pub mod energy;
 pub mod environment;
 pub mod history;
 pub mod minutes;
@@ -22,6 +20,6 @@ pub mod units;
 
 pub use history::{History, Range, Series, SeriesKey};
 pub use sample::{
-    Battery, CoreSample, CpuSample, Device, DiskIo, Fan, GpuEngine, GpuSample, Interface,
-    MemorySample, NetworkSample, PowerSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
+    CoreSample, CpuSample, Device, DiskIo, Fan, GpuEngine, GpuSample, Interface, MemorySample,
+    NetworkSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
 };

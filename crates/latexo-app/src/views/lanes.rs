@@ -12,7 +12,7 @@ use gpui_kit::*;
 use latexo_core::busiest::{Named, Resource};
 use latexo_core::minutes::MINUTE;
 use latexo_core::trace::{Axis, gaps, trace};
-use latexo_core::units::{nice_bytes, nice_ceiling};
+use latexo_core::units::nice_bytes;
 use latexo_core::{History, Range, SeriesKey};
 use rust_i18n::t;
 
@@ -48,7 +48,6 @@ const GAP_LABEL_MIN: f32 = 0.1;
 /// The lowest tops of the automatic scales.
 const DISK_FLOOR: f64 = 1024.0 * 1024.0;
 const NETWORK_FLOOR: f64 = 100.0 * 1024.0;
-const POWER_FLOOR: f64 = 20.0;
 
 /// The time an axis ends at, in the clock of each history.
 #[derive(Debug, Clone, Copy)]
@@ -198,8 +197,7 @@ impl AppView {
         }
     }
 
-    /// Closes the open lane when it has nothing to show any more, such as the energy of a laptop
-    /// that was plugged in.
+    /// Closes the open lane when it has nothing to show any more.
     pub(super) fn close_empty_lane(&mut self, cx: &mut Context<Self>) {
         if let Some(open) = self.lanes.open
             && !self.shown_lanes(self.axis()).contains(&open)
@@ -246,19 +244,27 @@ impl AppView {
         Some(Readings::new(samples, Moment::At(index)))
     }
 
-    /// The lanes with something to show: a resource the machine does not report is left out once
-    /// that is known.
+    /// The lanes in sight: the ones always shown, and the open one after them.
     pub(super) fn shown_lanes(&self, axis: Axis) -> Vec<Lane> {
+        let mut lanes = self.reported(&Lane::ALL, axis);
+        lanes.retain(|lane| Lane::SHOWN.contains(lane) || self.lanes.open == Some(*lane));
+        lanes
+    }
+
+    /// The ones of `lanes` with something to show: a resource the machine does not report is left
+    /// out once that is known.
+    pub(super) fn reported(&self, lanes: &[Lane], axis: Axis) -> Vec<Lane> {
         let history = self.shown_history();
         let samples = &self.monitor.history;
         let opening = self.monitor.opening;
         let indexes = history.between(axis.start, axis.end);
-        self.settings
-            .shown_lanes()
+        lanes
+            .iter()
+            .copied()
             .filter(|lane| {
                 let waiting = match lane {
                     Lane::Gpu => opening.gpu,
-                    Lane::Temperature | Lane::Energy => opening.sensors,
+                    Lane::Temperature => opening.sensors,
                     _ => samples.is_empty(),
                 };
                 let key = lane_series(history, *lane).0;
@@ -658,7 +664,7 @@ impl AppView {
     pub(super) fn lane_is_opening(&self, lane: Lane) -> bool {
         match lane {
             Lane::Gpu => self.monitor.opening.gpu,
-            Lane::Temperature | Lane::Energy => self.monitor.opening.sensors,
+            Lane::Temperature => self.monitor.opening.sensors,
             _ => self.monitor.latest.is_none(),
         }
     }
@@ -780,9 +786,7 @@ impl AppView {
                         .text_color(palette.fg_muted)
                         .child(match lane {
                             Lane::Gpu => t!("charts.finding_gpu").into_owned(),
-                            Lane::Temperature | Lane::Energy => {
-                                t!("charts.reading_sensors").into_owned()
-                            }
+                            Lane::Temperature => t!("charts.reading_sensors").into_owned(),
                             _ => String::new(),
                         }),
                 )
@@ -986,10 +990,6 @@ impl AppView {
                     format::temperature(max, self.settings.temperature_unit.into()),
                 )
             }
-            Lane::Energy => {
-                let max = nice_ceiling(peak(&SeriesKey::PowerTotal), POWER_FLOOR) as f32;
-                plain(max, format::watts(max))
-            }
         }
     }
 
@@ -1005,7 +1005,6 @@ impl AppView {
             Lane::Memory => format::bytes(value as u64),
             Lane::Disk | Lane::Network => format::rate(f64::from(value)),
             Lane::Temperature => format::temperature(value, self.settings.temperature_unit.into()),
-            Lane::Energy => format::watts(value),
         }
     }
 
@@ -1080,19 +1079,6 @@ impl AppView {
                     None => source,
                 }
             }
-            Lane::Energy => {
-                let wh = self.monitor.energy.today_wh;
-                let price = f64::from(self.settings.energy_price);
-                t!(
-                    "charts.energy_detail",
-                    energy = format::energy(wh),
-                    cost = format::money(
-                        latexo_core::energy::cost(wh, price),
-                        &self.settings.currency
-                    )
-                )
-                .into_owned()
-            }
         }
     }
 
@@ -1142,15 +1128,17 @@ impl AppView {
         highest(history, lane, history.between(axis.start, axis.end))
     }
 
-    /// The newest value of each lane the machine reports, for the tray flyout.
-    pub(super) fn lane_values(&self) -> Vec<(Lane, String)> {
+    /// The newest value of the ones of `lanes` the machine reports, for the tray flyout and the
+    /// pill.
+    pub(super) fn lane_values(&self, lanes: &[Lane]) -> Vec<(Lane, String)> {
         let samples = &self.monitor.history;
         let Some(index) = samples.len().checked_sub(1) else {
             return Vec::new();
         };
         let now = Readings::new(samples, Moment::At(index));
-        self.settings
-            .shown_lanes()
+        lanes
+            .iter()
+            .copied()
             .filter_map(|lane| Some((lane, self.lane_value(lane, now.value(lane)?))))
             .collect()
     }
@@ -1211,7 +1199,6 @@ pub fn lane_icon(lane: Lane) -> IconName {
         Lane::Disk => IconName::HardDrive,
         Lane::Network => IconName::ArrowDownUp,
         Lane::Temperature => IconName::Thermometer,
-        Lane::Energy => IconName::Zap,
     }
 }
 
@@ -1224,7 +1211,6 @@ pub fn lane_label(lane: Lane) -> String {
         Lane::Disk => t!("lane.disk"),
         Lane::Network => t!("lane.network"),
         Lane::Temperature => t!("lane.temperature"),
-        Lane::Energy => t!("lane.energy"),
     }
     .into_owned()
 }

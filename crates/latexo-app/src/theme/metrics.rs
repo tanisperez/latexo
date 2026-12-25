@@ -119,8 +119,5 @@ pub const PANEL_TABS_HEIGHT: f32 = 32.0;
 pub const PANEL_SEARCH_WIDTH: f32 = 210.0;
 pub const PANEL_SEARCH_HEIGHT: f32 = 24.0;
 pub const FACT_NAME_WIDTH: f32 = 112.0;
-/// Settings: the height of a lane in its list, of the drawing of a style, and the width of a list
-/// box.
-pub const LANE_ROW_HEIGHT: f32 = 39.0;
 pub const STYLE_CARD_HEIGHT: f32 = 73.0;
 pub const SELECT_WIDTH: f32 = 190.0;

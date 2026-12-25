@@ -32,12 +32,8 @@ use super::widgets::{column_title, palette_mono};
 const CPU_SHARE: f32 = 1.05;
 /// The share of the width of the charts under the processor, next to the programs.
 const CHARTS_SHARE: f32 = 1.25;
-/// The share of the height of the memory, over a row of the other lanes.
+/// The share of the height of the memory, over the row of the other lanes.
 const MEMORY_SHARE: f32 = 1.2;
-/// What the memory gets more for each other row of lanes, so its chart keeps some height.
-const MEMORY_EXTRA: f32 = 0.5;
-/// The most lanes in a row under the memory.
-const ROW_LANES: usize = 3;
 /// More cores than this have no room for their charts.
 const CORES_WITH_CHART: usize = 32;
 /// The bar of a temperature goes from the first to the second, °C.
@@ -73,8 +69,6 @@ impl AppView {
             .copied()
             .filter(|lane| !matches!(lane, Lane::Cpu | Lane::Memory))
             .collect();
-        let rows = others.len().div_ceil(ROW_LANES);
-        let per_row = others.len().div_ceil(rows.max(1)).max(1);
         let guess = f32::from(window.viewport_size().width);
         let charts = v_flex()
             .flex_grow(CHARTS_SHARE)
@@ -84,22 +78,22 @@ impl AppView {
             .when(memory, |view| {
                 view.child(
                     self.memory_block(axis, readings, guess / 2.0, &palette, cx)
-                        .flex_grow(MEMORY_SHARE + rows.saturating_sub(1) as f32 * MEMORY_EXTRA)
+                        .flex_grow(MEMORY_SHARE)
                         .flex_basis(px(0.0)),
                 )
                 .when(!cpu, |view| view.child(self.time_row(axis, &palette)))
             })
-            .children(others.chunks(per_row).enumerate().map(|(row, lanes)| {
-                h_flex()
+            .when(!others.is_empty(), |view| {
+                let row = h_flex()
                     .flex_grow(1.0)
                     .flex_basis(px(0.0))
                     .min_h_0()
                     .w_full()
                     .items_stretch()
-                    .when(memory || row > 0, |view| {
+                    .when(memory, |view| {
                         view.border_t_1().border_color(palette.border)
                     })
-                    .children(lanes.iter().enumerate().map(|(index, lane)| {
+                    .children(others.iter().enumerate().map(|(index, lane)| {
                         let name = self.block_name(*lane, BLOCK_VALUE_SIZE, readings, &palette, cx);
                         let chart = self.block_chart(*lane, axis, guess / 4.0, &palette);
                         block()
@@ -109,8 +103,9 @@ impl AppView {
                             })
                             .child(name)
                             .child(chart)
-                    }))
-            }));
+                    }));
+                view.child(row)
+            });
         let body = v_flex()
             .id("dashboard")
             .size_full()

@@ -71,7 +71,6 @@ pub fn lane_series(history: &History, lane: Lane) -> (SeriesKey, Option<SeriesKe
         Lane::Disk => (SeriesKey::DiskRead, Some(SeriesKey::DiskWrite)),
         Lane::Network => (SeriesKey::NetReceived, Some(SeriesKey::NetSent)),
         Lane::Temperature => (temperature_key(history), None),
-        Lane::Energy => (SeriesKey::PowerTotal, None),
     }
 }
 
@@ -113,7 +112,6 @@ fn lane_value(
         Lane::Disk => Some(get(&SeriesKey::DiskRead)? + get(&SeriesKey::DiskWrite)?),
         Lane::Network => Some(get(&SeriesKey::NetReceived)? + get(&SeriesKey::NetSent)?),
         Lane::Temperature => get(&temperature_key(history)),
-        Lane::Energy => get(&SeriesKey::PowerTotal),
     }
 }
 
@@ -154,7 +152,6 @@ mod tests {
         let history = history();
         let now = Readings::new(&history, Moment::At(2));
         assert_eq!(now.value(Lane::Gpu), None);
-        assert_eq!(now.value(Lane::Energy), None);
         assert_eq!(now.value(Lane::Temperature), None);
     }
 

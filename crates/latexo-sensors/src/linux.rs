@@ -1,5 +1,4 @@
-//! What Linux exposes in `/sys` and `/proc` beyond sysinfo: fans (`hwmon`), the battery
-//! (`power_supply`), the processor package power (`powercap`, Intel RAPL and AMD), the user and
+//! What Linux exposes in `/sys` and `/proc` beyond sysinfo: fans (`hwmon`), the user and
 //! kernel split of the CPU time (`/proc/stat`) and which physical core each logical processor is
 //! (`topology/core_id`). Every reader takes the root folder, so the tests point it at fixtures.
 
@@ -8,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use latexo_core::{Battery, Fan};
+use latexo_core::Fan;
 
 fn read_trimmed(path: &Path) -> Option<String> {
     fs::read_to_string(path)
@@ -51,93 +50,6 @@ pub fn read_fans(sys: &Path) -> Vec<Fan> {
         }
     }
     fans
-}
-
-/// The system battery (not a mouse's or a phone's, whose `scope` is `Device`), with the power
-/// going in or out and whether mains power is plugged in.
-pub fn read_battery(sys: &Path) -> Option<Battery> {
-    let supplies: Vec<PathBuf> = fs::read_dir(sys.join("class/power_supply"))
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path())
-        .collect();
-    let kind = |path: &Path| read_trimmed(&path.join("type")).unwrap_or_default();
-    let on_ac = supplies
-        .iter()
-        .any(|path| kind(path) == "Mains" && read_number::<u8>(&path.join("online")) == Some(1));
-    let mut batteries: Vec<&PathBuf> = supplies
-        .iter()
-        .filter(|path| kind(path) == "Battery")
-        .filter(|path| read_trimmed(&path.join("scope")).as_deref() != Some("Device"))
-        .collect();
-    batteries.sort();
-    let battery = batteries.first()?;
-    let charge = read_number::<f32>(&battery.join("capacity"))? / 100.0;
-    let status = read_trimmed(&battery.join("status")).unwrap_or_default();
-    let watts = read_number::<f64>(&battery.join("power_now"))
-        .map(|microwatts| microwatts / 1e6)
-        .or_else(|| {
-            let amps = read_number::<f64>(&battery.join("current_now"))? / 1e6;
-            let volts = read_number::<f64>(&battery.join("voltage_now"))? / 1e6;
-            Some(amps * volts)
-        })
-        .map(|watts| match status.as_str() {
-            "Discharging" => -watts.abs(),
-            _ => watts.abs(),
-        })
-        .map(|watts| watts as f32);
-    Some(Battery {
-        charge: charge.clamp(0.0, 1.0),
-        watts,
-        on_ac,
-    })
-}
-
-/// The processor package power from the `powercap` energy counter. Its file is readable only by
-/// root on most distributions, so this stays `None` for a normal user.
-#[derive(Debug)]
-pub struct PackagePower {
-    energy: PathBuf,
-    max_range: Option<u64>,
-    last: Option<(u64, Instant)>,
-}
-
-impl PackagePower {
-    /// The reader of the first package domain under `sys`, `None` when there is none.
-    pub fn new(sys: &Path) -> Option<Self> {
-        let domain = sys.join("class/powercap/intel-rapl:0");
-        let energy = domain.join("energy_uj");
-        energy.exists().then(|| Self {
-            max_range: read_number(&domain.join("max_energy_range_uj")),
-            energy,
-            last: None,
-        })
-    }
-
-    /// Whether the counter can be read by this user.
-    pub fn readable(&self) -> bool {
-        fs::File::open(&self.energy).is_ok()
-    }
-
-    /// The average power since the last call, in watts. `None` the first time and when the
-    /// counter cannot be read.
-    pub fn watts(&mut self) -> Option<f32> {
-        let now = Instant::now();
-        let energy: u64 = read_number(&self.energy)?;
-        let previous = self.last.replace((energy, now));
-        let (before, then) = previous?;
-        let secs = now.duration_since(then).as_secs_f64();
-        if secs <= 0.0 {
-            return None;
-        }
-        // The counter wraps around at its range.
-        let delta = if energy >= before {
-            energy - before
-        } else {
-            self.max_range?.saturating_sub(before) + energy
-        };
-        Some((delta as f64 / 1e6 / secs) as f32)
-    }
 }
 
 /// The use of the processor between two readings of `/proc/stat`.
@@ -401,35 +313,6 @@ mod tests {
     }
 
     #[test]
-    fn the_system_battery_is_read_and_a_mouse_is_skipped() {
-        let dir = tempfile::tempdir().unwrap();
-        write(dir.path(), "class/power_supply/AC/type", "Mains\n");
-        write(dir.path(), "class/power_supply/AC/online", "0\n");
-        write(dir.path(), "class/power_supply/BAT0/type", "Battery\n");
-        write(dir.path(), "class/power_supply/BAT0/capacity", "81\n");
-        write(
-            dir.path(),
-            "class/power_supply/BAT0/status",
-            "Discharging\n",
-        );
-        write(dir.path(), "class/power_supply/BAT0/power_now", "7500000\n");
-        write(
-            dir.path(),
-            "class/power_supply/hidpp_battery_0/type",
-            "Battery\n",
-        );
-        write(
-            dir.path(),
-            "class/power_supply/hidpp_battery_0/scope",
-            "Device\n",
-        );
-        let battery = read_battery(dir.path()).unwrap();
-        assert_eq!(battery.charge, 0.81);
-        assert_eq!(battery.watts, Some(-7.5));
-        assert!(!battery.on_ac);
-    }
-
-    #[test]
     fn the_cpu_split_comes_from_the_deltas() {
         let dir = tempfile::tempdir().unwrap();
         write(
@@ -452,28 +335,6 @@ mod tests {
                 cores: HashMap::from([(0, 0.5)]),
             })
         );
-    }
-
-    // Its folders have a colon in their names, which Windows does not allow.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn package_power_uses_the_counter_delta() {
-        let dir = tempfile::tempdir().unwrap();
-        write(
-            dir.path(),
-            "class/powercap/intel-rapl:0/energy_uj",
-            "1000000\n",
-        );
-        let mut power = PackagePower::new(dir.path()).unwrap();
-        assert!(power.readable());
-        assert_eq!(power.watts(), None);
-        write(
-            dir.path(),
-            "class/powercap/intel-rapl:0/energy_uj",
-            "3000000\n",
-        );
-        let watts = power.watts().unwrap();
-        assert!(watts > 0.0);
     }
 
     #[test]

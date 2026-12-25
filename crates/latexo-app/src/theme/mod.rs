@@ -30,7 +30,7 @@ fn theme_family(settings: &Settings) -> telaio_ui::ThemeFamily {
 /// the same; the pairs were checked for color blindness next to each other.
 pub trait LatexoColors {
     /// The color of a lane: blue for the processor, violet for the GPU, green for memory, magenta
-    /// for what flows and orange for heat and power.
+    /// for what flows and orange for heat.
     fn lane(&self, lane: Lane) -> Hsla;
 }
 
@@ -41,7 +41,7 @@ impl LatexoColors for Palette {
             Lane::Gpu => (0xa283ff, 0x8a5cf5),
             Lane::Memory => (0x00a888, 0x009d80),
             Lane::Disk | Lane::Network => (0xb946a2, 0x9b3b78),
-            Lane::Temperature | Lane::Energy => (0xe07a2e, 0xd9661a),
+            Lane::Temperature => (0xe07a2e, 0xd9661a),
         };
         rgb(if self.dark { dark } else { light }).into()
     }

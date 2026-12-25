@@ -18,7 +18,7 @@ Every resource belongs to a family, and the family has the color. They live in
 | GPU | GPU, its engines | `#a283ff` | `#8a5cf5` |
 | Memory | memory, cache, swap | `#00a888` | `#009d80` |
 | Flow | disk, network | `#b946a2` | `#9b3b78` |
-| Heat | temperature, fans, energy | `#e07a2e` | `#d9661a` |
+| Heat | temperature, fans | `#e07a2e` | `#d9661a` |
 
 The color marks the data, never the text. A second series of a lane (system time, cache, writes) is
 the same color, lighter. `warning` is only for states: paused charts and the label of a process.
@@ -35,10 +35,9 @@ the same color, lighter. `warning` is only for states: paused charts and the lab
   at the right, its chart and the marks of the time under it. Next to it, 330 px (560 px with more
   than 10) with each physical core: its number, its last usage as a line, its usage and its
   temperature.
-- Under it, at the left, the memory with how it is shared out, and the other resources in rows of
-  up to three. At the right, the most active programs, in rows of 26 px.
-- The CPU, the memory, the GPU and the disk are shown by default. Settings shows the network, the
-  temperature (every sensor and fan) and the energy, and changes the order of the small ones.
+- Under it, at the left, the memory with how it is shared out, and under it the GPU and the disk. At the right, the most active programs, in rows of 26 px.
+- The CPU, the memory, the GPU and the disk are always there. The network and the temperature (every
+  sensor and fan) open from `Ctrl+K`.
 - Disk and network are mirrored: what comes in goes up, what goes out goes down.
 - The pointer over any chart reads all of them at that moment, which goes over the marks of the
   time. A drag selects a stretch: the values become its average and its highest, and the programs
@@ -62,4 +61,4 @@ charts and what can be done to it.
 - The icon: the last five readings of the processor as bars on a dark tile, gray while the charts are paused.
 - The flyout: 360 px wide, a 49 px row per lane with its last 5 minutes, and the buttons Open Latexo
   and Pill.
-- The pill: 40 px high, CPU, memory, GPU, temperature and energy with their last 5 minutes.
+- The pill: 40 px high, CPU, memory, GPU and temperature with their last 5 minutes.

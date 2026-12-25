@@ -39,12 +39,8 @@ impl SeriesKey {
             SeriesKey::GpuUsage(index) => format!("gpu_usage:{index}"),
             SeriesKey::GpuMemory(index) => format!("gpu_memory:{index}"),
             SeriesKey::GpuTemperature(index) => format!("gpu_temperature:{index}"),
-            SeriesKey::GpuPower(index) => format!("gpu_power:{index}"),
             SeriesKey::Sensor(label) => format!("sensor:{}", clean(label)),
             SeriesKey::Fan(label) => format!("fan:{}", clean(label)),
-            SeriesKey::PowerTotal => "power_total".into(),
-            SeriesKey::PowerCpu => "power_cpu".into(),
-            SeriesKey::BatteryCharge => "battery_charge".into(),
         }
     }
 
@@ -63,9 +59,6 @@ impl SeriesKey {
             "disk_write" => Some(SeriesKey::DiskWrite),
             "net_received" => Some(SeriesKey::NetReceived),
             "net_sent" => Some(SeriesKey::NetSent),
-            "power_total" => Some(SeriesKey::PowerTotal),
-            "power_cpu" => Some(SeriesKey::PowerCpu),
-            "battery_charge" => Some(SeriesKey::BatteryCharge),
             _ => None,
         };
         if simple.is_some() {
@@ -79,7 +72,6 @@ impl SeriesKey {
             "gpu_usage" => index().map(SeriesKey::GpuUsage),
             "gpu_memory" => index().map(SeriesKey::GpuMemory),
             "gpu_temperature" => index().map(SeriesKey::GpuTemperature),
-            "gpu_power" => index().map(SeriesKey::GpuPower),
             "device_read" => Some(SeriesKey::DeviceRead(rest.to_string())),
             "device_write" => Some(SeriesKey::DeviceWrite(rest.to_string())),
             "interface_received" => Some(SeriesKey::InterfaceReceived(rest.to_string())),
@@ -214,7 +206,6 @@ mod tests {
             SeriesKey::InterfaceSent("wlan0".into()),
             SeriesKey::DeviceRead("nvme0n1p2".into()),
             SeriesKey::GpuEngine("render".into()),
-            SeriesKey::BatteryCharge,
         ] {
             assert_eq!(SeriesKey::parse(&key.code()), Some(key));
         }

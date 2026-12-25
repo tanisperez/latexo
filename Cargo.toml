@@ -26,7 +26,6 @@ tempfile = "3"
 toml = "1"
 log = "0.4"
 # Local dates for the energy account; the version gpui already builds.
-chrono = "0.4.45"
 # Already built by gpui-component (translations); same version.
 rust-i18n = "4.2"
 # CPU, memory, disks, networks, processes and the temperature sensors, on Linux and Windows.

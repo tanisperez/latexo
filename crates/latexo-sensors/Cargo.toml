@@ -17,10 +17,6 @@ log = { workspace = true }
 # The priority of a process, the clock of its threads and who opened a socket; the version gpui already builds.
 rustix = { version = "1.1", features = ["net", "param", "process"] }
 
-# The battery on Windows (charge, power, plugged in); Linux reads /sys itself.
-[target.'cfg(windows)'.dependencies]
-starship-battery = { version = "0.12", default-features = false }
-
 [dev-dependencies]
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }

@@ -244,49 +244,6 @@ pub struct Fan {
     pub rpm: u32,
 }
 
-/// A battery.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Battery {
-    /// Charge, 0 to 1.
-    pub charge: f32,
-    /// Power going in (charging, positive) or out (discharging, negative), in watts.
-    pub watts: Option<f32>,
-    /// Plugged in.
-    pub on_ac: bool,
-}
-
-/// Power readings, in watts.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct PowerSample {
-    /// The processor package (Intel RAPL, AMD energy counters), when readable.
-    pub cpu_package: Option<f32>,
-    /// The graphics cards together, when readable.
-    pub gpu: Option<f32>,
-    /// The battery, on a laptop.
-    pub battery: Option<Battery>,
-}
-
-impl PowerSample {
-    /// The best known figure for the whole machine: the battery discharge on a laptop running on
-    /// battery (it feeds everything), else the measured parts added up. `None` when nothing is
-    /// measured.
-    pub fn measured_total(&self) -> Option<f32> {
-        if let Some(Battery {
-            watts: Some(watts),
-            on_ac: false,
-            ..
-        }) = self.battery
-            && watts < 0.0
-        {
-            return Some(-watts);
-        }
-        match (self.cpu_package, self.gpu) {
-            (None, None) => None,
-            (cpu, gpu) => Some(cpu.unwrap_or(0.0) + gpu.unwrap_or(0.0)),
-        }
-    }
-}
-
 /// One engine of a graphics card (3D, copy, video decode).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GpuEngine {
@@ -338,8 +295,6 @@ pub struct Sample {
     pub sensors: Vec<Sensor>,
     /// Fans.
     pub fans: Vec<Fan>,
-    /// Power.
-    pub power: PowerSample,
     /// Graphics cards.
     pub gpus: Vec<GpuSample>,
     /// Every process, as of the last time they were read.
@@ -455,26 +410,5 @@ mod tests {
         assert_eq!(cpu.hottest_core(), Some((1, 80.0)));
         assert_eq!(cpu.physical_cores(), [vec![0, 1], vec![2]]);
         assert_eq!(CpuSample::default().average_frequency_mhz(), None);
-    }
-
-    #[test]
-    fn the_measured_total_uses_the_battery_only_when_discharging() {
-        let mut power = PowerSample {
-            cpu_package: Some(10.0),
-            gpu: None,
-            battery: Some(Battery {
-                charge: 0.5,
-                watts: Some(-12.5),
-                on_ac: false,
-            }),
-        };
-        assert_eq!(power.measured_total(), Some(12.5));
-        power.battery = Some(Battery {
-            charge: 0.5,
-            watts: Some(20.0),
-            on_ac: true,
-        });
-        assert_eq!(power.measured_total(), Some(10.0));
-        assert_eq!(PowerSample::default().measured_total(), None);
     }
 }

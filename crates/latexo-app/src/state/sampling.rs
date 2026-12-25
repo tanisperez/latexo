@@ -112,10 +112,10 @@ fn run(sender: &Sender<Message>, interval: &AtomicU64, wants: &Mutex<Wants>) {
         let wants = *wants.lock().unwrap_or_else(PoisonError::into_inner);
         let sample = sampler.sample(wants);
         let opening = Opening {
-            gpu: wants.gpu && sampler.is_pending(Part::Gpu),
-            sensors: wants.needs(Part::Sensors) && sampler.is_pending(Part::Sensors),
+            gpu: sampler.is_pending(Part::Gpu),
+            sensors: sampler.is_pending(Part::Sensors),
         };
-        let open = sampler.is_open(wants);
+        let open = sampler.is_open();
         let capabilities = (open && count.is_multiple_of(CAPABILITIES_EVERY))
             .then(|| sampler.capabilities(&sample));
         count += u64::from(open);
@@ -132,7 +132,7 @@ fn run(sender: &Sender<Message>, interval: &AtomicU64, wants: &Mutex<Wants>) {
             continue;
         }
         // The next parts, until it is time for another sample.
-        while sampler.open_next(wants).is_some() {
+        while sampler.open_next().is_some() {
             if previous.elapsed() >= OPENING_STEP {
                 break;
             }

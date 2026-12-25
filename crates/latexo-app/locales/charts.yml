@@ -155,11 +155,6 @@ _version: 2
   es: "%{source}, ventilador a %{rpm}"
   gl: "%{source}, ventilador a %{rpm}"
   it: "%{source}, ventola a %{rpm}"
-"charts.energy_detail":
-  en: "today %{energy}, %{cost}"
-  es: "hoy %{energy}, %{cost}"
-  gl: "hoxe %{energy}, %{cost}"
-  it: "oggi %{energy}, %{cost}"
 "charts.busiest_now":
   en: "Most active now"
   es: "Más activos ahora"

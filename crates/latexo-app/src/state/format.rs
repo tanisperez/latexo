@@ -4,7 +4,7 @@
 
 use std::path::{MAIN_SEPARATOR, Path};
 
-use latexo_core::units::{Scaled, TemperatureUnit, Uptime, decimals_for, scale_bytes};
+use latexo_core::units::{Scaled, TemperatureUnit, Uptime, scale_bytes};
 use rust_i18n::t;
 use telaio_app::number::{format_decimal, format_integer};
 
@@ -63,21 +63,6 @@ pub fn watts(watts: f32) -> String {
     let value = f64::from(watts.abs());
     let decimals = if value < 10.0 { 1 } else { 0 };
     format!("{} W", format_decimal(value, decimals))
-}
-
-/// Energy: `1,84 kWh`, `840 Wh`.
-pub fn energy(wh: f64) -> String {
-    if wh >= 1000.0 {
-        let kwh = wh / 1000.0;
-        format!("{} kWh", format_decimal(kwh, decimals_for(kwh)))
-    } else {
-        format!("{} Wh", format_decimal(wh, if wh < 10.0 { 1 } else { 0 }))
-    }
-}
-
-/// Money: `0,29 €`.
-pub fn money(amount: f64, currency: &str) -> String {
-    format!("{} {currency}", format_decimal(amount, 2))
 }
 
 /// A clock: `4,62 GHz`, `800 MHz`.
@@ -189,8 +174,6 @@ mod tests {
         assert!(watts(214.4).starts_with("214"));
         assert!(frequency(4620).ends_with("GHz"));
         assert!(frequency(800).ends_with("MHz"));
-        assert!(energy(1840.0).ends_with("kWh"));
-        assert!(energy(840.0).ends_with("Wh"));
         assert!(bytes_round(33_313_157_120).starts_with("31 "));
         assert!(rpm(1240).ends_with("rpm"));
         assert_eq!(duration(9.2), "9 s");

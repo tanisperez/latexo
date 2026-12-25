@@ -1,6 +1,6 @@
 //! The floating pill: a small window always above the others with the processor, the memory, the
-//! graphics card, the temperature and the energy, each with its last 5 minutes. On Wayland it is a layer shell surface anchored
-//! at the top of the screen, which KDE, sway and Hyprland keep above every window (GNOME has no
+//! graphics card and the temperature, each with its last 5 minutes. On Wayland it is a layer shell
+//! surface anchored at the top of the screen, which KDE, sway and Hyprland keep above every window (GNOME has no
 //! layer shell, so it cannot open there); on Windows and X11 it is a pop-up window, always on
 //! top, that the mouse drags. A double click brings the main window to the front.
 
@@ -14,13 +14,7 @@ use crate::theme::metrics::{PILL_HEIGHT, TEXT_AXIS, TEXT_ROW, TITLE_LOGO_SIZE};
 use crate::theme::{Palette, PaletteExt};
 
 /// The lanes it shows, of the ones of the charts.
-const LANES: [Lane; 5] = [
-    Lane::Cpu,
-    Lane::Memory,
-    Lane::Gpu,
-    Lane::Temperature,
-    Lane::Energy,
-];
+const LANES: [Lane; 4] = [Lane::Cpu, Lane::Memory, Lane::Gpu, Lane::Temperature];
 /// The width of a lane, of its words, and of the logo and the empty end.
 const ITEM_WIDTH: f32 = 121.0;
 const WORDS_WIDTH: f32 = 62.0;
@@ -67,9 +61,7 @@ impl PillView {
 
     /// The lanes the pill shows and their values.
     fn lanes(view: &AppView) -> Vec<(Lane, String)> {
-        let mut values = view.lane_values();
-        values.retain(|(lane, _)| LANES.contains(lane));
-        values
+        view.lane_values(&LANES)
     }
 }
 
@@ -91,7 +83,7 @@ impl Render for PillView {
                 )
             })
             .collect();
-        // An item that appears or goes (the GPU, the power) resizes the window to fit.
+        // An item that appears or goes (the GPU) resizes the window to fit.
         if count > 0 && count != self.shown_items {
             self.shown_items = count;
             window.resize(size(px(pill_width(count)), px(PILL_HEIGHT)));

@@ -30,8 +30,3 @@ _version: 2
   es: "Temperatura"
   gl: "Temperatura"
   it: "Temperatura"
-"lane.energy":
-  en: "Energy"
-  es: "Energía"
-  gl: "Enerxía"
-  it: "Energia"

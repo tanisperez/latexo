@@ -1,15 +1,12 @@
 //! What the window shows, in plain Rust: the machine, the newest sample, the history of every
-//! series and the energy account. The sampling task pushes one sample per
+//! series. The sampling task pushes one sample per
 //! interval with [`Monitor::push`]; views only read.
 
 use std::collections::HashSet;
 use std::fs;
-use std::path::Path;
 use std::sync::Arc;
 
-use chrono::{Datelike, Local};
 use latexo_core::busiest::Busiest;
-use latexo_core::energy::EnergyAccount;
 use latexo_core::history::values_of;
 use latexo_core::minutes::{self, Aggregator, MINUTE};
 use latexo_core::tracks::Tracks;
@@ -17,19 +14,12 @@ use latexo_core::{History, Sample, SystemInfo};
 use latexo_sensors::Capabilities;
 use latexo_sensors::control::Priority;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
 use super::settings::{Priorities, config_dir};
 
 /// The samples kept: one hour at the shortest interval (0.5 s).
 pub const HISTORY_CAPACITY: usize = 7200;
 /// The first samples, while the charts are as good as empty.
 const STARTING_SAMPLES: u64 = 10;
-/// The energy account file, in the config folder.
-const ENERGY_FILE: &str = "energy.toml";
-/// How often the energy account is written, in samples.
-const ACCOUNTS_SAVE_EVERY: u64 = 60;
 /// The minute history file, in the config folder.
 const MINUTES_FILE: &str = "history.tsv";
 /// The file with the most active processes of each minute, in the config folder.
@@ -61,8 +51,6 @@ pub struct Monitor {
     pub latest: Option<Arc<Sample>>,
     /// Every series.
     pub history: History,
-    /// Watt hours today and this month.
-    pub energy: EnergyAccount,
     /// The average of every series over each minute, for the long ranges.
     pub minutes: History,
     /// The most active processes of the last hour, in the clock of the samples.
@@ -77,17 +65,15 @@ pub struct Monitor {
     keep_minutes: usize,
     keep_processes: bool,
     minutes_pushed: u64,
-    last_elapsed: Option<f64>,
     pushed: u64,
 }
 
 impl Monitor {
-    /// An empty monitor, with the energy account and the minute history of the last runs. The
-    /// minute history keeps `keep_minutes` minutes, none for 0.
+    /// An empty monitor, with the minute history of the last runs, which keeps
+    /// `keep_minutes` minutes, none for 0.
     pub fn new(keep_minutes: usize, keep_processes: bool) -> Self {
         Self {
             history: History::new(HISTORY_CAPACITY),
-            energy: load(ENERGY_FILE),
             minutes: load_minutes(keep_minutes),
             busiest: Busiest::new(BUSIEST_CAPACITY),
             busiest_minutes: load_busiest(keep_minutes),
@@ -129,18 +115,8 @@ impl Monitor {
         self.save_minutes();
     }
 
-    /// Adds a sample: the history and the energy account.
+    /// Adds a sample to the history.
     pub fn push(&mut self, sample: Sample) {
-        let now = Local::now();
-        let secs = self
-            .last_elapsed
-            .replace(sample.elapsed_secs)
-            .map_or(0.0, |last| sample.elapsed_secs - last);
-        if let Some(watts) = sample.power.measured_total() {
-            let day = i64::from(now.date_naive().num_days_from_ce());
-            let month = i64::from(now.year()) * 12 + i64::from(now.month0());
-            self.energy.add(f64::from(watts), secs, day, month);
-        }
         if self.keep_minutes > 0
             && let Some((time, values)) = self.aggregator.add(unix_now(), values_of(&sample))
         {
@@ -166,9 +142,6 @@ impl Monitor {
         }
         self.latest = Some(Arc::new(sample));
         self.pushed += 1;
-        if self.pushed.is_multiple_of(ACCOUNTS_SAVE_EVERY) {
-            self.save_accounts();
-        }
     }
 
     /// The processes that opened since the last call and have a priority in `priorities`.
@@ -231,13 +204,6 @@ impl Monitor {
             }
         }
     }
-
-    /// Writes the energy account.
-    pub fn save_accounts(&self) {
-        if let Some(base) = config_dir() {
-            save_at(&base, ENERGY_FILE, &self.energy);
-        }
-    }
 }
 
 /// Unix time now, in seconds.
@@ -272,26 +238,6 @@ fn load_busiest(keep_minutes: usize) -> Busiest {
 fn delete(file: &str) {
     if let Some(base) = config_dir() {
         let _ = fs::remove_file(base.join(file));
-    }
-}
-
-/// Reads a file of the config folder, or starts over without it.
-fn load<T: DeserializeOwned + Default>(file: &str) -> T {
-    config_dir()
-        .and_then(|base| fs::read_to_string(base.join(file)).ok())
-        .and_then(|text| toml::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
-fn save_at(base: &Path, file: &str, value: &impl Serialize) {
-    let saved = toml::to_string(value)
-        .map_err(std::io::Error::other)
-        .and_then(|text| {
-            fs::create_dir_all(base)?;
-            fs::write(base.join(file), text)
-        });
-    if let Err(error) = saved {
-        log::warn!("could not save {file}: {error}");
     }
 }
 
@@ -335,9 +281,6 @@ fn history_keys(history: &History) -> Vec<latexo_core::SeriesKey> {
         SeriesKey::DiskWrite,
         SeriesKey::NetReceived,
         SeriesKey::NetSent,
-        SeriesKey::PowerTotal,
-        SeriesKey::PowerCpu,
-        SeriesKey::BatteryCharge,
     ];
     keys.retain(|key| history.series(key).is_some());
     keys
@@ -357,9 +300,6 @@ fn csv_name(key: &latexo_core::SeriesKey) -> String {
         SeriesKey::DiskWrite => "disk_write_bytes_per_s".into(),
         SeriesKey::NetReceived => "net_received_bytes_per_s".into(),
         SeriesKey::NetSent => "net_sent_bytes_per_s".into(),
-        SeriesKey::PowerTotal => "power_total_w".into(),
-        SeriesKey::PowerCpu => "power_cpu_w".into(),
-        SeriesKey::BatteryCharge => "battery_charge".into(),
         other => format!("{other:?}").to_lowercase(),
     }
 }
@@ -369,20 +309,6 @@ fn csv_name(key: &latexo_core::SeriesKey) -> String {
 mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
-
-    #[test]
-    fn the_energy_account_round_trips() {
-        let dir = tempfile::tempdir().unwrap();
-        let account = EnergyAccount {
-            day: 3,
-            month: 4,
-            today_wh: 12.5,
-            month_wh: 100.0,
-        };
-        save_at(dir.path(), ENERGY_FILE, &account);
-        let text = fs::read_to_string(dir.path().join(ENERGY_FILE)).unwrap();
-        assert_eq!(toml::from_str::<EnergyAccount>(&text).unwrap(), account);
-    }
 
     #[test]
     fn the_csv_has_a_header_and_one_row_per_sample() {

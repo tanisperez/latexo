@@ -254,12 +254,6 @@ impl AppView {
             .set_keep_processes(self.settings.keep_processes);
         save_settings(&self.settings);
         self.update_interval();
-        if let Some(lane) = self.lanes.open()
-            && self.settings.hidden_lanes.contains(&lane)
-        {
-            self.open_lane(None, cx);
-        }
-        self.update_wants();
         telaio_app::logging::set_level(self.settings.log_level.to_filter());
         let language = crate::state::locale::resolve(self.settings.language);
         crate::state::locale::apply(language);
@@ -312,7 +306,7 @@ impl AppView {
     /// Tells the sampling thread what the view shown needs.
     pub(super) fn update_wants(&self) {
         self.sampling
-            .set_wants(needs(&self.settings, self.screen, self.lanes.open()));
+            .set_wants(needs(self.screen, self.lanes.open()));
     }
 
     /// The chart range of the settings.
@@ -331,9 +325,8 @@ impl AppView {
         self.focus_handle.focus(window, cx);
     }
 
-    /// Writes the energy account and the minute history, when the window closes.
+    /// Writes the minute history, when the window closes.
     pub fn on_close(&self) {
-        self.monitor.save_accounts();
         self.monitor.save_minutes();
     }
 }

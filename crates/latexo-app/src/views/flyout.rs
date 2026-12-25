@@ -51,7 +51,7 @@ impl FlyoutView {
                 window.remove_window();
             }
         });
-        let lanes = app.read(cx).lane_values().len();
+        let lanes = app.read(cx).lane_values(&Lane::SHOWN).len();
         Self {
             app,
             main,
@@ -66,7 +66,7 @@ impl Render for FlyoutView {
         let palette = cx.palette();
         let view = self.app.read(cx);
         let rows: Vec<_> = view
-            .lane_values()
+            .lane_values(&Lane::SHOWN)
             .into_iter()
             .map(|(lane, value)| {
                 let chart = view.small_plot(lane, WIDTH - NAME_WIDTH, &palette);
@@ -202,7 +202,7 @@ impl AppView {
         }
         let app = cx.entity();
         let main = window.window_handle();
-        let options = flyout_options(self.lane_values().len(), cx);
+        let options = flyout_options(self.lane_values(&Lane::SHOWN).len(), cx);
         let theme = self.settings.theme;
         cx.spawn_in(window, async move |view, cx| {
             let opened = cx.update(|_, cx| {

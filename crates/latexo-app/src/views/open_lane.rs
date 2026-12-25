@@ -161,19 +161,6 @@ impl AppView {
                         .map(|celsius| format::temperature(celsius, unit)),
                 );
             }
-            Lane::Energy => {
-                let energy = &self.monitor.energy;
-                let price = f64::from(self.settings.energy_price);
-                add(t!("open.today"), Some(format::energy(energy.today_wh)));
-                add(t!("open.month"), Some(format::energy(energy.month_wh)));
-                add(
-                    t!("open.month_cost"),
-                    Some(format::money(
-                        latexo_core::energy::cost(energy.month_wh, price),
-                        &self.settings.currency,
-                    )),
-                );
-            }
         }
         facts
     }
@@ -405,26 +392,6 @@ impl AppView {
                     }));
                 }
             }
-            Lane::Energy => {
-                let index = main_gpu(&self.monitor.history);
-                for (label, key) in [
-                    (t!("lane.cpu"), SeriesKey::PowerCpu),
-                    (t!("lane.gpu"), SeriesKey::GpuPower(index)),
-                ] {
-                    if self.monitor.history.series(&key).is_some() {
-                        let max = nice_ceiling(peak(&key), 20.0) as f32;
-                        parts.push(single(label.into_owned(), key, max, &format::watts));
-                    }
-                }
-                if sample.power.battery.is_some() {
-                    parts.push(single(
-                        t!("open.battery").into_owned(),
-                        SeriesKey::BatteryCharge,
-                        1.0,
-                        &share,
-                    ));
-                }
-            }
         }
         parts
     }
@@ -558,7 +525,7 @@ impl AppView {
             Lane::Memory => Resource::Memory,
             Lane::Gpu => Resource::Gpu,
             Lane::Disk => Resource::Disk,
-            Lane::Network | Lane::Temperature | Lane::Energy => return None,
+            Lane::Network | Lane::Temperature => return None,
         };
         let value = |value: f32| match resource {
             Resource::Cpu => format::percent_value(f64::from(value), 1),

@@ -1,10 +1,7 @@
 //! The lanes of the Charts view: one per resource, in the order of the design.
 
-use serde::Serialize;
-
 /// One lane.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lane {
     /// The processor.
     Cpu,
@@ -18,23 +15,23 @@ pub enum Lane {
     Network,
     /// The processor temperature, with the other sensors and the fans.
     Temperature,
-    /// The measured power.
-    Energy,
 }
 
 impl Lane {
     /// Every lane, from top to bottom.
-    pub const ALL: [Lane; 7] = [
+    pub const ALL: [Lane; 6] = [
         Lane::Cpu,
         Lane::Memory,
         Lane::Gpu,
         Lane::Disk,
         Lane::Network,
         Lane::Temperature,
-        Lane::Energy,
     ];
 
-    /// The name used in the settings file, the debug hook and the element ids.
+    /// The ones the charts always show. The others open from the palette (`Ctrl+K`).
+    pub const SHOWN: [Lane; 4] = [Lane::Cpu, Lane::Memory, Lane::Gpu, Lane::Disk];
+
+    /// The name used in the debug hook and the element ids.
     pub fn code(self) -> &'static str {
         match self {
             Lane::Cpu => "cpu",
@@ -43,7 +40,6 @@ impl Lane {
             Lane::Disk => "disk",
             Lane::Network => "network",
             Lane::Temperature => "temperature",
-            Lane::Energy => "energy",
         }
     }
 

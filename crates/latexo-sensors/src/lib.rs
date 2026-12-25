@@ -4,8 +4,7 @@
 //! thread once per interval.
 //!
 //! sysinfo covers what Linux and Windows share (CPU, memory, disks, networks, processes,
-//! temperature sensors and GPUs). On Linux the [`linux`] readers add the fans, the battery, the
-//! processor package power, the user and kernel split and the temperature of each core.
+//! temperature sensors and GPUs). On Linux the [`linux`] readers add the fans, the user and kernel split and the temperature of each core.
 
 pub mod classify;
 pub mod connections;
@@ -24,7 +23,7 @@ use std::time::Instant;
 use latexo_core::process::ProcessInfo;
 use latexo_core::{
     CoreSample, CpuSample, Device, DiskIo, GpuEngine, GpuSample, Interface, MemorySample,
-    NetworkSample, PowerSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
+    NetworkSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
 };
 use sysinfo::{
     Components, CpuRefreshKind, DiskRefreshKind, Disks, Gpus, MemoryRefreshKind, Networks, Pid,
@@ -40,34 +39,6 @@ const SENSOR_LIST_EVERY: u64 = 60;
 /// milliseconds early does not wait for the next one.
 const PROCESSES_EARLY: f64 = 0.1;
 
-/// The first battery on Windows, through `starship-battery`; `None` on a desktop.
-#[cfg(windows)]
-fn windows_battery() -> Option<latexo_core::Battery> {
-    use starship_battery::State;
-    use starship_battery::units::power::watt;
-    use starship_battery::units::ratio::ratio;
-
-    let manager = starship_battery::Manager::new().ok()?;
-    let battery = manager.batteries().ok()?.flatten().next()?;
-    let watts = battery.energy_rate().get::<watt>();
-    let state = battery.state();
-    let watts = match state {
-        State::Discharging => -watts.abs(),
-        _ => watts.abs(),
-    };
-    Some(latexo_core::Battery {
-        charge: battery.state_of_charge().get::<ratio>().clamp(0.0, 1.0),
-        watts: watts.is_finite().then_some(watts),
-        on_ac: !matches!(state, State::Discharging),
-    })
-}
-
-/// No battery reader besides Linux and Windows.
-#[cfg(not(windows))]
-fn windows_battery() -> Option<latexo_core::Battery> {
-    None
-}
-
 /// What the platform can read, for the "Sensors" section of Settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Capabilities {
@@ -75,18 +46,14 @@ pub struct Capabilities {
     pub temperatures: bool,
     /// Fans were found.
     pub fans: bool,
-    /// The processor package power can be read (Linux needs root for it).
-    pub package_power: Option<bool>,
     /// A graphics card with readable usage was found.
     pub gpu: bool,
-    /// A battery was found.
-    pub battery: bool,
 }
 
 /// What is left to open after [`Sampler::new`], in the order [`Sampler::open_next`] opens it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
-    /// The temperature sensors, the fans and the power.
+    /// The temperature sensors and the fans.
     Sensors,
     /// The process list.
     Processes,
@@ -94,50 +61,14 @@ pub enum Part {
     Gpu,
 }
 
-/// What the app needs read, besides the CPU and the memory, which every sample has. A part that
-/// is not wanted costs nothing and is left out of the sample.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What the view in sight needs read, besides what every sample has.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Wants {
     /// The shortest time between two readings of the processes, in seconds: 0 reads them on every
     /// sample. They are the most expensive part.
     pub processes_every: f64,
-    /// The graphics cards.
-    pub gpu: bool,
     /// The busy share of each GPU engine (Linux), which looks at every open file.
     pub gpu_engines: bool,
-    /// The disks.
-    pub disk: bool,
-    /// The network.
-    pub network: bool,
-    /// The temperatures and the fans.
-    pub sensors: bool,
-    /// The power and the battery.
-    pub power: bool,
-}
-
-impl Wants {
-    /// Whether a sample needs `part` open.
-    pub fn needs(self, part: Part) -> bool {
-        match part {
-            Part::Sensors => self.sensors || self.power,
-            Part::Processes => true,
-            Part::Gpu => self.gpu,
-        }
-    }
-}
-
-impl Default for Wants {
-    fn default() -> Self {
-        Self {
-            processes_every: 0.0,
-            gpu: true,
-            gpu_engines: false,
-            disk: true,
-            network: true,
-            sensors: true,
-            power: true,
-        }
-    }
 }
 
 /// The platform handles and the counters of the previous call.
@@ -155,7 +86,6 @@ pub struct Sampler {
     sys: PathBuf,
     proc: PathBuf,
     cpu_times: linux::CpuTimes,
-    package_power: Option<linux::PackagePower>,
     core_ids: Vec<Option<u32>>,
     disk_read_total: u64,
     disk_written_total: u64,
@@ -201,7 +131,6 @@ impl Sampler {
             sys: PathBuf::from("/sys"),
             proc: PathBuf::from("/proc"),
             cpu_times: linux::CpuTimes::default(),
-            package_power: None,
             core_ids: Vec::new(),
             disk_read_total: 0,
             disk_written_total: 0,
@@ -220,18 +149,13 @@ impl Sampler {
         Ok(sampler)
     }
 
-    /// Opens the next part that `wants` needs, and returns it. `None` once they all are open.
-    pub fn open_next(&mut self, wants: Wants) -> Option<Part> {
-        let next = self.pending.iter().position(|part| wants.needs(*part))?;
-        let part = self.pending.remove(next)?;
+    /// Opens the next part, and returns it. `None` once they all are open.
+    pub fn open_next(&mut self) -> Option<Part> {
+        let part = self.pending.pop_front()?;
         match part {
             Part::Sensors => {
                 self.components = optional("sensors", Components::new_with_refreshed_list());
                 if cfg!(target_os = "linux") {
-                    self.package_power = linux::PackagePower::new(&self.sys);
-                    if let Some(power) = self.package_power.as_mut() {
-                        power.watts();
-                    }
                     self.core_ids = linux::core_ids(&self.sys, self.system.cpus().len());
                 }
             }
@@ -250,9 +174,9 @@ impl Sampler {
         Some(part)
     }
 
-    /// Whether everything `wants` needs is open.
-    pub fn is_open(&self, wants: Wants) -> bool {
-        !self.pending.iter().any(|part| wants.needs(*part))
+    /// Whether every part is open.
+    pub fn is_open(&self) -> bool {
+        self.pending.is_empty()
     }
 
     /// Whether `part` is not open yet, so the app can tell "looking for it" from "not there".
@@ -285,12 +209,7 @@ impl Sampler {
         Capabilities {
             temperatures: !sample.sensors.is_empty(),
             fans: !sample.fans.is_empty(),
-            package_power: self
-                .package_power
-                .as_ref()
-                .map(linux::PackagePower::readable),
             gpu: sample.gpus.iter().any(|gpu| gpu.usage.is_some()),
-            battery: sample.power.battery.is_some(),
         }
     }
 
@@ -327,7 +246,7 @@ impl Sampler {
         }
     }
 
-    /// Reads what is open and wanted once. The rates cover the time since the previous call. The
+    /// Reads what is open once. The rates cover the time since the previous call. The
     /// process list is read as often as [`Wants::processes_every`] asks, and the previous one is
     /// repeated in between.
     pub fn sample(&mut self, wants: Wants) -> Sample {
@@ -346,19 +265,17 @@ impl Sampler {
         self.system
             .refresh_cpu_specifics(CpuRefreshKind::everything());
         self.system.refresh_memory();
-        if let Some(disks) = self.disks.as_mut().filter(|_| wants.disk) {
+        if let Some(disks) = self.disks.as_mut() {
             disks.refresh_specifics(
                 true,
                 DiskRefreshKind::nothing().with_storage().with_io_usage(),
             );
         }
-        if let Some(networks) = self.networks.as_mut().filter(|_| wants.network) {
+        if let Some(networks) = self.networks.as_mut() {
             networks.refresh(true);
         }
-        if wants.sensors {
-            self.refresh_sensors();
-        }
-        if let Some(gpus) = self.gpus.as_mut().filter(|_| wants.gpu) {
+        self.refresh_sensors();
+        if let Some(gpus) = self.gpus.as_mut() {
             gpus.refresh(true);
         }
         if read_processes {
@@ -370,38 +287,21 @@ impl Sampler {
                 .max(0.001);
             self.cached_processes = Arc::new(self.processes(process_secs));
         }
-        let (sensors, core_temps) = if wants.sensors {
-            self.sensors()
-        } else {
-            Default::default()
-        };
-        let gpus = if wants.gpu {
-            self.gpus(&sensors, wants.gpu_engines)
-        } else {
-            Vec::new()
-        };
+        let (sensors, core_temps) = self.sensors();
+        let gpus = self.gpus(&sensors, wants.gpu_engines);
         Sample {
             elapsed_secs: now.duration_since(self.started).as_secs_f64(),
             uptime_secs: System::uptime().unwrap_or(0),
             cpu: self.cpu(&core_temps),
             memory: self.memory(),
-            disk_io: wants.disk.then(|| self.disk_io(secs)),
-            volumes: if wants.disk {
-                self.volumes()
-            } else {
-                Vec::new()
-            },
-            network: wants.network.then(|| self.network(secs)),
+            disk_io: Some(self.disk_io(secs)),
+            volumes: self.volumes(),
+            network: Some(self.network(secs)),
             sensors,
-            fans: if wants.sensors && cfg!(target_os = "linux") && !self.is_pending(Part::Sensors) {
+            fans: if cfg!(target_os = "linux") && !self.is_pending(Part::Sensors) {
                 linux::read_fans(&self.sys)
             } else {
                 Vec::new()
-            },
-            power: if wants.power {
-                self.power(&gpus)
-            } else {
-                PowerSample::default()
             },
             gpus,
             processes: self.cached_processes.clone(),
@@ -646,25 +546,6 @@ impl Sampler {
                 }
             })
             .collect()
-    }
-
-    fn power(&mut self, gpus: &[GpuSample]) -> PowerSample {
-        let gpu: Option<f32> = gpus.iter().filter_map(|gpu| gpu.power).reduce(|a, b| a + b);
-        if !cfg!(target_os = "linux") {
-            return PowerSample {
-                gpu,
-                battery: windows_battery(),
-                ..PowerSample::default()
-            };
-        }
-        PowerSample {
-            cpu_package: self
-                .package_power
-                .as_mut()
-                .and_then(linux::PackagePower::watts),
-            gpu,
-            battery: linux::read_battery(&self.sys),
-        }
     }
 
     /// The CPU time of every process, in milliseconds.
