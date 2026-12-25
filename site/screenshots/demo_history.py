@@ -5,6 +5,7 @@ of a computer that compiled, played and was closed at lunch.
     python3 demo_history.py CONFIG_DIR
 """
 import math
+import os
 import random
 import sys
 import time
@@ -18,7 +19,12 @@ MINUTES = 24 * 60
 
 KEYS = ["cpu_usage", "cpu_user", "cpu_system", "cpu_temperature", "memory_used", "memory_cached",
         "disk_read", "disk_write", "net_received", "net_sent", "gpu_usage:0", "gpu_temperature:0",
-        "power_total"]
+        "gpu_memory:0"]
+# The processor is the only part of the real computer that shows: its threads and their cores.
+THREADS = os.cpu_count() or 8
+CORES = len({(Path(f"/sys/devices/system/cpu/cpu{n}/topology/core_id").read_text())
+             for n in range(THREADS)})
+KEYS += [f"core:{n}" for n in range(THREADS)] + [f"core_temperature:{n}" for n in range(CORES)]
 
 
 def between(hours, start, end):
@@ -55,8 +61,13 @@ for ago in range(MINUTES, 0, -1):
         (3 * noise() ** 5 + 90 * build * noise() + 190 * copy * (0.6 + 0.4 * noise())) * MB,
         (0.5 * noise() ** 4 + 38 * download * (0.75 + 0.25 * noise()) + 0.8 * game) * MB,
         (0.2 * noise() ** 4 + 1.6 * download * noise() + 0.3 * game) * MB,
-        gpu, 41 + 31 * game + 2 * noise(), 12 + 38 * usage + 60 * game + 3 * noise(),
+        gpu, 41 + 31 * game + 2 * noise(), (0.7 + 2.9 * game + 0.1 * slow) * GB,
     ]
+    # The first threads work more, and a game keeps two of them busy.
+    for n in range(THREADS):
+        share = usage * (1.25 - 0.5 * n / THREADS) * (0.75 + 0.5 * noise())
+        values.append(min(1.0, share + (0.35 * game if n in (1, 4) else 0)))
+    values += [temperature - 3 + 5 * math.sin(n * 2.3) + noise() for n in range(CORES)]
     rows.append(f"{at}\t" + "\t".join(f"{value:.5g}" for value in values))
     if ago > MINUTES - 1:
         continue

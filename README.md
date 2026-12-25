@@ -15,7 +15,7 @@ processes were busy at each moment.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/img/hero-dark.webp">
-  <img alt="Latexo's charts: a lane per resource over the last hours" src="site/img/hero-light.webp">
+  <img alt="Latexo's charts: the CPU with each core and its temperature, the memory, the GPU, the disk and the most active programs" src="site/img/hero-light.webp">
 </picture>
 
 - **Charts**: the processor with the temperature of each core, the memory, the GPU, the disk and
@@ -25,7 +25,7 @@ processes were busy at each moment.
 - **Processes** as applications, as a tree or as a list, each with its last minute. End, pause or
   give another priority to one, once or every time it opens.
 - **Connections**: which process uses each port. And which one uses a file (Linux).
-- **Tray and pill**: an icon that draws the processor, a flyout with every lane, and a pill that
+- **Tray and pill**: an icon that draws the processor, a flyout with the last minutes, and a pill that
   stays above the other windows.
 - **History**: the average of each minute for a day, on this computer only.
 - **Light**: the processes are read less often while no list shows them. An idle Latexo draws once per reading.

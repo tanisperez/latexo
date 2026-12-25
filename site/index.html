@@ -24,7 +24,7 @@
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="The Latexo window: the CPU, the memory, the GPU, the disk, the network and the temperature as lanes over the last hours, and the value of each one at the moment under the pointer.">
+    <meta property="og:image:alt" content="The Latexo window: the CPU over the last day with each core and its temperature, the memory, the GPU, the disk, and the most active programs at the moment under the pointer.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Latexo, a light system monitor for Linux and Windows">
     <meta name="twitter:description" content="Latexo is a light, native, open source system monitor for Linux and Windows. CPU, memory, GPU, disks, network and temperatures on one ruler of time, with the processes behind every peak.">
@@ -83,7 +83,7 @@
             <div class="wrap">
                 <span class="eyebrow"><span class="pill">Open source</span> Free for everyone, Apache-2.0</span>
                 <h1>The heartbeat of <span class="accent">your computer</span></h1>
-                <p class="lead">Latexo is a native system monitor for Linux and Windows. Every resource on one ruler of time, and the processes behind every peak.</p>
+                <p class="lead">Latexo is a native system monitor for Linux and Windows. Every core and its temperature, the memory, the GPU and the disk on one ruler of time, and the processes behind every peak.</p>
                 <div class="actions">
                     <a class="btn btn-primary" href="install.html">Download Latexo</a>
                     <a class="btn btn-secondary" href="https://github.com/tanisperez/latexo">
@@ -96,9 +96,9 @@
                 <div class="hero-shot">
                     <div class="shot">
                         <img class="light" src="img/hero-light.webp" width="1800" height="1125" fetchpriority="high"
-                            alt="The Latexo window: the CPU, the memory, the GPU, the disk, the network and the temperature as lanes over the last hours, and the value of each one at the moment under the pointer.">
+                            alt="The Latexo window: the CPU over the last day with each core and its temperature, the memory, the GPU, the disk, and the most active programs at the moment under the pointer.">
                         <img class="dark" src="img/hero-dark.webp" width="1800" height="1125" fetchpriority="high"
-                            alt="The Latexo window: the CPU, the memory, the GPU, the disk, the network and the temperature as lanes over the last hours, and the value of each one at the moment under the pointer.">
+                            alt="The Latexo window: the CPU over the last day with each core and its temperature, the memory, the GPU, the disk, and the most active programs at the moment under the pointer.">
                     </div>
                 </div>
             </div>
@@ -108,7 +108,7 @@
             <div class="wrap">
                 <ul>
                     <li><strong>Native, not a browser</strong><span>Written in Rust on gpui, the GPU accelerated UI framework behind the Zed editor.</span></li>
-                    <li><strong>Light on purpose</strong><span>A resource you hide is not read. With the window out of sight, it reads less.</span></li>
+                    <li><strong>Light on purpose</strong><span>It draws once per reading and rests in between. With the window out of sight, it reads less.</span></li>
                     <li><strong>Nothing made up</strong><span>What your computer does not report is left out, never estimated.</span></li>
                     <li><strong>Yours to keep</strong><span>Open source under Apache-2.0. No account, no telemetry, the history stays on your computer.</span></li>
                 </ul>
@@ -170,6 +170,7 @@
                                 <p>As applications, with everything a program started added up. As a tree, to see who started what. Or as a plain list. Each one with its last minute, so a peak that is over is still there.</p>
                                 <ul class="checks">
                                     <li>End, pause or change the priority, once or every time it opens</li>
+                                    <li>Select one for its files, connections, threads and environment</li>
                                     <li>A label for the memory that only grows</li>
                                     <li>Find it by name or PID with <kbd>Ctrl</kbd> <kbd>F</kbd></li>
                                 </ul>
@@ -216,7 +217,7 @@
                     <li class="card">
                         <span class="badge">Tray</span>
                         <h3>An icon that tells</h3>
-                        <p>The tray icon draws the processor. A click shows every resource without opening the window.</p>
+                        <p>The tray icon draws the processor. A click shows the last minutes without opening the window.</p>
                     </li>
                     <li class="card">
                         <span class="badge">Pill</span>
@@ -226,7 +227,7 @@
                     <li class="card">
                         <span class="badge">Ctrl K</span>
                         <h3>One search for everything</h3>
-                        <p>Processes, views, lanes and actions, by typing part of their name.</p>
+                        <p>Processes, views, resources and actions, by typing part of their name.</p>
                     </li>
                     <li class="card">
                         <span class="badge">Your way</span>

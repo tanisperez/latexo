@@ -101,7 +101,7 @@ TOML
     bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --tmpfs /run \
         --bind "$home" /home/alex --ro-bind "$bin" /tmp/latexo --ro-bind "$demo" /tmp/demo \
         --ro-bind "$work/passwd" /etc/passwd --bind "$runtime" /tmp/runtime \
-        --unshare-user --uid 1000 --gid 1000 --cap-add ALL --unshare-pid --unshare-net \
+        --unshare-user --unshare-cgroup --uid 1000 --gid 1000 --cap-add ALL --unshare-pid --unshare-net \
         --as-pid-1 --die-with-parent --chdir /home/alex \
         --clearenv --setenv HOME /home/alex --setenv PATH /usr/bin --setenv LANG en_US.UTF-8 \
         --setenv XDG_RUNTIME_DIR /tmp/runtime --setenv WAYLAND_DISPLAY "$WAYLAND_DISPLAY" \
@@ -146,12 +146,12 @@ shot() {
     case $name in
     hero)
         launch "$theme" charts
-        point 985 300
+        point 690 300
         ;;
     selection)
         RANGE=6h launch "$theme" charts
-        point 330 300 && press down
-        for x in 360 390 420 450 480 500; do point "$x" 300; done
+        point 100 300 && press down
+        for x in 130 160 190 220 250 260; do point "$x" 300; done
         press up && point 600 20
         ;;
     cpu)
