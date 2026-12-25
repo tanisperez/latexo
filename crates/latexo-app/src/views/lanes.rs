@@ -8,7 +8,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use latexo_core::alerts::Metric;
 use latexo_core::busiest::{Named, Resource};
 use latexo_core::minutes::MINUTE;
 use latexo_core::trace::{Axis, gaps, trace};
@@ -18,7 +17,6 @@ use rust_i18n::t;
 
 use crate::state::format;
 use crate::state::lane::Lane;
-use crate::state::nav::Screen;
 use crate::state::readings::{Moment, Readings, highest, lane_series, main_gpu};
 use crate::theme::metrics::{
     CHART_LAST_DOT, CHART_LAST_RING, CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH, LANE_ICON_SIZE,
@@ -44,8 +42,6 @@ const MIN_DRAG: f32 = 0.008;
 const CHIP_FLIP: f32 = 0.88;
 /// The narrowest gap with room for its text, as a share of the width.
 const GAP_LABEL_MIN: f32 = 0.1;
-/// How far from the top a threshold leaves room for the text of the scale, as a share of the height.
-const SCALE_LABEL_ROOM: f32 = 0.22;
 /// The lowest tops of the automatic scales.
 const DISK_FLOOR: f64 = 1024.0 * 1024.0;
 const NETWORK_FLOOR: f64 = 100.0 * 1024.0;
@@ -360,7 +356,7 @@ impl AppView {
             );
         v_flex()
             .size_full()
-            .child(self.ruler(axis, &palette, cx))
+            .child(self.ruler(axis, &palette))
             .child(body)
             .when(self.lanes.open.is_none(), |view| {
                 view.children(self.busiest_row(None, axis, &palette, cx))
@@ -401,25 +397,9 @@ impl AppView {
         }
     }
 
-    fn ruler(&self, axis: Axis, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    fn ruler(&self, axis: Axis, palette: &Palette) -> impl IntoElement {
         let marks = marks(self.range());
         let last = marks.len().saturating_sub(1);
-        let now = crate::state::monitor::unix_now();
-        let alerts: Vec<f32> = self
-            .monitor
-            .alerts
-            .events
-            .iter()
-            .map(|event| {
-                let ago = now - event.at;
-                let end = self.lanes.paused.map_or(0.0, |paused| {
-                    crate::state::monitor::unix_now() - paused.minutes
-                });
-                axis.fraction(axis.end - ago + end)
-            })
-            .filter(|at| (0.0..=1.0).contains(at))
-            .collect();
-        let covered = alerts.iter().any(|at| *at > 0.95);
         h_flex()
             .flex_none()
             .h(px(RULER_HEIGHT))
@@ -451,10 +431,7 @@ impl AppView {
                         let mark = div().absolute().h_full().flex().items_center();
                         match index {
                             0 => mark.left(px(8.0)).child(label),
-                            // An alert of right now takes its place.
-                            index if index == last => {
-                                mark.right_0().when(!covered, |mark| mark.child(label))
-                            }
+                            index if index == last => mark.right_0().child(label),
                             // Centered on its line.
                             _ => mark
                                 .left(relative(at - 0.1))
@@ -462,32 +439,6 @@ impl AppView {
                                 .justify_center()
                                 .child(label),
                         }
-                    }))
-                    .children(alerts.into_iter().enumerate().map(|(index, at)| {
-                        div()
-                            .absolute()
-                            .left(relative(at))
-                            .top(px(3.0))
-                            .ml(px(-11.0))
-                            .child(
-                                div()
-                                    .id(("ruler-alert", index))
-                                    .w(px(22.0))
-                                    .h(px(21.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(RADIUS_SM))
-                                    .cursor_pointer()
-                                    .bg(palette.warning_subtle)
-                                    .text_color(palette.warning)
-                                    .hover(|style| style.opacity(0.85))
-                                    .active(|style| style.opacity(0.7))
-                                    .child(Icon::new(IconName::TriangleAlert).with_size(px(12.0)))
-                                    .on_click(
-                                        cx.listener(|view, _, _, cx| view.show(Screen::Alerts, cx)),
-                                    ),
-                            )
                     })),
             )
     }
@@ -661,9 +612,6 @@ impl AppView {
             .and_then(|run| run.last())
             .filter(|(x, _)| *x > 0.99)
             .map(|(_, value)| position(*value, if mirrored { Half::Up } else { Half::Whole }));
-        let threshold = plot
-            .threshold
-            .map(|(value, _)| position(value, Half::Whole));
         let closed = gaps(
             history.times(),
             |index| history.at(&SeriesKey::CpuUsage, index).is_some(),
@@ -707,45 +655,13 @@ impl AppView {
                     })
             }))
             .child(div().absolute().size_full().child(plot))
-            // A threshold close to the top would cross it.
-            .when(
-                !small && threshold.is_none_or(|at| at > SCALE_LABEL_ROOM),
-                |chart| chart.child(label(scale.top).top(px(4.0))),
-            )
+            .when(!small, |chart| chart.child(label(scale.top).top(px(4.0))))
             .children(
                 scale
                     .bottom
                     .filter(|_| !small)
                     .map(|text| label(text).bottom(px(4.0))),
             )
-            .when_some(threshold.filter(|_| !small), |chart, at| {
-                let value = self.warning_temperature().unwrap_or_default();
-                chart.child(
-                    div()
-                        .absolute()
-                        .right(px(16.0))
-                        .top(relative(at))
-                        .mt(px(-8.0))
-                        .px(px(6.0))
-                        .h(px(16.0))
-                        .flex()
-                        .items_center()
-                        .bg(palette.bg)
-                        .font_family(palette_mono())
-                        .text_size(px(TEXT_AXIS))
-                        .text_color(palette.warning)
-                        .child(
-                            t!(
-                                "charts.warning",
-                                value = format::temperature(
-                                    value,
-                                    self.settings.temperature_unit.into()
-                                )
-                            )
-                            .into_owned(),
-                        ),
-                )
-            })
             .when_some(last.filter(|_| !small), |chart, at| {
                 let side = CHART_LAST_DOT + 2.0 * CHART_LAST_RING;
                 chart.child(
@@ -810,7 +726,7 @@ impl AppView {
         let (main, other) = lane_series(source.history, lane);
         let mirrored = matches!(lane, Lane::Disk | Lane::Network);
         let color = palette.lane(lane);
-        let plot = self.series_plot(
+        self.series_plot(
             &main,
             other.as_ref(),
             mirrored,
@@ -819,14 +735,7 @@ impl AppView {
             width,
             color,
             palette,
-        );
-        Plot {
-            threshold: (lane == Lane::Temperature)
-                .then(|| self.warning_temperature())
-                .flatten()
-                .map(|celsius| (celsius / max, palette.warning)),
-            ..plot
-        }
+        )
     }
 
     /// The chart of one series, or of two: the second mirrored under the first, or stacked on it.
@@ -871,7 +780,6 @@ impl AppView {
             color,
             rule: palette.border,
             style,
-            threshold: None,
         }
     }
 
@@ -926,61 +834,6 @@ impl AppView {
             .child(self.lane_chart(Lane::Network, false, false, axis, width, palette))
     }
 
-    /// The range that reaches back to the Unix time `since`: the one shown if it does, or the
-    /// shortest. `None` when nothing that old is kept.
-    pub(super) fn moment_range(&self, since: f64) -> Option<Range> {
-        let ago = crate::state::monitor::unix_now() - since;
-        let samples = self.monitor.history.times();
-        let run = match (samples.front(), samples.back()) {
-            (Some(first), Some(last)) => last - first,
-            _ => 0.0,
-        };
-        let last_minute = self.monitor.minutes.times().back().copied();
-        let reaches = |range: &Range| {
-            range.secs() >= ago
-                && match range.is_long() {
-                    // The minute in progress is not in it yet.
-                    true => {
-                        self.settings.history_keep.allows(*range)
-                            && last_minute.is_some_and(|last| since < last + MINUTE)
-                    }
-                    // The samples are the ones of this run.
-                    false => run + MAX_STEP >= ago,
-                }
-        };
-        Some(self.range())
-            .into_iter()
-            .chain(Range::ALL)
-            .find(reaches)
-    }
-
-    /// Shows the charts with the stretch between two Unix times selected.
-    pub(super) fn show_moment(
-        &mut self,
-        since: f64,
-        until: f64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(range) = self.moment_range(since) else {
-            return;
-        };
-        self.show(Screen::Charts, cx);
-        if self.range() != range {
-            self.change(window, cx, |settings| settings.range = range.into());
-        }
-        // Wide enough to be seen.
-        let until = until.max(since + range.secs() * 0.01);
-        let end = self.monitor.history.times().back().copied();
-        let clock = match (range.is_long(), end) {
-            (false, Some(end)) => end - crate::state::monitor::unix_now(),
-            _ => 0.0,
-        };
-        self.lanes.paused = None;
-        self.lanes.selection = Some((since + clock, until + clock));
-        cx.notify();
-    }
-
     /// Forgets the pointer and the selection, when the charts are left.
     pub(super) fn leave_charts(&mut self) {
         self.lanes.hover = None;
@@ -997,19 +850,7 @@ impl AppView {
             step: self.samples_step(),
         };
         let max = self.scale(lane, source).max;
-        Plot {
-            threshold: None,
-            ..self.plot(lane, source, max, width, palette)
-        }
-    }
-
-    /// The temperature the alert rules warn at, °C.
-    fn warning_temperature(&self) -> Option<f32> {
-        self.settings
-            .alerts
-            .iter()
-            .find(|rule| rule.enabled && !rule.below && rule.metric == Metric::CpuTemperature)
-            .map(|rule| rule.threshold)
+        self.plot(lane, source, max, width, palette)
     }
 
     /// The scale of a lane over what `axis` shows.

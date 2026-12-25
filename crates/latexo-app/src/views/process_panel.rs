@@ -252,7 +252,6 @@ impl AppView {
             color: palette.lane(lane),
             rule: palette.border,
             style,
-            threshold: None,
         };
         div()
             .relative()

@@ -1,5 +1,5 @@
 //! The picture of the tray icon: the last readings of the processor as five bars on a dark tile,
-//! yellow while an alert holds and gray while the charts are paused.
+//! gray while the charts are paused.
 
 /// Side of the picture, in pixels.
 pub const SIZE: usize = 32;
@@ -18,7 +18,6 @@ const CORNER: f32 = 8.0;
 const TILE: [u8; 3] = [0x0b, 0x0b, 0x10];
 const EDGE: [u8; 3] = [0x3a, 0x3c, 0x46];
 const CALM: [u8; 3] = [0x4d, 0xaa, 0xfc];
-const WARNING: [u8; 3] = [0xe8, 0xb7, 0x5a];
 const PAUSED: [u8; 3] = [0x8b, 0x8e, 0x9c];
 
 /// What the bars say with their color.
@@ -27,8 +26,6 @@ pub enum Mood {
     /// Nothing to say.
     #[default]
     Calm,
-    /// An alert holds.
-    Warning,
     /// The charts are paused.
     Paused,
 }
@@ -57,7 +54,6 @@ impl TrayPicture {
     pub fn rgba(self) -> Vec<u8> {
         let bar = match self.mood {
             Mood::Calm => CALM,
-            Mood::Warning => WARNING,
             Mood::Paused => PAUSED,
         };
         let mut pixels = Vec::with_capacity(SIZE * SIZE * 4);
@@ -129,6 +125,6 @@ mod tests {
         let calm = |value| TrayPicture::new([value; BARS], Mood::Calm);
         assert_eq!(calm(0.01), calm(0.06));
         assert_ne!(calm(0.01), calm(0.5));
-        assert_ne!(calm(0.0), TrayPicture::new([0.0; BARS], Mood::Warning));
+        assert_ne!(calm(0.0), TrayPicture::new([0.0; BARS], Mood::Paused));
     }
 }

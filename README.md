@@ -24,7 +24,6 @@ processes were busy at each moment.
 - **Processes** as applications, as a tree or as a list, each with its last minute. End, pause or
   give another priority to one, once or every time it opens.
 - **Connections**: which process uses each port. And which one uses a file (Linux).
-- **Alerts**: a rule is a chart with a threshold that is dragged up and down.
 - **Tray and pill**: an icon that draws the processor, a flyout with every lane, and a pill that
   stays above the other windows.
 - **History**: the average of each minute for a day or a week, on this computer only.

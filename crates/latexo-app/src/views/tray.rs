@@ -317,8 +317,6 @@ impl AppView {
         }
         let mood = if self.lanes.is_paused() {
             Mood::Paused
-        } else if self.ongoing_alert().is_some() {
-            Mood::Warning
         } else {
             Mood::Calm
         };

@@ -187,7 +187,7 @@ pub struct NetworkSample {
     pub interfaces: Vec<Interface>,
 }
 
-/// What a temperature sensor measures, for grouping and for the alerts.
+/// What a temperature sensor measures, for grouping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SensorKind {
     /// The whole processor package (`Package id 0`, `Tctl`).

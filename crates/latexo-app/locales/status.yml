@@ -20,11 +20,6 @@ _version: 2
   es: "%{os}, encendido hace %{uptime}"
   gl: "%{os}, aceso hai %{uptime}"
   it: "%{os}, acceso da %{uptime}"
-"status.rules":
-  en: "%{active} of %{total} rules on"
-  es: "%{active} de %{total} reglas activas"
-  gl: "%{active} de %{total} regras activas"
-  it: "%{active} di %{total} regole attive"
 "status.own":
   en: "Latexo uses %{cpu} of the CPU and %{memory}"
   es: "Latexo usa %{cpu} de CPU y %{memory}"

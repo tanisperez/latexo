@@ -13,7 +13,7 @@ use crate::actions::{OpenPalette, OpenSettings};
 use crate::state::nav::Screen;
 use crate::theme::metrics::{
     NAV_HEIGHT, RADIUS_MD, RADIUS_SM, RANGE_HEIGHT, SEARCH_HEIGHT, SEARCH_MAX_WIDTH,
-    SEARCH_MIN_WIDTH, TEXT_AXIS, TEXT_SM, TITLE_BAR_HEIGHT, TITLE_BUTTON_SIZE, TITLE_LOGO_SIZE,
+    SEARCH_MIN_WIDTH, TEXT_SM, TITLE_BAR_HEIGHT, TITLE_BUTTON_SIZE, TITLE_LOGO_SIZE,
 };
 use crate::theme::{Palette, PaletteExt};
 
@@ -88,11 +88,6 @@ impl AppView {
     fn nav_button(&self, screen: Screen, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let selected = self.screen == screen;
         let (hover, pressed, fg) = (palette.hover, palette.pressed, palette.fg);
-        let alerts = if screen == Screen::Alerts {
-            self.monitor.unseen_alerts
-        } else {
-            0
-        };
         h_flex()
             .id(screen.code())
             .h(px(NAV_HEIGHT))
@@ -107,22 +102,6 @@ impl AppView {
             .hover(move |style| style.bg(hover).text_color(fg))
             .active(move |style| style.bg(pressed))
             .child(screen_label(screen))
-            .when(alerts > 0, |button| {
-                button.child(
-                    div()
-                        .min_w(px(16.0))
-                        .h(px(16.0))
-                        .px(px(4.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded_full()
-                        .bg(palette.warning_subtle)
-                        .text_color(palette.warning)
-                        .text_size(px(TEXT_AXIS))
-                        .child(alerts.to_string()),
-                )
-            })
             .on_click(cx.listener(move |view, _, _, cx| view.show(screen, cx)))
             .into_any_element()
     }
@@ -243,7 +222,6 @@ pub(super) fn screen_label(screen: Screen) -> String {
         Screen::Charts => t!("nav.charts"),
         Screen::Processes => t!("nav.processes"),
         Screen::Connections => t!("nav.connections"),
-        Screen::Alerts => t!("nav.alerts"),
     }
     .into_owned()
 }

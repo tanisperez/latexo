@@ -250,16 +250,6 @@ _version: 2
   es: "Este escritorio no puede mostrar la pastilla flotante: %{error}"
   gl: "Este escritorio non pode amosar a pastilla flotante: %{error}"
   it: "Questo desktop non può mostrare la pillola fluttuante: %{error}"
-"settings.notifications":
-  en: "System notifications"
-  es: "Avisos del sistema"
-  gl: "Avisos do sistema"
-  it: "Notifiche di sistema"
-"settings.notifications_detail":
-  en: "When an alert fires and the window is not in front."
-  es: "Cuando salta una alerta y la ventana no está delante."
-  gl: "Cando salta unha alerta e a xanela non está diante."
-  it: "Quando scatta un avviso e la finestra non è in primo piano."
 "settings.price":
   en: "Price of a kWh"
   es: "Precio del kWh"

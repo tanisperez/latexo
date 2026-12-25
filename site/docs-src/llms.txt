@@ -1,6 +1,6 @@
 # Latexo
 
-> Latexo is a light, native, open source system monitor for Linux and Windows. It draws the CPU, memory, GPU, disks, network, temperatures and energy on one ruler of time, from the last minute to the last week, and names the processes behind every peak. It also lists processes and network connections, and has alerts. No account, no telemetry; the history stays on the computer.
+> Latexo is a light, native, open source system monitor for Linux and Windows. It draws the CPU, memory, GPU, disks, network, temperatures and energy on one ruler of time, from the last minute to the last week, and names the processes behind every peak. It also lists processes and network connections. No account, no telemetry; the history stays on the computer.
 
 Latexo is written in Rust on gpui, the GPU accelerated UI framework of the Zed editor. Latexo means heartbeat in Galician. The command is `latexo`. There is no version for macOS.
 

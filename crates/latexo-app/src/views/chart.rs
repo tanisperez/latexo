@@ -7,9 +7,7 @@ use gpui_kit::*;
 use latexo_core::trace::Run;
 
 use crate::state::settings::ChartStyle;
-use crate::theme::metrics::{
-    CHART_BAR, CHART_COLUMNS, CHART_DOT_GAP, CHART_LINE, CHART_LINE_THIN, CHART_THRESHOLD_DASH,
-};
+use crate::theme::metrics::{CHART_BAR, CHART_COLUMNS, CHART_DOT_GAP, CHART_LINE, CHART_LINE_THIN};
 
 /// The share of the height the highest value takes in an area chart.
 pub const AREA_SPAN: f32 = 0.92;
@@ -22,7 +20,6 @@ const FILL: f32 = 0.17;
 const FILL_SECOND: f32 = 0.10;
 const LINE_SECOND: f32 = 0.60;
 const BARS_SECOND: f32 = 0.50;
-const FILL_EXCESS: f32 = 0.45;
 
 /// Where a value falls in a chart, from the top, 0 to 1.
 pub fn position(value: f32, half: Half) -> f32 {
@@ -79,8 +76,6 @@ pub struct Plot {
     pub rule: Hsla,
     /// The style of the settings.
     pub style: ChartStyle,
-    /// A dashed line at a value, in its color; the area over it is filled with it.
-    pub threshold: Option<(f32, Hsla)>,
 }
 
 impl IntoElement for Plot {
@@ -123,22 +118,10 @@ impl Plot {
             ChartStyle::Line | ChartStyle::Steps => {
                 self.paint_line(&self.second, second, true, bounds, window);
                 self.paint_line(&self.first, first, false, bounds, window);
-                self.paint_excess(first, bounds, window);
             }
             ChartStyle::Bars | ChartStyle::Dots => {
                 self.paint_columns(&self.second, second, true, bounds, window);
                 self.paint_columns(&self.first, first, false, bounds, window);
-            }
-        }
-        if let Some((value, color)) = self.threshold {
-            let y = bounds.origin.y + bounds.size.height * position(value, first);
-            let [dash, gap] = CHART_THRESHOLD_DASH;
-            let mut builder =
-                PathBuilder::stroke(px(CHART_LINE_THIN)).dash_array(&[px(dash), px(gap)]);
-            builder.move_to(point(bounds.origin.x, y));
-            builder.line_to(point(bounds.origin.x + bounds.size.width, y));
-            if let Ok(path) = builder.build() {
-                window.paint_path(path, color);
             }
         }
     }
@@ -164,21 +147,6 @@ impl Plot {
             }
             if let Some(path) = stroked(&points, width) {
                 window.paint_path(path, self.color.opacity(line));
-            }
-        }
-    }
-
-    /// The part of the main series over the threshold, filled in its color.
-    fn paint_excess(&self, half: Half, bounds: Bounds<Pixels>, window: &mut Window) {
-        let Some((limit, color)) = self.threshold else {
-            return;
-        };
-        let base = bounds.origin.y + bounds.size.height * position(limit, half);
-        for run in &self.first {
-            for part in run.split(|(_, value)| *value <= limit) {
-                if let Some(path) = filled(&self.points(part, half, bounds), base) {
-                    window.paint_path(path, color.opacity(FILL_EXCESS));
-                }
             }
         }
     }
@@ -217,7 +185,7 @@ impl Plot {
             .map(|pair| pair[1].0 - pair[0].0)
             .fold(1.0, f32::min);
         let width = CHART_BAR.min(f32::from(bounds.size.width) * step * 0.8);
-        let mut quad = |x: f32, top: f32, bottom: f32, color: Hsla| {
+        let mut quad = |x: f32, top: f32, bottom: f32| {
             window.paint_quad(fill(
                 Bounds::new(
                     bounds.origin + point(px(x), px(top)),
@@ -227,25 +195,21 @@ impl Plot {
             ));
         };
         for (x, value) in runs.iter().flatten() {
-            let color = match self.threshold {
-                Some((limit, over)) if !second && *value > limit => over,
-                _ => color,
-            };
             let x = (x * f32::from(bounds.size.width) - width).round();
             let end = position(*value, half) * height;
             let (top, bottom) = (end.min(base), end.max(base));
             // A value of zero still shows that it was read.
             if self.style == ChartStyle::Bars || bottom - top < CHART_BAR {
-                quad(x, top.min(bottom - 1.0), bottom, color);
+                quad(x, top.min(bottom - 1.0), bottom);
                 continue;
             }
             let pitch = CHART_BAR + CHART_DOT_GAP;
             for step in 0..((bottom - top) / pitch).ceil() as usize {
                 let offset = step as f32 * pitch;
                 if half == Half::Down {
-                    quad(x, top + offset, top + offset + CHART_BAR, color);
+                    quad(x, top + offset, top + offset + CHART_BAR);
                 } else {
-                    quad(x, bottom - offset - CHART_BAR, bottom - offset, color);
+                    quad(x, bottom - offset - CHART_BAR, bottom - offset);
                 }
             }
         }

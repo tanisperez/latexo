@@ -1,6 +1,6 @@
 [package]
 name = "latexo-core"
-description = "The domain model of Latexo: samples, history, processes, alerts and energy. No IO."
+description = "The domain model of Latexo: samples, history, processes, connections and energy. No IO."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

@@ -12,8 +12,8 @@ only adds what is specific to Latexo, and wins where the two differ.
 
 Latexo ("heartbeat" in Galician) is a native system monitor for **Linux and Windows**, written in
 Rust with `gpui` (through `gpui-kit`) and telaio. It draws the CPU, memory, GPU, disks, network,
-temperatures and energy as lanes on one ruler of time, and has views for the processes, the
-connections and the alerts. Postino (`~/dev/postino`) is the reference implementation and ted
+temperatures and energy as lanes on one ruler of time, and has views for the processes and the
+connections. Postino (`~/dev/postino`) is the reference implementation and ted
 (`~/dev/ted`) and Hórreo (`~/dev/horreo`) the closest siblings: copy their skeleton, conventions and
 patterns, and rename.
 
@@ -47,11 +47,10 @@ Expo/React Native conventions here.
   `async-channel`; the interval is an `AtomicU64` the settings update.
 - **Settings is a modal**, as in the other apps (decided on 2026-12-22), with five pages: General,
   Charts, Reading and history, System and About.
-- **No side bar and no cards.** The views are in the title bar: Charts, Processes, Connections and
-  Alerts. The interface uses telaio's Blue Moon by default; the colors of the charts belong to the
+- **No side bar and no cards.** The views are in the title bar: Charts, Processes and
+  Connections. The interface uses telaio's Blue Moon by default; the colors of the charts belong to the
   data and no theme changes them.
-- **What is not shown is not read** (`state/needs.rs`): a hidden lane costs nothing, unless an alert
-  rule looks at it.
+- **What is not shown is not read** (`state/needs.rs`): a hidden lane costs nothing.
 - Ideas came from Argus (https://github.com/Ray-lea/Argus). It is AGPL-3.0 and Latexo is Apache-2.0:
   **never copy its code**. Services, startup programs, SMART and AI access were left out on purpose.
 - Limits of each platform, because `unsafe` is forbidden and nothing runs elevated: pausing a process
@@ -68,11 +67,7 @@ Expo/React Native conventions here.
 - Energy: the measured power (the battery discharge on a laptop on battery, else the package and
   GPU power when readable) added up into watt hours today and this month, saved in
   `energy.toml`, priced with the `energy_price` setting. Nothing is estimated.
-- Alerts: rules in `settings.toml` (`[[alert]]`), checked on every sample by
-  `latexo_core::alerts::Watcher`; a rule fires once when its condition holds for its duration
-  and again only after it clears. They show as in-window notifications, in the Alerts view (kept
-  in `alerts.toml`) and as system notifications (`notify-rust`, which gpui already builds on
-  Linux; toasts on Windows) while the window is not active.
+- **No alerts** (decided on 2026-12-25): 0.1.0 had them, 0.2.0 removed the whole feature.
 - Tray flyout: a click on the tray icon opens `views/flyout.rs` at the bottom right of the
   primary display (a layer shell surface on Wayland, a pop-up elsewhere). It closes when it loses
   the focus or on a second click.
@@ -123,7 +118,7 @@ latexo-app ──> latexo-sensors ──> latexo-core
   machine), `History` (every series aligned on one ring of times, `NaN` for gaps), the minute
   history (`minutes`: averages per minute, gaps, the `history.tsv` text format), the processes as
   rows (`process`), their last minute (`tracks`), the busiest ones (`busiest`), the connections, the
-  alert rules, their `Watcher` and `AlertLog`, the energy account and the units.
+  energy account and the units.
 - `latexo-sensors`: reads the machine. `Sampler::new` opens the handles, `Sampler::sample`
   returns one `Sample` with rates over the time since the previous call. `linux` holds the `/sys`
   readers (each takes the root folder, so tests use fixtures), `classify` groups sensors by their
@@ -138,7 +133,7 @@ latexo-app ──> latexo-sensors ──> latexo-core
     updater gate, locale tests.
   - `theme/`: telaio's themes, `LatexoColors` (the colors of the data) and `metrics`.
   - `views/`: `root`, `title_bar` and `status_bar`; `lanes`, `open_lane` and `chart` (the charts);
-    `processes`, `process_panel`, `connections`, `file_users` and `alerts`; `settings`, `palette`,
+    `processes`, `process_panel`, `connections` and `file_users`; `settings`, `palette`,
     `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).
 
 Everything except `latexo-app` is testable with `cargo test`, with no window and no GPU.
@@ -165,7 +160,7 @@ Everything except `latexo-app` is testable with `cargo test`, with no window and
   latexo-app` (an isolated rustup, see the Windows VM notes in Postino's memory) into
   `target/xwin`, copy `latexo.exe` to the `windows11` VM and run it there.
 - Debug hooks, read once at startup: `LATEXO_LOG=<level>`, `LATEXO_UPDATE_URL` (updater manifest)
-  and `LATEXO_OPEN=<view>`: `charts`, `processes`, `connections`, `alerts`, a lane open in the charts
+  and `LATEXO_OPEN=<view>`: `charts`, `processes`, `connections`, a lane open in the charts
   (`cpu`, `memory`, `gpu`, `disk`, `network`, `temperature`, `energy`), `settings`,
   `settings-charts`, `settings-reading`, `settings-system`, `about` or `flyout`.
 

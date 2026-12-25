@@ -1,6 +1,5 @@
 //! The gpui views. Kept thin: state and logic live in `crate::state`.
 
-mod alerts;
 mod chart;
 mod connections;
 mod file_users;

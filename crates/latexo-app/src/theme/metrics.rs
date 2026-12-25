@@ -50,11 +50,9 @@ pub const HEAT_COLUMNS: usize = 100;
 pub const HEAT_GAP: f32 = 2.0;
 /// Side of the icon of a lane.
 pub const LANE_ICON_SIZE: f32 = 15.0;
-/// Width of the lines of a chart: the main series, and the second one and the threshold.
+/// Width of the lines of a chart: the main series, and the second one.
 pub const CHART_LINE: f32 = 1.75;
 pub const CHART_LINE_THIN: f32 = 1.25;
-/// Dash and gap of the threshold line.
-pub const CHART_THRESHOLD_DASH: [f32; 2] = [6.0, 4.0];
 /// The columns of a chart of bars or dots, the width of one and the space between two dots.
 pub const CHART_COLUMNS: usize = 124;
 pub const CHART_BAR: f32 = 5.0;
@@ -79,13 +77,6 @@ pub const TEXT_CHIP: f32 = 11.5;
 pub const MIN_WINDOW: (f32, f32) = (1024.0, 680.0);
 /// Height of the floating pill.
 pub const PILL_HEIGHT: f32 = 40.0;
-/// The Alerts view: the lane of a rule, the column with its words, its threshold, the row that
-/// adds one and a row of the alerts that fired.
-pub const RULE_HEIGHT: f32 = 104.0;
-pub const RULE_HEADER_WIDTH: f32 = 290.0;
-pub const RULE_VALUE_SIZE: f32 = 18.0;
-pub const ADD_RULE_HEIGHT: f32 = 46.0;
-pub const ALERT_ROW_HEIGHT: f32 = 34.0;
 /// Height of the bar over a table.
 pub const TABLE_BAR_HEIGHT: f32 = 46.0;
 /// The Connections view: its lane, the bar of the selected one and the dot of a state.

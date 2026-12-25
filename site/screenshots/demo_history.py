@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The made-up day of the screenshots: the minute history, the most active processes of each minute
-and the last alerts of a computer that compiled, played and was closed at lunch.
+of a computer that compiled, played and was closed at lunch.
 
     python3 demo_history.py CONFIG_DIR
 """
@@ -18,7 +18,7 @@ MINUTES = 24 * 60
 
 KEYS = ["cpu_usage", "cpu_user", "cpu_system", "cpu_temperature", "memory_used", "memory_cached",
         "disk_read", "disk_write", "net_received", "net_sent", "gpu_usage:0", "gpu_temperature:0",
-        "power_total", "fullest_volume"]
+        "power_total"]
 
 
 def between(hours, start, end):
@@ -31,8 +31,6 @@ def ramp(hours, start, end, edge=0.25):
 
 
 rows, tops, temperature = ["time\t" + "\t".join(KEYS)], [], 44.0
-HOT = 80
-hot = []  # [from, until, highest] of each time the processor was over it
 for ago in range(MINUTES, 0, -1):
     hours = ago / 60
     noise = random.random
@@ -50,10 +48,6 @@ for ago in range(MINUTES, 0, -1):
     if between(hours, 11.4, 9.2):
         continue
     at = now - ago * 60
-    if temperature > HOT:
-        if not hot or at - hot[-1][1] > 1200:
-            hot.append([at, at, temperature])
-        hot[-1][1:] = [at, max(hot[-1][2], temperature)]
     values = [
         usage, user, system, temperature,
         (8.6 + 1.1 * slow + 4.6 * build + 5.4 * game) * GB, (9.5 + 1.6 * slow + 3 * build) * GB,
@@ -61,7 +55,7 @@ for ago in range(MINUTES, 0, -1):
         (3 * noise() ** 5 + 90 * build * noise() + 190 * copy * (0.6 + 0.4 * noise())) * MB,
         (0.5 * noise() ** 4 + 38 * download * (0.75 + 0.25 * noise()) + 0.8 * game) * MB,
         (0.2 * noise() ** 4 + 1.6 * download * noise() + 0.3 * game) * MB,
-        gpu, 41 + 31 * game + 2 * noise(), 12 + 38 * usage + 60 * game + 3 * noise(), 0.71,
+        gpu, 41 + 31 * game + 2 * noise(), 12 + 38 * usage + 60 * game + 3 * noise(),
     ]
     rows.append(f"{at}\t" + "\t".join(f"{value:.5g}" for value in values))
     if ago > MINUTES - 1:
@@ -79,19 +73,4 @@ for ago in range(MINUTES, 0, -1):
 
 out.mkdir(parents=True, exist_ok=True)
 (out / "history.tsv").write_text("\n".join(rows) + "\n")
-(out / "alerts.toml").write_text("".join(f"""[[alert]]
-at = {start}.0
-until = {end + 60}.0
-ongoing = false
-value = {value:.1f}
-
-[alert.rule]
-enabled = true
-metric = "cpu_temperature"
-below = false
-threshold = {HOT}.0
-duration_secs = 30
-action = "notify"
-
-""" for start, end, value in reversed(hot)))
 (out / "processes.tsv").write_text("\n".join(tops) + "\n")

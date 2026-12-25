@@ -1,5 +1,5 @@
 //! The tray flyout: a small window over the tray with the lanes of the charts over the last
-//! 5 minutes and what the alert that holds says. A click on the tray icon opens and closes it; it
+//! 5 minutes. A click on the tray icon opens and closes it; it
 //! also closes when it loses the focus.
 
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
@@ -65,8 +65,6 @@ impl Render for FlyoutView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
         let view = self.app.read(cx);
-        // What the yellow icon warns about.
-        let alert = view.ongoing_alert().map(|event| view.alert_text(event));
         let rows: Vec<_> = view
             .lane_values()
             .into_iter()
@@ -107,11 +105,8 @@ impl Render for FlyoutView {
                             .truncate()
                             .text_right()
                             .text_size(px(TEXT_SM))
-                            .text_color(match alert {
-                                Some(_) => palette.warning,
-                                None => palette.fg_muted,
-                            })
-                            .child(alert.unwrap_or_else(|| t!("tray.last_minutes").into_owned())),
+                            .text_color(palette.fg_muted)
+                            .child(t!("tray.last_minutes").into_owned()),
                     ),
             )
             .child(v_flex().flex_1().min_h_0().children(rows))

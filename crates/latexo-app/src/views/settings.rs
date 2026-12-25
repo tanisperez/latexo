@@ -120,9 +120,8 @@ impl AppView {
 
     fn reset_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.change(window, cx, |settings| {
-            // The alert rules have their own view, and the start with the session is the system's.
+            // The start with the session is the system's.
             *settings = Settings {
-                alerts: std::mem::take(&mut settings.alerts),
                 range: settings.range,
                 floating_pill: settings.floating_pill,
                 start_at_login: settings.start_at_login,
@@ -298,7 +297,6 @@ impl AppView {
             color: palette.lane(Lane::Cpu),
             rule: palette.border,
             style,
-            threshold: None,
         };
         v_flex()
             .id(SharedString::from(format!("style-{style:?}")))
@@ -509,16 +507,6 @@ impl AppView {
                 }),
             )
             .description(t!("settings.tray_icon_detail")),
-            LabeledRow::new(
-                t!("settings.notifications"),
-                self.toggle(
-                    "settings-notifications",
-                    settings.system_notifications,
-                    cx,
-                    |settings, on| settings.system_notifications = on,
-                ),
-            )
-            .description(t!("settings.notifications_detail")),
             LabeledRow::new(t!("settings.price"), price).description(t!("settings.price_detail")),
         ];
         if let Some(note) = self.power_note() {

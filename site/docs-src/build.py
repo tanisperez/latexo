@@ -42,7 +42,6 @@ NAV = [
         ("charts.html", "Charts"),
         ("processes.html", "Processes"),
         ("connections.html", "Connections and files"),
-        ("alerts.html", "Alerts"),
         ("tray.html", "Tray and pill"),
     ]),
     ("Reference", [

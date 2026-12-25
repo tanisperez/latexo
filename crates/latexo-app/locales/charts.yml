@@ -140,11 +140,6 @@ _version: 2
   es: "subida"
   gl: "subida"
   it: "upload"
-"charts.warning":
-  en: "alert, %{value}"
-  es: "aviso, %{value}"
-  gl: "aviso, %{value}"
-  it: "avviso, %{value}"
 "charts.cpu_detail":
   en: "user %{user}, system %{system}"
   es: "usuario %{user}, sistema %{system}"

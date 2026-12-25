@@ -20,7 +20,7 @@ Every resource belongs to a family, and the family has the color. They live in
 | Heat | temperature, fans, energy | `#e07a2e` | `#d9661a` |
 
 The color marks the data, never the text. A second series of a lane (system time, cache, writes) is
-the same color, lighter. `warning` is only for alerts: the threshold and what goes over it.
+the same color, lighter. `warning` is only for states: paused charts and the label of a process.
 
 ## Window (`theme/metrics.rs`)
 
@@ -49,15 +49,9 @@ has its last minute as a small chart and its memory as a bar. A small label tell
 that does not respond and a possible leak. The selected process opens a panel at the bottom with its
 charts and what can be done to it.
 
-## Alerts
-
-A rule is a lane of the last 24 hours with its threshold, which is dragged. Below, the last alerts,
-with how far they went, how long they lasted and a link to their moment in the charts.
-
 ## Tray and pill
 
-- The icon: the last five readings of the processor as bars on a dark tile, yellow while an alert
-  holds and gray while the charts are paused.
+- The icon: the last five readings of the processor as bars on a dark tile, gray while the charts are paused.
 - The flyout: 360 px wide, a 49 px row per lane with its last 5 minutes, and the buttons Open Latexo
   and Pill.
 - The pill: 40 px high, CPU, memory, GPU, temperature and energy with their last 5 minutes.

@@ -131,15 +131,6 @@ impl AppView {
                 .into_owned()
             }
             Screen::Connections => t!("status.connections").into_owned(),
-            Screen::Alerts => {
-                let active = self.settings.alerts.iter().filter(|r| r.enabled).count();
-                t!(
-                    "status.rules",
-                    active = active,
-                    total = self.settings.alerts.len()
-                )
-                .into_owned()
-            }
             _ => {
                 let (Some(info), Some(sample)) = (&self.monitor.info, &self.monitor.latest) else {
                     return String::new();

@@ -15,11 +15,6 @@ _version: 2
   es: "Conexiones"
   gl: "Conexións"
   it: "Connessioni"
-"nav.alerts":
-  en: "Alerts"
-  es: "Alertas"
-  gl: "Alertas"
-  it: "Avvisi"
 "nav.settings":
   en: "Settings"
   es: "Ajustes"

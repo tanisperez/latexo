@@ -18,7 +18,7 @@ work=$root/target/screenshots
 pointer=${WL_INPUT:-$HOME/.local/share/wl-test/wl-input/target/release/wl-input}
 # Logical size of the window and its place. At this scale the images are 1800 x 1125.
 width=1200 height=750 scale=1.5 left=100 top=75
-all=(hero selection cpu processes connections alerts settings)
+all=(hero selection cpu processes connections settings)
 
 die() { echo "capture.sh: $*" >&2; exit 1; }
 for tool in sway swaymsg wtype grim jq bwrap ip unshare nsenter cc magick python3; do
@@ -96,41 +96,8 @@ language = "en"
 theme = "$theme"
 range = "${RANGE:-24h}"
 tray_icon = false
-system_notifications = false
 check_updates = false
 hidden_lanes = ["energy"]
-
-[[alert]]
-enabled = true
-metric = "cpu_temperature"
-below = false
-threshold = 80.0
-duration_secs = 30
-action = "notify"
-
-[[alert]]
-enabled = true
-metric = "memory_usage"
-below = false
-threshold = 90.0
-duration_secs = 120
-action = "notify"
-
-[[alert]]
-enabled = true
-metric = "gpu_temperature"
-below = false
-threshold = 83.0
-duration_secs = 60
-action = "notify"
-
-[[alert]]
-enabled = true
-metric = "cpu_usage"
-below = false
-threshold = 97.0
-duration_secs = 300
-action = "notify"
 TOML
     bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --tmpfs /run \
         --bind "$home" /home/alex --ro-bind "$bin" /tmp/latexo --ro-bind "$demo" /tmp/demo \
@@ -201,7 +168,6 @@ shot() {
         point 300 253 && press click
         point 600 20
         ;;
-    alerts) launch "$theme" alerts ;;
     settings) launch "$theme" settings ;;
     *) die "unknown shot $name (${all[*]})" ;;
     esac

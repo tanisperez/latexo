@@ -1,5 +1,5 @@
 //! What the window shows, in plain Rust: the machine, the newest sample, the history of every
-//! series, the energy account and the alerts that fired. The sampling task pushes one sample per
+//! series and the energy account. The sampling task pushes one sample per
 //! interval with [`Monitor::push`]; views only read.
 
 use std::collections::HashSet;
@@ -8,7 +8,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use chrono::{Datelike, Local};
-use latexo_core::alerts::{AlertEvent, AlertLog, Rule, Watcher};
 use latexo_core::busiest::Busiest;
 use latexo_core::energy::EnergyAccount;
 use latexo_core::history::values_of;
@@ -29,7 +28,7 @@ pub const HISTORY_CAPACITY: usize = 7200;
 const STARTING_SAMPLES: u64 = 10;
 /// The energy account file, in the config folder.
 const ENERGY_FILE: &str = "energy.toml";
-/// How often the energy account and the alerts are written, in samples.
+/// How often the energy account is written, in samples.
 const ACCOUNTS_SAVE_EVERY: u64 = 60;
 /// The minute history file, in the config folder.
 const MINUTES_FILE: &str = "history.tsv";
@@ -39,9 +38,6 @@ const BUSIEST_FILE: &str = "processes.tsv";
 const BUSIEST_CAPACITY: usize = 3600;
 /// How often the minute history is written, in minutes.
 const MINUTES_SAVE_EVERY: u64 = 10;
-
-/// The file of the alerts that fired, in the config folder.
-const ALERTS_FILE: &str = "alerts.toml";
 
 /// The parts of the machine that are not open yet, in the first moments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -67,10 +63,6 @@ pub struct Monitor {
     pub history: History,
     /// Watt hours today and this month.
     pub energy: EnergyAccount,
-    /// The alerts that fired, also in the last runs.
-    pub alerts: AlertLog,
-    /// The alerts that fired since the Alerts view was last shown.
-    pub unseen_alerts: usize,
     /// The average of every series over each minute, for the long ranges.
     pub minutes: History,
     /// The most active processes of the last hour, in the clock of the samples.
@@ -85,7 +77,6 @@ pub struct Monitor {
     keep_minutes: usize,
     keep_processes: bool,
     minutes_pushed: u64,
-    watcher: Watcher,
     last_elapsed: Option<f64>,
     pushed: u64,
 }
@@ -97,7 +88,6 @@ impl Monitor {
         Self {
             history: History::new(HISTORY_CAPACITY),
             energy: load(ENERGY_FILE),
-            alerts: load(ALERTS_FILE),
             minutes: load_minutes(keep_minutes),
             busiest: Busiest::new(BUSIEST_CAPACITY),
             busiest_minutes: load_busiest(keep_minutes),
@@ -139,9 +129,8 @@ impl Monitor {
         self.save_minutes();
     }
 
-    /// Adds a sample: the history, the energy account and the alert rules. Returns the alerts that
-    /// fire now.
-    pub fn push(&mut self, sample: Sample, rules: &[Rule]) -> Vec<AlertEvent> {
+    /// Adds a sample: the history and the energy account.
+    pub fn push(&mut self, sample: Sample) {
         let now = Local::now();
         let secs = self
             .last_elapsed
@@ -175,17 +164,11 @@ impl Monitor {
             self.tracks
                 .push(sample.elapsed_secs, &sample.processes, threads);
         }
-        let fired = self.watcher.check(rules, &sample);
-        let fired = self
-            .alerts
-            .push(rules, &self.watcher, &fired, &sample, unix_now());
-        self.unseen_alerts += fired.len();
         self.latest = Some(Arc::new(sample));
         self.pushed += 1;
-        if self.pushed.is_multiple_of(ACCOUNTS_SAVE_EVERY) || !fired.is_empty() {
+        if self.pushed.is_multiple_of(ACCOUNTS_SAVE_EVERY) {
             self.save_accounts();
         }
-        fired
     }
 
     /// The processes that opened since the last call and have a priority in `priorities`.
@@ -219,16 +202,6 @@ impl Monitor {
         self.pushed < STARTING_SAMPLES
     }
 
-    /// Watches the rule at `index` from the start, after it changes.
-    pub fn rule_changed(&mut self, index: usize) {
-        self.watcher.changed(index);
-    }
-
-    /// Stops watching the rule at `index`, which is gone.
-    pub fn rule_removed(&mut self, index: usize) {
-        self.watcher.removed(index);
-    }
-
     /// Forgets the history, the minute history and its file (Settings, Data).
     pub fn clear_history(&mut self) {
         self.history.clear();
@@ -236,11 +209,8 @@ impl Monitor {
         self.aggregator.clear();
         self.busiest = Busiest::new(BUSIEST_CAPACITY);
         self.busiest_minutes = Busiest::new(self.keep_minutes);
-        self.alerts.events.clear();
-        self.unseen_alerts = 0;
         delete(MINUTES_FILE);
         delete(BUSIEST_FILE);
-        delete(ALERTS_FILE);
     }
 
     /// Writes the minute history, when it is kept.
@@ -262,11 +232,10 @@ impl Monitor {
         }
     }
 
-    /// Writes the energy account and the alerts that fired.
+    /// Writes the energy account.
     pub fn save_accounts(&self) {
         if let Some(base) = config_dir() {
             save_at(&base, ENERGY_FILE, &self.energy);
-            save_at(&base, ALERTS_FILE, &self.alerts);
         }
     }
 }
@@ -428,27 +397,5 @@ mod tests {
         assert_eq!(lines.len(), 3);
         assert!(lines[0].starts_with("seconds,cpu_usage,"));
         assert!(lines[2].starts_with("1.0,0.5,"));
-    }
-
-    #[test]
-    fn alerts_fire_into_the_log() {
-        let mut monitor = Monitor {
-            history: History::new(10),
-            ..Monitor::default()
-        };
-        let rule = Rule {
-            enabled: true,
-            metric: latexo_core::alerts::Metric::CpuUsage,
-            below: false,
-            threshold: 50.0,
-            duration_secs: 0,
-            action: latexo_core::alerts::AlertAction::Notify,
-        };
-        let mut sample = Sample::default();
-        sample.cpu.usage = 0.9;
-        let fired = monitor.push(sample, &[rule]);
-        assert_eq!(fired.len(), 1);
-        assert_eq!(monitor.alerts.events.len(), 1);
-        assert!(monitor.latest.is_some());
     }
 }

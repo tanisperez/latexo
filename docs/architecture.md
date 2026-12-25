@@ -27,9 +27,6 @@ The domain model, plain data and plain functions, no IO:
 - `busiest`: the processes that used each resource most, reading by reading and minute by minute.
 - `connections`: `Connection` and the query of the Connections view.
 - `trace`: turns a series into the points a chart has room for, with its gaps.
-- `alerts`: `Rule` (metric, threshold, above or below, duration, action), `Watcher`, which fires a
-  rule once when its condition has held for its duration and rearms it when it clears, and
-  `AlertLog`, what fired, how far it went and how long it lasted.
 - `energy`: `EnergyAccount`, watt hours today and this month, reset when the local day or month
   changes. Gaps over a minute (a suspended laptop) are not counted.
 - `minutes`: the minute history of the long ranges: `Aggregator` turns samples into the average
@@ -85,8 +82,8 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
   sleeps for the rest of the interval. The interval and the `Wants` are shared values the views
   update. The sampler stays on its thread because sysinfo's GPU handles are not `Send`.
 - `state/monitor.rs`: `Monitor`, what has been read: the history, the minutes, the tracks, the
-  busiest processes, the energy and the alerts.
-- `state/needs.rs`: what the view shown, the lanes and the alert rules need read.
+  busiest processes and the energy.
+- `state/needs.rs`: what the view shown and the lanes need read.
 - `views/root.rs`: `AppView` owns the settings and the `Monitor`. A task on the window waits on the
   channel, pushes each sample and notifies: an idle Latexo draws once per sample and does nothing
   else. After three samples without a frame the window is out of sight, and the machine is read
@@ -94,8 +91,8 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
 - `views/title_bar.rs`, `views/status_bar.rs`: the views, the search, the ranges and the state.
 - `views/lanes.rs`, `views/open_lane.rs`: the charts, and the lane that is open with its parts.
 - `views/chart.rs`: one chart, painted with a `canvas` in four styles.
-- `views/processes.rs`, `views/process_panel.rs`, `views/connections.rs`, `views/file_users.rs`,
-  `views/alerts.rs`: the other views. The tables are `uniform_list`s: only the visible rows exist.
+- `views/processes.rs`, `views/process_panel.rs`, `views/connections.rs`, `views/file_users.rs`:
+  the other views. The tables are `uniform_list`s: only the visible rows exist.
 - `views/settings.rs`: the Settings modal. `views/palette.rs`: the search of `Ctrl+K`.
 - `views/tray.rs`, `views/tray_icon.rs`, `views/flyout.rs`, `views/pill.rs`: the tray icon with its
   menu, its picture, its flyout, and the pill.
@@ -106,11 +103,10 @@ The `probe` example prints what a machine reports: `cargo run -p latexo-sensors 
 
 | File | Where | What |
 | --- | --- | --- |
-| `settings.toml` | config folder (`~/.config/latexo`, `%APPDATA%\latexo`) | every setting and the alert rules |
+| `settings.toml` | config folder (`~/.config/latexo`, `%APPDATA%\latexo`) | every setting |
 | `energy.toml` | config folder | watt hours today and this month |
 | `history.tsv` | config folder | the average of every series per minute, for 24 h or 7 days (none with "1 h") |
 | `processes.tsv` | config folder | the most active processes of each minute, with "Keep the most active processes" |
-| `alerts.toml` | config folder | the last alerts, with how long they lasted |
 | `window.toml` | config folder | the window size and whether it was maximized |
 | `latexo.log` | `~/.local/state/latexo`, `%LOCALAPPDATA%\Latexo\logs` | the log, rotated at 5 MB, 10 files |
 | `codes.tanis.latexo.desktop` | `~/.config/autostart` (Linux) | only with "Start when I log in" |

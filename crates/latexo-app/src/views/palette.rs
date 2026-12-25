@@ -133,7 +133,6 @@ impl AppView {
                 Screen::Charts => IconName::ChartArea,
                 Screen::Processes => IconName::List,
                 Screen::Connections => IconName::Network,
-                Screen::Alerts => IconName::TriangleAlert,
             };
             places.add(screen_label(screen), icon, None, Choice::Screen(screen));
         }

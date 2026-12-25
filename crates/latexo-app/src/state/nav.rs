@@ -12,18 +12,11 @@ pub enum Screen {
     Processes,
     /// Which process uses each port.
     Connections,
-    /// Alert rules and their history.
-    Alerts,
 }
 
 impl Screen {
     /// Every view, in the order of the title bar.
-    pub const ALL: [Screen; 4] = [
-        Screen::Charts,
-        Screen::Processes,
-        Screen::Connections,
-        Screen::Alerts,
-    ];
+    pub const ALL: [Screen; 3] = [Screen::Charts, Screen::Processes, Screen::Connections];
 
     /// The name used by the debug hook and in the logs.
     pub fn code(self) -> &'static str {
@@ -31,7 +24,6 @@ impl Screen {
             Screen::Charts => "charts",
             Screen::Processes => "processes",
             Screen::Connections => "connections",
-            Screen::Alerts => "alerts",
         }
     }
 
@@ -52,7 +44,7 @@ pub enum SettingsCategory {
     Charts,
     /// The interval and the history.
     Reading,
-    /// The start, the tray and the notifications.
+    /// The start and the tray.
     System,
     /// About Latexo.
     About,

@@ -517,6 +517,5 @@ fn small_plot(first: Vec<latexo_core::trace::Run>, color: Hsla, palette: &Palett
         color,
         rule: palette.border,
         style: ChartStyle::Line,
-        threshold: None,
     }
 }

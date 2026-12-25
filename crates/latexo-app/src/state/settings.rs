@@ -9,7 +9,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use latexo_core::Range;
-use latexo_core::alerts::{Rule, default_rules};
 use latexo_core::units::TemperatureUnit;
 use latexo_sensors::control::Priority;
 use serde::Serialize;
@@ -295,17 +294,12 @@ pub struct Settings {
     pub floating_pill: bool,
     /// Show an icon in the tray (the notification area).
     pub tray_icon: bool,
-    /// Show the alerts as notifications of the system while the window is not in front.
-    pub system_notifications: bool,
     /// Look for a new version at startup (only in builds with the updater).
     pub check_updates: bool,
     /// The log level.
     pub log_level: LogLevel,
     /// The priority some programs get every time they open, by the name of their process.
     pub priorities: Priorities,
-    /// The alert rules.
-    #[serde(rename = "alert")]
-    pub alerts: Vec<Rule>,
 }
 
 impl Default for Settings {
@@ -329,11 +323,9 @@ impl Default for Settings {
             start_at_login: false,
             floating_pill: false,
             tray_icon: true,
-            system_notifications: true,
             check_updates: true,
             log_level: LogLevel::default(),
             priorities: Priorities::new(),
-            alerts: default_rules(),
         }
     }
 }
@@ -509,9 +501,6 @@ fn parse_settings(content: &str) -> Settings {
     if let Some(value) = flag("slow_when_hidden") {
         settings.slow_when_hidden = value;
     }
-    if let Some(value) = flag("system_notifications") {
-        settings.system_notifications = value;
-    }
     let lanes = |key: &str| -> Vec<Lane> {
         let mut lanes = Vec::new();
         let names = table.get(key).and_then(toml::Value::as_array);
@@ -554,12 +543,6 @@ fn parse_settings(content: &str) -> Settings {
         settings.priorities = priorities
             .iter()
             .filter_map(|(name, value)| Some((name.clone(), value.clone().try_into().ok()?)))
-            .collect();
-    }
-    if let Some(rules) = table.get("alert").and_then(toml::Value::as_array) {
-        settings.alerts = rules
-            .iter()
-            .filter_map(|rule| rule.clone().try_into::<Rule>().ok())
             .collect();
     }
     if !settings.history_keep.allows(settings.range.into()) {
@@ -614,11 +597,9 @@ mod tests {
             start_at_login: true,
             floating_pill: true,
             tray_icon: false,
-            system_notifications: false,
             check_updates: false,
             log_level: LogLevel::Debug,
             priorities: Priorities::from([("rustc".to_string(), Priority::Low)]),
-            alerts: default_rules().into_iter().take(2).collect(),
         };
         write_settings(dir.path(), &settings);
         assert_eq!(read_settings(dir.path()), settings);
@@ -633,7 +614,6 @@ mod tests {
         assert_eq!(settings.interval, Interval::FiveSeconds);
         assert_eq!(settings.energy_price, 0.16);
         assert_eq!(settings.currency, "€");
-        assert_eq!(settings.alerts, default_rules());
     }
 
     #[test]
@@ -660,12 +640,14 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_alert_list_stays_empty_and_bad_rules_are_skipped() {
-        let settings = parse_settings("alert = []\n");
-        assert!(settings.alerts.is_empty());
+    fn the_alert_rules_of_0_1_0_are_ignored() {
         let settings = parse_settings(
-            "[[alert]]\nenabled = true\nmetric = \"cpu_usage\"\nthreshold = 90.0\nduration_secs = 10\n\n[[alert]]\nmetric = \"nope\"\n",
+            "theme = \"dark\"\nsystem_notifications = true\n\n[[alert]]\nenabled = true\nmetric = \"cpu_usage\"\n",
         );
-        assert_eq!(settings.alerts.len(), 1);
+        let expected = Settings {
+            theme: ThemeChoice::Dark,
+            ..Settings::default()
+        };
+        assert_eq!(settings, expected);
     }
 }

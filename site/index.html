@@ -34,7 +34,7 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Latexo",
-        "description": "A light, native system monitor for Linux and Windows, with every resource on one ruler of time, processes, connections and alerts. No accounts, no telemetry.",
+        "description": "A light, native system monitor for Linux and Windows, with every resource on one ruler of time, processes and connections. No accounts, no telemetry.",
         "url": "https://latexo.tanis.codes/",
         "downloadUrl": "https://latexo.tanis.codes/install.html",
         "applicationCategory": "UtilitiesApplication",
@@ -131,7 +131,6 @@
                                 <p>The pointer reads every lane at that moment. Drag over a stretch and Latexo gives the average and the highest of each resource, and names the processes that were busy in it.</p>
                                 <ul class="checks">
                                     <li>From the last minute to the last week, always on the same ruler</li>
-                                    <li>Alerts marked on the ruler, where they happened</li>
                                     <li>The hours Latexo was closed show as closed, never as zero</li>
                                 </ul>
                             </div>
@@ -203,26 +202,6 @@
                                 alt="The connections, with the port, the process, the address on the other side and the state of each one.">
                         </div>
                     </article>
-
-                    <article class="feature">
-                        <div class="copy">
-                            <h3>Alerts you set by looking</h3>
-                            <div class="text">
-                                <p>A rule is the chart of the last day with a line on it. Drag the line to where it should warn you. What fired stays below, with how far it went, how long it lasted and a link to that moment.</p>
-                                <ul class="checks">
-                                    <li>Temperatures, usage, disk space, power and fans</li>
-                                    <li>A time to wait, so a short peak does not disturb</li>
-                                    <li>A notification of the system when the window is not in front</li>
-                                </ul>
-                            </div>
-                        </div>
-                        <div class="shot">
-                            <img class="light" src="img/alerts-light.webp" width="1800" height="1125" loading="lazy"
-                                alt="The alerts as charts of the last 24 hours with their threshold, and the last ones that fired below.">
-                            <img class="dark" src="img/alerts-dark.webp" width="1800" height="1125" loading="lazy"
-                                alt="The alerts as charts of the last 24 hours with their threshold, and the last ones that fired below.">
-                        </div>
-                    </article>
                 </div>
             </div>
         </section>
@@ -237,7 +216,7 @@
                     <li class="card">
                         <span class="badge">Tray</span>
                         <h3>An icon that tells</h3>
-                        <p>The tray icon draws the processor, and turns yellow while an alert holds. A click shows every lane without opening the window.</p>
+                        <p>The tray icon draws the processor. A click shows every lane without opening the window.</p>
                     </li>
                     <li class="card">
                         <span class="badge">Pill</span>

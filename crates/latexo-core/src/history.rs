@@ -67,8 +67,6 @@ pub enum SeriesKey {
     PowerCpu,
     /// The battery charge, 0 to 1.
     BatteryCharge,
-    /// The used share of the fullest volume, 0 to 1.
-    FullestVolume,
 }
 
 /// The values of one series, oldest first, aligned with [`History::times`].
@@ -346,10 +344,6 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
     }
     for fan in &sample.fans {
         values.push((SeriesKey::Fan(fan.label.clone()), fan.rpm as f32));
-    }
-    let usage = |volume: &crate::sample::Volume| volume.usage();
-    if let Some(fullest) = sample.volumes.iter().map(usage).max_by(f32::total_cmp) {
-        values.push((SeriesKey::FullestVolume, fullest));
     }
     values
 }

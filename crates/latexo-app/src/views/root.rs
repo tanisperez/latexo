@@ -4,7 +4,6 @@
 use std::time::Instant;
 
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -23,7 +22,6 @@ use crate::state::settings::{Settings, ThemeChoice, save_settings};
 use crate::theme::PaletteExt;
 use crate::theme::metrics::TEXT_BASE;
 
-use super::alerts::ThresholdDrag;
 use super::connections::ConnectionsState;
 use super::lanes::LanesState;
 use super::processes::{ProcessRows, Selected};
@@ -71,9 +69,6 @@ pub struct AppView {
     pub(super) settings_page: SettingsPage,
     /// The samples since the last frame: a window out of sight is not asked for any.
     undrawn: u32,
-    /// The scroll of the Alerts view and the threshold being dragged there.
-    pub(super) content_scroll: ScrollHandle,
-    pub(super) threshold_drag: Option<ThresholdDrag>,
     focus_handle: FocusHandle,
     sampling: Sampling,
     _samples: Task<()>,
@@ -140,8 +135,6 @@ impl AppView {
             flyout: None,
             settings_page: SettingsPage::default(),
             undrawn: 0,
-            content_scroll: ScrollHandle::new(),
-            threshold_drag: None,
             focus_handle: cx.focus_handle(),
             sampling,
             _samples: Task::ready(()),
@@ -150,7 +143,7 @@ impl AppView {
         view.open_lane(crate::state::nav::startup_lane(), cx);
         view.read_connections(cx);
         view.focus_handle.focus(window, cx);
-        view._samples = view.receive_samples(started, window, cx);
+        view._samples = view.receive_samples(started, cx);
         if view.settings.floating_pill {
             view.set_pill(true, window, cx);
         }
@@ -171,16 +164,11 @@ impl AppView {
 
     /// Receives the samples until the window closes. Nothing else wakes the window: an idle Latexo
     /// redraws once per sample.
-    fn receive_samples(
-        &self,
-        started: Instant,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Task<()> {
+    fn receive_samples(&self, started: Instant, cx: &mut Context<Self>) -> Task<()> {
         let receiver = self.sampling.messages.clone();
-        cx.spawn_in(window, async move |view, cx| {
+        cx.spawn(async move |view, cx| {
             while let Ok(message) = receiver.recv().await {
-                let updated = view.update_in(cx, |view, window, cx| match message {
+                let updated = view.update(cx, |view, cx| match message {
                     Message::Info(info) => {
                         log::info!(
                             "machine: {} ({} logical processors), {}",
@@ -202,7 +190,7 @@ impl AppView {
                             view.monitor.capabilities = Some(capabilities);
                         }
                         view.monitor.opening = opening;
-                        view.push_sample(*sample, window, cx);
+                        view.push_sample(*sample, cx);
                     }
                 });
                 if updated.is_err() {
@@ -223,11 +211,11 @@ impl AppView {
             });
     }
 
-    fn push_sample(&mut self, sample: Sample, window: &mut Window, cx: &mut Context<Self>) {
+    fn push_sample(&mut self, sample: Sample, cx: &mut Context<Self>) {
         self.undrawn = self.undrawn.saturating_add(1);
         self.update_interval();
         let processes_read = sample.processes_read;
-        let fired = self.monitor.push(sample, &self.settings.alerts);
+        self.monitor.push(sample);
         if processes_read {
             self.apply_priorities(cx);
             if self.screen == Screen::Processes {
@@ -237,25 +225,6 @@ impl AppView {
         }
         self.draw_tray();
         self.close_empty_lane(cx);
-        for event in fired {
-            log::info!(
-                "alert: {:?} at {:.1} (threshold {:.1})",
-                event.rule.metric,
-                event.value,
-                event.rule.threshold
-            );
-            if event.rule.action == latexo_core::alerts::AlertAction::Notify {
-                let text = self.alert_text(&event);
-                // Out of sight (minimized, behind other windows), the system shows it too.
-                if self.settings.system_notifications && !window.is_window_active() {
-                    crate::state::notify::send(
-                        t!("alerts.notification_title").into_owned(),
-                        text.clone(),
-                    );
-                }
-                window.push_notification(Notification::warning(text), cx);
-            }
-        }
         cx.notify();
     }
 
@@ -310,16 +279,12 @@ impl AppView {
         if self.screen != screen {
             log::debug!("screen: {}", screen.code());
             self.screen = screen;
-            if screen == Screen::Alerts {
-                self.monitor.unseen_alerts = 0;
-            }
             if screen == Screen::Processes {
                 self.refresh_rows();
             }
             self.leave_charts();
             self.read_connections(cx);
             self.update_wants();
-            self.content_scroll.set_offset(point(px(0.0), px(0.0)));
             cx.notify();
         }
     }
@@ -363,7 +328,6 @@ impl Render for AppView {
             Screen::Charts => self.render_charts(window, cx),
             Screen::Processes => self.render_processes(cx),
             Screen::Connections => self.render_connections(window, cx),
-            Screen::Alerts => self.render_alerts(window, cx),
         };
         v_flex()
             .size_full()

@@ -1,13 +1,12 @@
 //! The domain model of Latexo, with no IO and no `gpui`: what one sample of the machine holds
 //! ([`sample`]), the history of every series ([`history`]) and its averages per minute
 //! ([`minutes`]), its lines on a chart ([`trace`]), the process list ([`process`]), its last
-//! minute ([`tracks`]) and who was the most active at each moment ([`busiest`]), the alert rules ([`alerts`]), the energy account
+//! minute ([`tracks`]) and who was the most active at each moment ([`busiest`]), the energy account
 //! ([`energy`]) and the units the values are shown in ([`units`]).
 //!
 //! `latexo-sensors` fills a [`sample::Sample`] once per interval; the app keeps the history and
 //! draws it. Everything here is plain data and plain functions, unit tested without a machine.
 
-pub mod alerts;
 pub mod busiest;
 pub mod connections;
 pub mod energy;

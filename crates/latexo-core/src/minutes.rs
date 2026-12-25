@@ -44,7 +44,6 @@ impl SeriesKey {
             SeriesKey::PowerTotal => "power_total".into(),
             SeriesKey::PowerCpu => "power_cpu".into(),
             SeriesKey::BatteryCharge => "battery_charge".into(),
-            SeriesKey::FullestVolume => "fullest_volume".into(),
         }
     }
 
@@ -66,7 +65,6 @@ impl SeriesKey {
             "power_total" => Some(SeriesKey::PowerTotal),
             "power_cpu" => Some(SeriesKey::PowerCpu),
             "battery_charge" => Some(SeriesKey::BatteryCharge),
-            "fullest_volume" => Some(SeriesKey::FullestVolume),
             _ => None,
         };
         if simple.is_some() {
