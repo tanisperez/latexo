@@ -13,6 +13,7 @@ use latexo_core::{Range, Sample};
 use latexo_sensors::control::Details;
 use latexo_sensors::files::KNOWS_FILE_USERS;
 use rust_i18n::t;
+use telaio_app::window::WindowCorners as _;
 
 use crate::state::monitor::Monitor;
 use crate::state::nav::Screen;
@@ -283,7 +284,7 @@ impl AppView {
         self.connections.search.update(cx, |search, cx| {
             search.set_placeholder(t!("search.connections"), window, cx)
         });
-        crate::theme::apply(cx, self.settings.color_theme);
+        crate::theme::apply(cx, &self.settings);
         telaio_ui::ThemeChoice::from(self.settings.theme).apply(Some(window), cx);
         let check = self.settings.check_updates;
         self.updater
@@ -430,11 +431,12 @@ impl Render for AppView {
                 })
             })
             .bg(palette.bg)
+            .window_corners(window, cx)
             .text_color(palette.fg)
             .text_size(px(TEXT_BASE))
             .child(self.render_title_bar(window, cx))
             .child(div().flex_1().min_h_0().w_full().child(content))
-            .child(self.render_status_bar(cx))
+            .child(self.render_status_bar(window, cx))
     }
 }
 

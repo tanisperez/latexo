@@ -6,22 +6,24 @@ pub mod metrics;
 pub use telaio_ui::{Palette, PaletteExt};
 
 use gpui_kit::{App, Hsla, rgb};
-use telaio_ui::ColorTheme;
 
 use crate::state::lane::Lane;
+use crate::state::settings::Settings;
 
 /// Loads the light and dark themes. Call once, after `window::init`, before opening the window.
-pub fn install(cx: &mut App, color_theme: ColorTheme) {
-    telaio_ui::install(cx, &theme_family(color_theme));
+pub fn install(cx: &mut App, settings: &Settings) {
+    telaio_ui::install(cx, &theme_family(settings));
 }
 
-/// Changes the color theme, live.
-pub fn apply(cx: &mut App, color_theme: ColorTheme) {
-    telaio_ui::apply(cx, &theme_family(color_theme));
+/// Applies the color theme and the window corners of `settings`, live.
+pub fn apply(cx: &mut App, settings: &Settings) {
+    telaio_ui::apply(cx, &theme_family(settings));
 }
 
-fn theme_family(color_theme: ColorTheme) -> telaio_ui::ThemeFamily {
-    telaio_ui::ThemeFamily::new("Latexo").color_theme(color_theme)
+fn theme_family(settings: &Settings) -> telaio_ui::ThemeFamily {
+    telaio_ui::ThemeFamily::new("Latexo")
+        .color_theme(settings.color_theme)
+        .square_corners(!settings.rounded_corners)
 }
 
 /// The colors of the data. They do not change with the color theme, so a resource always looks

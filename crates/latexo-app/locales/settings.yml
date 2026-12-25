@@ -90,6 +90,16 @@ _version: 2
   es: "Temperaturas en"
   gl: "Temperaturas en"
   it: "Temperature in"
+"settings.corners":
+  en: "Rounded corners"
+  es: "Esquinas redondeadas"
+  gl: "Esquinas redondeadas"
+  it: "Angoli arrotondati"
+"settings.corners_detail":
+  en: "Off, the window is square."
+  es: "Sin marcar, la ventana es cuadrada."
+  gl: "Sen marcar, a xanela é cadrada."
+  it: "Se disattivato, la finestra è squadrata."
 "settings.chart_style":
   en: "Style"
   es: "Estilo"

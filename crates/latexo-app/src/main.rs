@@ -73,11 +73,11 @@ fn main() -> ExitCode {
         state::nav::startup_lane(),
     );
     let sampling = Sampling::start(settings.interval.secs(), wants);
-    let (theme_choice, color_theme) = (settings.theme, settings.color_theme);
+    let theme_choice = settings.theme;
     let app = window::application();
     app.run(move |cx| {
         window::init(cx, &IDENTITY);
-        theme::install(cx, color_theme);
+        theme::install(cx, &settings);
         actions::bind_keys(cx);
         let sizes = window::WindowSizes {
             min: MIN_WINDOW,

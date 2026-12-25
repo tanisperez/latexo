@@ -265,6 +265,8 @@ pub struct Settings {
     /// The colors of the interface. Those of the charts do not change.
     #[serde(serialize_with = "serialize_color_theme")]
     pub color_theme: ColorTheme,
+    /// Whether the window has rounded corners, only on Linux.
+    pub rounded_corners: bool,
     /// How often the machine is read.
     pub interval: Interval,
     /// How long the minute history is kept.
@@ -312,6 +314,7 @@ impl Default for Settings {
             language: LanguageChoice::default(),
             theme: ThemeChoice::default(),
             color_theme: ColorTheme::BlueMoon,
+            rounded_corners: true,
             interval: Interval::default(),
             history_keep: HistoryKeep::default(),
             keep_processes: true,
@@ -532,6 +535,9 @@ fn parse_settings(content: &str) -> Settings {
     if let Some(value) = flag("start_at_login") {
         settings.start_at_login = value;
     }
+    if let Some(value) = flag("rounded_corners") {
+        settings.rounded_corners = value;
+    }
     if let Some(value) = flag("floating_pill") {
         settings.floating_pill = value;
     }
@@ -589,6 +595,7 @@ mod tests {
             language: LanguageChoice::Gl,
             theme: ThemeChoice::Dark,
             color_theme: ColorTheme::Graphite,
+            rounded_corners: false,
             interval: Interval::TwoSeconds,
             history_keep: HistoryKeep::Week,
             keep_processes: false,

@@ -6,6 +6,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
+use telaio_app::window::WindowCorners as _;
 
 use crate::state::format;
 use crate::state::nav::Screen;
@@ -15,7 +16,11 @@ use crate::theme::{Palette, PaletteExt};
 use super::root::AppView;
 
 impl AppView {
-    pub(super) fn render_status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_status_bar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let palette = cx.palette();
         let line = || div().flex_none().w(px(1.0)).h(px(14.0)).bg(palette.border);
         h_flex()
@@ -25,6 +30,7 @@ impl AppView {
             .gap(px(4.0))
             .items_center()
             .bg(palette.surface)
+            .window_bottom_corners(window, cx)
             .border_t_1()
             .border_color(palette.border)
             .text_size(px(TEXT_SM))

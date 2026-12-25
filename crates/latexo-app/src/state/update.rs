@@ -17,6 +17,7 @@ pub const UPDATER: UpdaterConfig = UpdaterConfig {
     owner: "tanisperez",
     repo: "latexo",
     app_name: "Latexo",
+    dir_name: "latexo",
     url_env: "LATEXO_UPDATE_URL",
     version: env!("CARGO_PKG_VERSION"),
 };

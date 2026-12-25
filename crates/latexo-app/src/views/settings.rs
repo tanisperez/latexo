@@ -231,6 +231,19 @@ impl AppView {
             );
         }
         rows.push(LabeledRow::new(t!("settings.temperature"), unit));
+        // The only system where the window draws its own corners.
+        if cfg!(target_os = "linux") {
+            let corners = self.toggle(
+                "settings-rounded-corners",
+                settings.rounded_corners,
+                cx,
+                |settings, on| settings.rounded_corners = on,
+            );
+            rows.push(
+                LabeledRow::new(t!("settings.corners"), corners)
+                    .description(t!("settings.corners_detail")),
+            );
+        }
         elements(rows)
     }
 

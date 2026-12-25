@@ -14,11 +14,11 @@ authors = ["Estanislao Pérez Nartallo <tanisperez@gmail.com>"]
 gpui-kit = "1.0.0"
 # The design system and standard components shared with Postino, Vano, Nastro and ted. Same
 # gpui-kit pin.
-telaio-ui = { git = "https://github.com/tanisperez/telaio", tag = "v0.58.0" }
+telaio-ui = { git = "https://github.com/tanisperez/telaio", tag = "v0.60.0" }
 # The application shell: logging, command line pieces, language, numbers, paths, window bootstrap.
-telaio-app = { git = "https://github.com/tanisperez/telaio", tag = "v0.58.0", features = ["update"] }
+telaio-app = { git = "https://github.com/tanisperez/telaio", tag = "v0.60.0", features = ["update"] }
 # The in-app updater shared with Postino and ted.
-telaio-update = { git = "https://github.com/tanisperez/telaio", tag = "v0.58.0" }
+telaio-update = { git = "https://github.com/tanisperez/telaio", tag = "v0.60.0" }
 serde = "1"
 serde_json = "1"
 pretty_assertions = "1.4"
