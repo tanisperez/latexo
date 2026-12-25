@@ -124,7 +124,8 @@ impl AppView {
         });
         if state
             .selected
-            .is_some_and(|selected| !read.contains(&selected))
+            .as_ref()
+            .is_some_and(|selected| !read.contains(selected))
         {
             state.selected = None;
         }
@@ -257,8 +258,8 @@ impl AppView {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let connection = row.connection;
-        let selected = self.connections.selected == Some(connection);
+        let connection = row.connection.clone();
+        let selected = self.connections.selected.as_ref() == Some(&connection);
         table_row(("connection", index), selected, palette)
             .children(COLUMNS.map(|(column, width)| {
                 let mono = |cell: Div| cell.font_family(palette_mono()).text_size(px(TEXT_SM));
@@ -272,6 +273,10 @@ impl AppView {
                     ConnectionColumn::Process if row.name.is_empty() => cell
                         .text_color(palette.fg_muted)
                         .child(t!("connections.not_yours").into_owned()),
+                    // Several processes of the service could be the one.
+                    ConnectionColumn::Process if connection.service.is_some() => {
+                        cell.child(t!("connections.service", name = row.name).into_owned())
+                    }
                     ConnectionColumn::Process => cell.child(row.name.clone()),
                     ConnectionColumn::Pid => cell
                         .text_color(palette.fg_muted)
@@ -309,7 +314,7 @@ impl AppView {
                 }
             }))
             .on_click(cx.listener(move |view, _, window, cx| {
-                view.connections.selected = (!selected).then_some(connection);
+                view.connections.selected = (!selected).then(|| connection.clone());
                 view.focus_window(window, cx);
                 cx.notify();
             }))
@@ -322,7 +327,7 @@ impl AppView {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let connection = self.connections.selected?;
+        let connection = self.connections.selected.as_ref()?;
         let pid = connection.pid?;
         let row = self.row_of(Selected { pid, app: false })?;
         let sentence = match connection.remote {

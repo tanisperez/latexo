@@ -60,6 +60,11 @@ _version: 2
   es: "de otro usuario"
   gl: "doutro usuario"
   it: "di un altro utente"
+"connections.service":
+  en: "%{name} service"
+  es: "servicio %{name}"
+  gl: "servizo %{name}"
+  it: "servizio %{name}"
 "connections.none_match":
   en: "No connection matches"
   es: "Ninguna conexión coincide"

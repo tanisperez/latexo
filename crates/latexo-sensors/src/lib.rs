@@ -12,6 +12,8 @@ pub mod connections;
 pub mod control;
 pub mod files;
 pub mod linux;
+#[cfg(target_os = "linux")]
+mod sockets;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;

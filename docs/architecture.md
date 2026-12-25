@@ -68,7 +68,7 @@ What can be done to the machine or asked about it:
 | `control`: pause, resume | `SIGSTOP`, `SIGCONT` | none without `unsafe` |
 | `control`: priority | `setpriority`, only root can raise it | PowerShell |
 | `control`: programs that do not respond | none, only the compositor knows | `tasklist` |
-| `connections`: ports and their process | `/proc/net` and `/proc/<pid>/fd` | `netstat -ano` |
+| `connections`: ports and their process | `/proc/net` and `/proc/<pid>/fd`; for other users, the control group of the socket (`sock_diag`, in `sockets`) | `netstat -ano` |
 | `files`: who uses a file | `/proc/<pid>` (`fd`, `maps`, `cwd`) | none without `unsafe` |
 
 The `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.

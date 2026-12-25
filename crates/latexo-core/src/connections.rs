@@ -3,6 +3,7 @@
 
 use std::cmp::Ordering;
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 /// The protocol of a socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -24,7 +25,7 @@ impl Protocol {
 }
 
 /// One socket in use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Connection {
     /// The protocol.
     pub protocol: Protocol,
@@ -34,6 +35,8 @@ pub struct Connection {
     pub remote: Option<SocketAddr>,
     /// The process that has it open, `None` when the system does not tell.
     pub pid: Option<u32>,
+    /// The system service it belongs to, when which of its processes is not known.
+    pub service: Option<Arc<str>>,
 }
 
 impl Connection {
@@ -102,7 +105,7 @@ impl ConnectionFilter {
 pub struct ConnectionRow {
     /// The connection.
     pub connection: Connection,
-    /// The name of its process, empty when it is not known.
+    /// The name of its process or of its service, empty when it is not known.
     pub name: String,
 }
 
@@ -152,8 +155,11 @@ impl ConnectionQuery {
                 ConnectionFilter::Connected => !connection.listens(),
             })
             .map(|connection| ConnectionRow {
-                connection: *connection,
-                name: connection.pid.and_then(&name).unwrap_or_default(),
+                connection: connection.clone(),
+                name: match &connection.service {
+                    Some(service) => service.to_string(),
+                    None => connection.pid.and_then(&name).unwrap_or_default(),
+                },
             })
             .filter(|row| search.is_empty() || row.has(&search))
             .collect();
@@ -183,8 +189,8 @@ impl ConnectionRow {
     }
 }
 
-fn by_port(row: &ConnectionRow) -> (u16, Connection) {
-    (row.connection.local.port(), row.connection)
+fn by_port(row: &ConnectionRow) -> (u16, &Connection) {
+    (row.connection.local.port(), &row.connection)
 }
 
 fn compare(column: ConnectionColumn, a: &ConnectionRow, b: &ConnectionRow) -> Ordering {
@@ -212,6 +218,7 @@ mod tests {
             local: local.parse().unwrap(),
             remote: remote.map(|remote| remote.parse().unwrap()),
             pid: Some(pid),
+            service: None,
         }
     }
 
@@ -238,6 +245,19 @@ mod tests {
         assert_eq!(ports(&query), [22, 8080]);
         query.filter = ConnectionFilter::Connected;
         assert_eq!(ports(&query), [51820]);
+    }
+
+    #[test]
+    fn a_connection_of_a_service_has_its_name() {
+        let mut resolver = connection("127.0.0.53:53", None, 0);
+        resolver.pid = None;
+        resolver.service = Some("libvirtd".into());
+        let query = ConnectionQuery {
+            search: "virt".into(),
+            ..ConnectionQuery::default()
+        };
+        let rows = query.rows(&[resolver], |_| None);
+        assert_eq!(rows[0].name, "libvirtd");
     }
 
     #[test]

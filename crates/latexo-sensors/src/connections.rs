@@ -12,6 +12,9 @@ use std::path::Path;
 
 use latexo_core::connections::{Connection, Protocol};
 
+#[cfg(target_os = "linux")]
+use crate::sockets::{self, Owner};
+
 /// The connections of the machine, without repeated ones. It reads the open files of every
 /// process: never call it on the interface's thread.
 pub fn read() -> Vec<Connection> {
@@ -23,7 +26,20 @@ pub fn read() -> Vec<Connection> {
 
 #[cfg(target_os = "linux")]
 fn platform() -> Vec<Connection> {
-    linux(Path::new("/proc"))
+    linux(Path::new("/proc"), |unowned| {
+        let groups = sockets::groups();
+        let mut wanted: Vec<u64> = unowned
+            .iter()
+            .filter_map(|inode| groups.get(inode).copied())
+            .collect();
+        wanted.sort_unstable();
+        wanted.dedup();
+        let owners = sockets::owners(Path::new("/sys/fs/cgroup"), Path::new("/proc"), &wanted);
+        groups
+            .into_iter()
+            .filter_map(|(inode, group)| Some((inode, owners.get(&group)?.clone())))
+            .collect()
+    })
 }
 
 #[cfg(windows)]
@@ -55,7 +71,7 @@ fn other_side(address: SocketAddr) -> Option<SocketAddr> {
 }
 
 #[cfg(target_os = "linux")]
-fn linux(proc: &Path) -> Vec<Connection> {
+fn linux(proc: &Path, owners: impl FnOnce(&[u64]) -> HashMap<u64, Owner>) -> Vec<Connection> {
     // The sockets by inode; the processes that hold them are looked up after.
     let mut sockets: HashMap<u64, Connection> = HashMap::new();
     let mut unowned = Vec::new();
@@ -97,6 +113,25 @@ fn linux(proc: &Path) -> Vec<Connection> {
             }
         }
     }
+    // The ones of other users, by the group they were opened in.
+    let hidden: Vec<u64> = sockets
+        .iter()
+        .filter(|(_, connection)| connection.pid.is_none())
+        .map(|(inode, _)| *inode)
+        .collect();
+    if !hidden.is_empty() {
+        let mut owners = owners(&hidden);
+        for inode in hidden {
+            if let (Some(owner), Some(connection)) =
+                (owners.remove(&inode), sockets.get_mut(&inode))
+            {
+                match owner {
+                    Owner::Process(pid) => connection.pid = Some(pid),
+                    Owner::Service(name) => connection.service = Some(name),
+                }
+            }
+        }
+    }
     sockets.into_values().chain(unowned).collect()
 }
 
@@ -120,6 +155,7 @@ fn socket(line: &str, protocol: Protocol) -> Option<(u64, Connection)> {
         local: plain(local),
         remote,
         pid: None,
+        service: None,
     };
     Some((fields.nth(5)?.parse().ok()?, connection))
 }
@@ -163,6 +199,7 @@ fn netstat(table: &str) -> Vec<Connection> {
                 local: plain(fields.get(1)?.parse().ok()?),
                 remote: fields.get(2)?.parse().ok().and_then(other_side),
                 pid: (pid != 0).then_some(pid),
+                service: None,
             })
         })
         .collect()
@@ -181,9 +218,11 @@ mod tests {
             connection.protocol.name(),
             connection.local,
             remote.unwrap_or_else(|| "-".to_string()),
-            connection
-                .pid
-                .map_or("-".to_string(), |pid| pid.to_string())
+            match (&connection.pid, &connection.service) {
+                (Some(pid), _) => pid.to_string(),
+                (None, Some(service)) => service.to_string(),
+                (None, None) => "-".to_string(),
+            }
         )
     }
 
@@ -214,7 +253,14 @@ mod tests {
             ),
         )
         .unwrap();
-        let mut read: Vec<String> = linux(&proc).iter().map(text).collect();
+        let owners = |hidden: &[u64]| {
+            assert_eq!(hidden.len(), 3);
+            HashMap::from([
+                (503, Owner::Process(744)),
+                (504, Owner::Service("resolver".into())),
+            ])
+        };
+        let mut read: Vec<String> = linux(&proc, owners).iter().map(text).collect();
         read.sort();
         std::fs::remove_dir_all(&proc).unwrap();
         assert_eq!(
@@ -222,8 +268,8 @@ mod tests {
             [
                 "TCP 127.0.0.1:8080 - 38",
                 "TCP 192.0.2.10:51820 198.51.100.24:443 -",
-                "UDP 127.0.0.1:53 - -",
-                "UDP [::]:5353 - -",
+                "UDP 127.0.0.1:53 - resolver",
+                "UDP [::]:5353 - 744",
             ]
         );
     }
