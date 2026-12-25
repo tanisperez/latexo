@@ -26,7 +26,7 @@ use crate::theme::{LatexoColors, Palette, PaletteExt};
 use super::chart::{Plot, points_for};
 use super::lanes::{Look, lane_icon, lane_label, marks};
 use super::root::AppView;
-use super::widgets::palette_mono;
+use super::widgets::{column_title, palette_mono};
 
 /// The share of the height of the processor and of what is under it.
 const CPU_SHARE: f32 = 1.05;
@@ -52,7 +52,7 @@ struct ProgramRow {
     name: SharedString,
     /// The process to show when it is chosen, while it runs.
     pid: Option<u32>,
-    cpu: f32,
+    cpu: Option<f32>,
     memory: Option<u64>,
 }
 
@@ -576,7 +576,12 @@ impl AppView {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let (label, busiest) = self.busiest_processes(Resource::Cpu, axis);
+        let by_memory = self.lanes.by_memory;
+        let (resource, other) = match by_memory {
+            true => (Resource::Memory, Resource::Cpu),
+            false => (Resource::Cpu, Resource::Memory),
+        };
+        let (label, busiest) = self.busiest_processes(resource, axis);
         let area = self.lanes.programs.clone();
         let room = f32::from(area.get().size.height);
         let count = match (room / PROGRAM_ROW_HEIGHT) as usize {
@@ -585,41 +590,60 @@ impl AppView {
         };
         let latest = self.monitor.latest.as_deref();
         let rows: Vec<ProgramRow> = match latest.filter(|_| self.reads_now(axis)) {
-            Some(sample) => programs(&sample.processes, sample.cpu.cores.len())
+            Some(sample) => programs(&sample.processes, sample.cpu.cores.len(), by_memory)
                 .into_iter()
                 .take(count)
                 .map(|program| ProgramRow {
                     name: program.name.into(),
                     pid: Some(program.pid),
-                    cpu: program.cpu,
+                    cpu: Some(program.cpu),
                     memory: Some(program.memory),
                 })
                 .collect(),
             None => {
-                let memory = self.busiest_processes(Resource::Memory, axis).1;
+                // Only the first of each resource are kept.
+                let others = self.busiest_processes(other, axis).1;
                 busiest
                     .into_iter()
                     .take(count)
-                    .map(|(name, cpu)| ProgramRow {
-                        memory: memory
+                    .map(|(name, value)| {
+                        let other = others
                             .iter()
                             .find(|(other, _)| *other == name)
-                            .map(|(_, bytes)| *bytes as u64),
-                        name: name.into(),
-                        pid: None,
-                        cpu,
+                            .map(|(_, value)| *value);
+                        let (cpu, memory) = match by_memory {
+                            true => (other, Some(value)),
+                            false => (Some(value), other),
+                        };
+                        ProgramRow {
+                            name: name.into(),
+                            pid: None,
+                            cpu,
+                            memory: memory.map(|bytes| bytes as u64),
+                        }
                     })
                     .collect()
             }
         };
-        let title = |width: f32, text: String| {
+        // The bars are of what sorts the table: the share of the memory, or of the processor.
+        let installed = by_memory.then(|| latest.map_or(0, |sample| sample.memory.total));
+        let title = |lane: Lane, width: f32, memory: bool| {
+            let order = (by_memory == memory).then_some(false);
+            let id = SharedString::from(format!("programs-by-{}", lane.code()));
+            // The title goes a little past the numbers under it, by its padding.
             div()
                 .flex_none()
                 .w(px(width))
-                .text_right()
-                .text_size(px(TEXT_SM))
-                .font_weight(FontWeight::MEDIUM)
-                .child(text)
+                .mr(px(-6.0))
+                .pl(px(6.0))
+                .child(
+                    column_title(id, lane_label(lane), true, order, palette).on_click(cx.listener(
+                        move |view, _, _, cx| {
+                            view.lanes.by_memory = memory;
+                            cx.notify();
+                        },
+                    )),
+                )
         };
         v_flex()
             .flex_grow(1.0)
@@ -643,11 +667,8 @@ impl AppView {
                             .font_weight(FontWeight::MEDIUM)
                             .child(label),
                     )
-                    .child(title(PROGRAM_CPU_WIDTH, lane_label(Lane::Cpu)))
-                    .child(
-                        title(PROGRAM_MEMORY_WIDTH, lane_label(Lane::Memory))
-                            .text_color(palette.fg_muted),
-                    ),
+                    .child(title(Lane::Cpu, PROGRAM_CPU_WIDTH + 6.0, false))
+                    .child(title(Lane::Memory, PROGRAM_MEMORY_WIDTH + 6.0, true)),
             )
             .child(
                 div()
@@ -663,7 +684,7 @@ impl AppView {
                     .children(
                         rows.into_iter()
                             .enumerate()
-                            .map(|(index, row)| program_row(index, row, palette, cx)),
+                            .map(|(index, row)| program_row(index, row, installed, palette, cx)),
                     ),
             )
     }
@@ -766,13 +787,22 @@ fn memory_shares(
         )
 }
 
+/// A program, with the bar of its share of the `installed` memory, or of the processor without it.
 fn program_row(
     index: usize,
     row: ProgramRow,
+    installed: Option<u64>,
     palette: &Palette,
     cx: &mut Context<AppView>,
 ) -> impl IntoElement + use<> {
     let (hover, pressed) = (palette.hover, palette.pressed);
+    let (lane, share) = match installed {
+        Some(total) => {
+            let used = row.memory.unwrap_or(0) as f64 / total.max(1) as f64;
+            (Lane::Memory, used as f32)
+        }
+        None => (Lane::Cpu, row.cpu.unwrap_or(0.0) / 100.0),
+    };
     let number = |width: f32, text: String| {
         div()
             .flex_none()
@@ -802,15 +832,18 @@ fn program_row(
                 .child(
                     div()
                         .h_full()
-                        .w(relative((row.cpu / 100.0).clamp(0.0, 1.0)))
+                        .w(relative(share.clamp(0.0, 1.0)))
                         .rounded(px(3.0))
-                        .bg(palette.lane(Lane::Cpu)),
+                        .bg(palette.lane(lane)),
                 ),
         )
         .child(
             number(
                 PROGRAM_CPU_WIDTH,
-                format::percent_value(f64::from(row.cpu), 1),
+                row.cpu.map_or_else(
+                    || t!("common.dash").into_owned(),
+                    |cpu| format::percent_value(f64::from(cpu), 1),
+                ),
             )
             .font_weight(FontWeight::MEDIUM),
         )

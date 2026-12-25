@@ -74,6 +74,8 @@ pub struct LanesState {
     area: Area,
     /// Where the chart of each lane is on the dashboard, in the order of `Lane::ALL`.
     areas: [Area; Lane::ALL.len()],
+    /// Whether the most active programs are the ones that use most memory.
+    pub(super) by_memory: bool,
     /// Where the most active programs are.
     pub(super) programs: Area,
 }

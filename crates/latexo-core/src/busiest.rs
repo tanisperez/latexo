@@ -68,8 +68,9 @@ pub struct Program {
     pub memory: u64,
 }
 
-/// The programs running on a machine with `threads` logical processors, the busiest first.
-pub fn programs(processes: &[ProcessInfo], threads: usize) -> Vec<Program> {
+/// The programs running on a machine with `threads` logical processors: the ones that use most
+/// memory first, or the processor.
+pub fn programs(processes: &[ProcessInfo], threads: usize, by_memory: bool) -> Vec<Program> {
     let threads = threads.max(1) as f32;
     let mut found: HashMap<&str, (Program, f32)> = HashMap::new();
     for process in processes {
@@ -92,10 +93,14 @@ pub fn programs(processes: &[ProcessInfo], threads: usize) -> Vec<Program> {
     }
     let mut programs: Vec<Program> = found.into_values().map(|(program, _)| program).collect();
     programs.sort_by(|a, b| {
-        b.cpu
-            .total_cmp(&a.cpu)
-            .then(b.memory.cmp(&a.memory))
-            .then_with(|| a.name.cmp(&b.name))
+        let cpu = b.cpu.total_cmp(&a.cpu);
+        let memory = b.memory.cmp(&a.memory);
+        let order = if by_memory {
+            memory.then(cpu)
+        } else {
+            cpu.then(memory)
+        };
+        order.then_with(|| a.name.cmp(&b.name))
     });
     programs
 }
@@ -302,7 +307,7 @@ mod tests {
             process("web", 3, 30.0, 5),
             process("build", 4, 20.0, 1),
         ];
-        let found: Vec<_> = programs(&read, 4)
+        let found: Vec<_> = programs(&read, 4, false)
             .into_iter()
             .map(|p| (p.name, p.pid, p.cpu, p.memory))
             .collect();
@@ -312,6 +317,12 @@ mod tests {
             ("idle".to_string(), 2, 0.0, 50),
         ];
         assert_eq!(found, expected);
+
+        let by_memory: Vec<_> = programs(&read, 4, true)
+            .into_iter()
+            .map(|p| p.name)
+            .collect();
+        assert_eq!(by_memory, ["idle", "web", "build"]);
     }
 
     #[test]
