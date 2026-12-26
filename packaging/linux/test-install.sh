@@ -44,6 +44,7 @@ make_release() {
     # 0.9.0 is from before the program that reads the watts.
     if [[ $version != 0.9.0 ]]; then
         mkdir -p "$top/lib/latexo"
+        # shellcheck disable=SC2016 # $1 is for the script it writes.
         printf '#!/bin/sh\n# %s\n[ "$1" = --protocol ] && echo "%s"\nexit 1\n' \
             "$version" "${protocol:-1}" >"$top/lib/latexo/latexo-power"
         chmod 755 "$top/lib/latexo/latexo-power"

@@ -159,7 +159,8 @@ fn number(file: &Path) -> Option<u64> {
     fs::read_to_string(file).ok()?.trim().parse().ok()
 }
 
-#[cfg(test)]
+// Only on Linux: Windows allows no `:` in the name of a folder, and the zones have it.
+#[cfg(all(test, target_os = "linux"))]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
