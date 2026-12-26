@@ -16,11 +16,13 @@ use crate::state::lane::Lane;
 use crate::state::readings::{Readings, main_gpu};
 use crate::theme::metrics::{
     BLOCK_VALUE_SIZE, BLOCK_VALUE_SIZE_CPU, BLOCK_VALUE_SIZE_MEMORY, CORE_HEAT_WIDTH,
-    CORE_HEAT_WIDTH_MANY, CORE_NUMBER_WIDTH, CORE_ROW_MIN_HEIGHT, CORE_SPARK_SHARE,
-    CORE_VALUE_WIDTH, CORES_FOOT_HEIGHT, CORES_HEADER_HEIGHT, CORES_WIDTH, CORES_WIDTH_WIDE,
-    CORES_WINDOW, LANE_ICON_SIZE, LANE_MARGIN_RIGHT, MEMORY_SHARE_HEIGHT, PROGRAM_BAR_WIDTH,
-    PROGRAM_CPU_WIDTH, PROGRAM_HEADER_HEIGHT, PROGRAM_MEMORY_WIDTH, PROGRAM_ROW_HEIGHT, RADIUS_SM,
-    ROW_PADDING, TEXT_AXIS, TEXT_SM, TIME_ROW_HEIGHT,
+    CORE_HEAT_WIDTH_LARGE, CORE_HEAT_WIDTH_MANY, CORE_NUMBER_WIDTH, CORE_NUMBER_WIDTH_LARGE,
+    CORE_ROW_LARGE_HEIGHT, CORE_ROW_MIN_HEIGHT, CORE_SPARK_SHARE, CORE_TEXT_LARGE,
+    CORE_VALUE_WIDTH, CORE_VALUE_WIDTH_LARGE, CORES_FOOT_HEIGHT, CORES_HEADER_HEIGHT,
+    CORES_LARGE_WINDOW, CORES_WIDTH, CORES_WIDTH_WIDE, CORES_WINDOW, LANE_ICON_SIZE,
+    LANE_MARGIN_RIGHT, MEMORY_SHARE_HEIGHT, PROGRAM_BAR_WIDTH, PROGRAM_CPU_WIDTH,
+    PROGRAM_HEADER_HEIGHT, PROGRAM_MEMORY_WIDTH, PROGRAM_ROW_HEIGHT, RADIUS_SM, ROW_PADDING,
+    STATUS_BAR_HEIGHT, TEXT_AXIS, TEXT_SM, TIME_ROW_HEIGHT, TITLE_BAR_HEIGHT,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
@@ -37,6 +39,47 @@ const CHARTS_SHARE: f32 = 1.25;
 const MEMORY_SHARE: f32 = 1.2;
 /// The most threads in two columns, more go in four.
 const THREADS_IN_TWO: usize = 32;
+
+/// The size of the figures of the threads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Figures {
+    /// In four columns, with the temperature without its unit.
+    Many,
+    Small,
+    /// In a large window.
+    Large,
+}
+
+impl Figures {
+    fn fitting(many: bool, rows: usize, window: gpui_kit::gpui::Size<Pixels>) -> Self {
+        let bars = TITLE_BAR_HEIGHT + STATUS_BAR_HEIGHT;
+        let cpu = (f32::from(window.height) - bars) * CPU_SHARE / (CPU_SHARE + 1.0);
+        let row = (cpu - CORES_HEADER_HEIGHT - CORES_FOOT_HEIGHT) / rows as f32;
+        if many {
+            Self::Many
+        } else if f32::from(window.width) >= CORES_LARGE_WINDOW && row >= CORE_ROW_LARGE_HEIGHT {
+            Self::Large
+        } else {
+            Self::Small
+        }
+    }
+
+    /// The size of the text, and the widths of the number, the usage and the temperature.
+    fn sizes(self) -> (f32, f32, f32, f32) {
+        let (number, value) = (CORE_NUMBER_WIDTH, CORE_VALUE_WIDTH);
+        match self {
+            Self::Many => (TEXT_SM, number, value, CORE_HEAT_WIDTH_MANY),
+            Self::Small => (TEXT_SM, number, value, CORE_HEAT_WIDTH),
+            Self::Large => (
+                CORE_TEXT_LARGE,
+                CORE_NUMBER_WIDTH_LARGE,
+                CORE_VALUE_WIDTH_LARGE,
+                CORE_HEAT_WIDTH_LARGE,
+            ),
+        }
+    }
+}
+
 /// The rows of the programs until their room is measured.
 const PROGRAMS_AT_FIRST: usize = 12;
 /// The time over the ruler stays inside of it this close to its sides.
@@ -119,7 +162,7 @@ impl AppView {
                         .border_b_1()
                         .border_color(palette.border)
                         .child(self.cpu_block(axis, readings, guess * 0.7, &palette, cx))
-                        .child(self.cores(axis, readings, guess, &palette)),
+                        .child(self.cores(axis, readings, window.viewport_size(), &palette)),
                 )
             })
             .child(
@@ -366,7 +409,7 @@ impl AppView {
         &self,
         axis: Axis,
         readings: Option<&Readings>,
-        window: f32,
+        window: gpui_kit::gpui::Size<Pixels>,
         palette: &Palette,
     ) -> impl IntoElement + use<> {
         let threads = self.threads_shown();
@@ -377,11 +420,12 @@ impl AppView {
             (2, CORES_WIDTH, 22.0)
         };
         // It grows with the window, as the chart next to it.
-        let width = least * (window / CORES_WINDOW).max(1.0);
+        let width = least * (f32::from(window.width) / CORES_WINDOW).max(1.0);
         // From the last sample: the columns stay in place over a moment without temperatures.
         let latest = self.monitor.latest.as_deref();
         let warm = latest.is_some_and(|sample| sample.cpu.hottest_core().is_some());
         let rows = threads.len().div_ceil(columns).max(1);
+        let figures = Figures::fitting(many, rows, window);
         let grid = h_flex()
             .id("threads")
             .flex_1()
@@ -399,7 +443,7 @@ impl AppView {
                         let thread = column * rows + row;
                         let plot = self.thread_plot(thread, axis, width / columns as f32, palette);
                         let core = warm.then_some(*core);
-                        self.thread_row(thread, core, plot, many, readings, palette)
+                        self.thread_row(thread, core, plot, figures, readings, palette)
                     }))
                     // The last column is as tall as the others.
                     .children((chunk.len()..rows).map(|_| div().flex_1()))
@@ -489,11 +533,13 @@ impl AppView {
         thread: usize,
         core: Option<usize>,
         plot: Plot,
-        many: bool,
+        figures: Figures,
         readings: Option<&Readings>,
         palette: &Palette,
     ) -> impl IntoElement + use<> {
         let read = |key: &SeriesKey| readings.and_then(|readings| readings.get(key));
+        let many = figures == Figures::Many;
+        let (size, number, value, heat) = figures.sizes();
         let figure = |width: f32| {
             h_flex()
                 .flex_none()
@@ -508,11 +554,12 @@ impl AppView {
             .gap(px(if many { 5.0 } else { 8.0 }))
             .whitespace_nowrap()
             .font_family(palette_mono())
+            .text_size(px(size))
             .line_height(relative(1.15))
             .child(
                 div()
                     .flex_none()
-                    .w(px(CORE_NUMBER_WIDTH))
+                    .w(px(number))
                     .text_color(palette.fg_muted)
                     .child(thread.to_string()),
             )
@@ -526,18 +573,12 @@ impl AppView {
                     .child(plot),
             )
             .child(
-                figure(CORE_VALUE_WIDTH).children(
+                figure(value).children(
                     read(&SeriesKey::Core(thread)).map(|usage| format::percent(usage, 0)),
                 ),
             )
             .children(core.map(|core| {
-                figure(if many {
-                    CORE_HEAT_WIDTH_MANY
-                } else {
-                    CORE_HEAT_WIDTH
-                })
-                .text_color(palette.heat_text())
-                .children(
+                figure(heat).text_color(palette.heat_text()).children(
                     read(&SeriesKey::CoreTemperature(core))
                         .map(|celsius| self.lane_value(Lane::Temperature, celsius))
                         // Without the unit, for the charts to have some room.
@@ -947,4 +988,31 @@ fn program_row(
                     view.show_process(pid, window, cx);
                 }))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Figures;
+
+    #[test]
+    fn the_figures_of_the_threads_grow_only_where_they_fit() {
+        let window =
+            |width: f32, height: f32| gpui_kit::size(gpui_kit::px(width), gpui_kit::px(height));
+        assert_eq!(
+            Figures::fitting(false, 6, window(1520.0, 860.0)),
+            Figures::Large
+        );
+        assert_eq!(
+            Figures::fitting(false, 6, window(1280.0, 800.0)),
+            Figures::Small
+        );
+        assert_eq!(
+            Figures::fitting(false, 16, window(1520.0, 680.0)),
+            Figures::Small
+        );
+        assert_eq!(
+            Figures::fitting(true, 16, window(2560.0, 1400.0)),
+            Figures::Many
+        );
+    }
 }

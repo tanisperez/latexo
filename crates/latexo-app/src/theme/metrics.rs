@@ -96,6 +96,14 @@ pub const CORE_HEAT_WIDTH: f32 = 42.0;
 pub const CORE_HEAT_WIDTH_MANY: f32 = 24.0;
 pub const CORE_SPARK_SHARE: f32 = 0.82;
 pub const CORE_ROW_MIN_HEIGHT: f32 = 14.0;
+/// The larger figures of the threads: the width of the window and the height of a row they need,
+/// their text and the widths of the number, the usage and the temperature.
+pub const CORES_LARGE_WINDOW: f32 = 1440.0;
+pub const CORE_ROW_LARGE_HEIGHT: f32 = 20.0;
+pub const CORE_TEXT_LARGE: f32 = 14.0;
+pub const CORE_NUMBER_WIDTH_LARGE: f32 = 20.0;
+pub const CORE_VALUE_WIDTH_LARGE: f32 = 44.0;
+pub const CORE_HEAT_WIDTH_LARGE: f32 = 51.0;
 /// The most active programs: their header, a row and the columns.
 pub const PROGRAM_HEADER_HEIGHT: f32 = 36.0;
 pub const PROGRAM_ROW_HEIGHT: f32 = 26.0;
