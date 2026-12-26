@@ -69,7 +69,11 @@ impl AppView {
                     } else {
                         ranges.invisible()
                     })
-                    .children(self.render_update_button(cx).map(no_drag))
+                    // As far from the ranges as from the settings button.
+                    .children(
+                        self.render_update_button(cx)
+                            .map(|button| no_drag(button).ml(px(8.0))),
+                    )
                     .child(
                         no_drag(
                             IconButton::new("title-settings", IconName::Settings)
