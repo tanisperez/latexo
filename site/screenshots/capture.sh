@@ -84,6 +84,21 @@ cat >"$work/passwd" <<'PASSWD'
 root:x:0:0::/root:/usr/bin/bash
 alex:x:1000:1000:Alex:/home/alex:/usr/bin/bash
 PASSWD
+# Its memory modules, and the model of its disks.
+cat >"$work/dmi" <<'DMI'
+E:MEMORY_ARRAY_NUM_DEVICES=2
+E:MEMORY_DEVICE_0_SIZE=17179869184
+E:MEMORY_DEVICE_0_TYPE=DDR5
+E:MEMORY_DEVICE_0_CONFIGURED_SPEED_MTS=5600
+E:MEMORY_DEVICE_1_SIZE=17179869184
+E:MEMORY_DEVICE_1_TYPE=DDR5
+E:MEMORY_DEVICE_1_CONFIGURED_SPEED_MTS=5600
+DMI
+echo "Example SSD 512GB" >"$work/model"
+hardware=(--ro-bind "$work/dmi" "/run/udev/data/+dmi:id")
+for model in /sys/class/block/*/device/model; do
+    [[ ! -e $model ]] || hardware+=(--ro-bind "$work/model" "$(readlink -f "$model")")
+done
 
 # launch THEME VIEW: a fresh home and the app on it.
 launch() {
@@ -100,7 +115,7 @@ check_updates = false
 TOML
     bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --tmpfs /run \
         --bind "$home" /home/alex --ro-bind "$bin" /tmp/latexo --ro-bind "$demo" /tmp/demo \
-        --ro-bind "$work/passwd" /etc/passwd --bind "$runtime" /tmp/runtime \
+        --ro-bind "$work/passwd" /etc/passwd "${hardware[@]}" --bind "$runtime" /tmp/runtime \
         --unshare-user --unshare-cgroup --uid 1000 --gid 1000 --cap-add ALL --unshare-pid --unshare-net \
         --as-pid-1 --die-with-parent --chdir /home/alex \
         --clearenv --setenv HOME /home/alex --setenv PATH /usr/bin --setenv LANG en_US.UTF-8 \
@@ -146,12 +161,12 @@ shot() {
     case $name in
     hero)
         launch "$theme" charts
-        point 690 300
+        point 690 180
         ;;
     selection)
         RANGE=6h launch "$theme" charts
-        point 100 300 && press down
-        for x in 130 160 190 220 250 260; do point "$x" 300; done
+        point 100 180 && press down
+        for x in 130 160 190 220 250 260; do point "$x" 180; done
         press up && point 600 20
         ;;
     cpu)
