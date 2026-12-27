@@ -102,6 +102,47 @@ impl CpuTimes {
     }
 }
 
+/// Measures how busy each disk is, from `/proc/diskstats`.
+#[derive(Debug, Default)]
+pub struct DiskTimes {
+    last: HashMap<String, u64>,
+}
+
+impl DiskTimes {
+    /// The share of the last `secs` each disk or partition was busy, by its name in the kernel
+    /// (`nvme0n1p2`, `dm-0`). One that was not there the last time is left out.
+    pub fn read(&mut self, proc: &Path, secs: f64) -> HashMap<String, f32> {
+        let text = fs::read_to_string(proc.join("diskstats")).unwrap_or_default();
+        let now = parse_diskstats(&text);
+        let before = std::mem::replace(&mut self.last, now);
+        self.last
+            .iter()
+            .filter_map(|(name, busy)| {
+                let millis = busy.checked_sub(*before.get(name)?)?;
+                let share = millis as f64 / (secs * 1000.0);
+                Some((name.clone(), share.clamp(0.0, 1.0) as f32))
+            })
+            .collect()
+    }
+}
+
+/// The milliseconds each disk has been busy: the tenth number after its name.
+fn parse_diskstats(text: &str) -> HashMap<String, u64> {
+    text.lines()
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace().skip(2);
+            let name = fields.next()?.to_string();
+            Some((name, fields.nth(9)?.parse().ok()?))
+        })
+        .collect()
+}
+
+/// The name the kernel gives to a disk: `/dev/mapper/root` is a link to `/dev/dm-0`.
+pub fn kernel_name(device: &str) -> Option<String> {
+    let path = fs::canonicalize(device).ok()?;
+    Some(path.file_name()?.to_str()?.to_string())
+}
+
 /// `[user, system, total]` jiffies of the whole processor (`None`) and of each logical one.
 fn parse_stat(text: &str) -> Vec<(Option<usize>, [u64; 3])> {
     text.lines()
@@ -334,6 +375,38 @@ mod tests {
                 system: 0.1,
                 cores: HashMap::from([(0, 0.5)]),
             })
+        );
+    }
+
+    #[test]
+    fn a_disk_is_busy_for_a_share_of_the_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let line = |name: &str, busy: u32| {
+            format!(
+                " 259       2 {name} 698441 268825 28112202 85199 602631 266396 67165200 874137 0 {busy} 959336 0 0 0 0 0 0\n"
+            )
+        };
+        let mut times = DiskTimes::default();
+        assert!(times.read(dir.path(), 1.0).is_empty());
+        write(dir.path(), "diskstats", &line("sda1", 1000));
+        assert!(times.read(dir.path(), 2.0).is_empty());
+        write(
+            dir.path(),
+            "diskstats",
+            &(line("sda1", 1500) + &line("sdb1", 9000)),
+        );
+        assert_eq!(
+            times.read(dir.path(), 2.0),
+            HashMap::from([("sda1".to_string(), 0.25)])
+        );
+        write(
+            dir.path(),
+            "diskstats",
+            &(line("sda1", 9999) + "short 1 sdb1\n"),
+        );
+        assert_eq!(
+            times.read(dir.path(), 2.0),
+            HashMap::from([("sda1".to_string(), 1.0)])
         );
     }
 

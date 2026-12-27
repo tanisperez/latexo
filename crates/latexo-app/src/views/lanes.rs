@@ -12,7 +12,7 @@ use gpui_kit::*;
 use latexo_core::busiest::{Named, Resource};
 use latexo_core::minutes::MINUTE;
 use latexo_core::trace::{Axis, gaps, trace};
-use latexo_core::units::nice_bytes;
+use latexo_core::units::{nice_bytes, share_ceiling};
 use latexo_core::{History, Range, SeriesKey};
 use rust_i18n::t;
 
@@ -77,6 +77,10 @@ pub struct LanesState {
     pub(super) by_memory: bool,
     /// Where the most active programs are.
     pub(super) programs: Area,
+    /// Whether the height of the processor is being changed.
+    pub(super) resizing: bool,
+    /// The scroll of the disks.
+    pub(super) disks: ScrollHandle,
 }
 
 /// A part of the window, measured while painting.
@@ -398,6 +402,7 @@ impl AppView {
                     view.lanes.drag = None;
                 }
                 let hover = match view.lanes.drag {
+                    _ if view.lanes.resizing => None,
                     Some((_, area)) => Some(fraction(area, event.position).clamp(0.0, 1.0)),
                     None => view
                         .chart_at(event.position)
@@ -684,6 +689,10 @@ impl AppView {
         let color = palette.lane(lane);
         let source = self.shown(axis);
         let mut scale = self.scale(lane, source);
+        if look == Look::Block && matches!(lane, Lane::Cpu | Lane::Gpu) {
+            scale.max = self.share_top(lane, axis);
+            scale.top = format::percent(scale.max, 0);
+        }
         // The small block of the disk has no room for its rates next to its name.
         let rates = self.readings(axis);
         if let Some(rates) = rates.filter(|_| look == Look::Block && lane == Lane::Disk) {
@@ -760,7 +769,11 @@ impl AppView {
                     })
             }))
             .child(div().absolute().size_full().child(plot))
-            .when(!small, |chart| chart.child(label(scale.top).top(px(4.0))))
+            // The one of the processor on the dashboard is a button.
+            .when(
+                !small && (look, lane) != (Look::Block, Lane::Cpu),
+                |chart| chart.child(label(scale.top).top(px(4.0))),
+            )
             .children(
                 scale
                     .bottom
@@ -1000,6 +1013,17 @@ impl AppView {
                 )
             }
         }
+    }
+
+    /// The top of the chart of the processor or the GPU on the dashboard: what it shows fits, or
+    /// 100 % when the settings fix it.
+    pub(super) fn share_top(&self, lane: Lane, axis: Axis) -> f32 {
+        let key = match lane {
+            _ if !self.settings.fit_scale => return 1.0,
+            Lane::Cpu => SeriesKey::CpuUsage,
+            _ => SeriesKey::GpuUsage(main_gpu(self.shown_history())),
+        };
+        share_ceiling(self.peak(&key, axis))
     }
 
     fn memory_total(&self) -> Option<u64> {

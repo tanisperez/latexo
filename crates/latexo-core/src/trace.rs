@@ -7,6 +7,7 @@
 //! instead of shimmering.
 
 use std::collections::VecDeque;
+use std::ops::Range;
 
 /// The stretch of time every lane shows, in the seconds of the history.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -98,6 +99,26 @@ pub fn trace(
     runs
 }
 
+/// The indexes of the samples in each of `count` cells of the same length, the last one with the
+/// end of `axis`. As the buckets of [`trace`], they are aligned on absolute time: a cell keeps its
+/// samples while the chart moves.
+pub fn cells(times: &VecDeque<f64>, axis: Axis, count: usize) -> Vec<Range<usize>> {
+    let width = axis.secs() / count.max(1) as f64;
+    if width <= 0.0 {
+        return Vec::new();
+    }
+    let end = (axis.end / width).floor() + 1.0;
+    let edge = |cell: usize| {
+        let time = (end - (count - cell) as f64) * width;
+        times.partition_point(|at| *at < time)
+    };
+    // What is after the axis is not shown while the charts are paused.
+    let shown = times.partition_point(|at| *at <= axis.end);
+    (0..count)
+        .map(|cell| edge(cell).min(shown)..edge(cell + 1).min(shown))
+        .collect()
+}
+
 /// The samples of one bucket, added up.
 #[derive(Default)]
 struct Bucket {
@@ -184,6 +205,19 @@ mod tests {
         assert_eq!(runs[0].len(), 11);
         assert_eq!(runs[0][0], (0.5, 0.0));
         assert_eq!(runs[0][10], (1.0, 10.0));
+    }
+
+    #[test]
+    fn cells_keep_their_samples_while_the_chart_moves() {
+        let times = seconds(100);
+        let at = |end: f64| cells(&times, Axis::ending_at(end, 20.0), 4);
+        assert_eq!(at(39.0), vec![20..25, 25..30, 30..35, 35..40]);
+        assert_eq!(at(40.0), vec![25..30, 30..35, 35..40, 40..41]);
+        assert_eq!(at(42.0), vec![25..30, 30..35, 35..40, 40..43]);
+        assert_eq!(
+            cells(&VecDeque::new(), Axis::ending_at(5.0, 20.0), 2),
+            vec![0..0, 0..0]
+        );
     }
 
     #[test]

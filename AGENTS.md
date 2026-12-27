@@ -50,12 +50,18 @@ Expo/React Native conventions here.
   Connections. The interface uses telaio's Blue Moon by default; the colors of the charts belong to the
   data and no theme changes them.
 - **The Charts view is a dashboard** (design A, "Como btop", chosen on 2026-12-25): the CPU with each
-  thread (design A of 0.3.0: two columns, four over 32 threads) and the temperature of its core, the memory, then the GPU and the disk small, and the most
+  thread, the memory, then the GPU and the disk small, and the most
   active programs. Those four are fixed: Settings has no list of resources (removed on
   2026-12-25). The network and the temperature open from `Ctrl+K`. An open
   resource is still shown as lanes. The heat map of the temperature of the cores (proposal B, in the
   page "Guardado para más adelante" of the Artifact) is kept for a possible view of its own; its
   history is already recorded (`SeriesKey::CoreTemperature`).
+- **0.4.0 of that view** (page "Gráficas 0.4.0" of the Artifact, decided on 2026-12-27): the threads
+  have four views, all kept, with a switch (`threads_view`: meters by default, heat map, tiles and
+  summary), and the temperature has a color per range. The disk shows the space, the activity and the
+  rates of each volume; Windows does not tell the activity, so there it only has the space. The
+  height of the processor changes with a splitter (`charts_split`), only that one. The CPU and the
+  GPU fit their scale to what they show (`fit_scale`).
 - **What is expensive is read only when it shows** (`state/needs.rs`): the processes less often
   outside of their view, and the GPU engines only with its lane open.
 - **The panel of the selected process** (`views/process_panel.rs`, `panel_state.rs`,
@@ -151,7 +157,7 @@ latexo-power (a program of its own, only the standard library, Linux)
     (what has to be read), value formatting in the active language, navigation, autostart, the
     updater gate, locale tests.
   - `theme/`: telaio's themes, `LatexoColors` (the colors of the data) and `metrics`.
-  - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `lanes`, `open_lane` and
+  - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `threads`, `disks`, `lanes`, `open_lane` and
     `chart` (the charts);
     `processes`, `process_panel`, `panel_state`, `panel_tables`, `file_filter` and `connections`; `settings`, `palette`,
     `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).

@@ -175,11 +175,6 @@ _version: 2
   es: "Más activos en el tramo"
   gl: "Máis activos no tramo"
   it: "Più attivi nel tratto"
-"charts.hottest":
-  en: "thread %{thread}, the hottest"
-  es: "hilo %{thread}, el más caliente"
-  gl: "fío %{thread}, o máis quente"
-  it: "thread %{thread}, il più caldo"
 "charts.cores":
   en: "%{cores} cores, %{threads} threads"
   es: "%{cores} núcleos, %{threads} hilos"
@@ -200,3 +195,68 @@ _version: 2
   es: "%{share} de %{total}"
   gl: "%{share} de %{total}"
   it: "%{share} di %{total}"
+"charts.peak":
+  en: "peak %{max}"
+  es: "pico %{max}"
+  gl: "pico %{max}"
+  it: "picco %{max}"
+"charts.threads_meters":
+  en: "Meters"
+  es: "Medidores"
+  gl: "Medidores"
+  it: "Misuratori"
+"charts.threads_heatmap":
+  en: "Heat map"
+  es: "Mapa de calor"
+  gl: "Mapa de calor"
+  it: "Mappa di calore"
+"charts.threads_tiles":
+  en: "Tiles"
+  es: "Mosaico"
+  gl: "Mosaico"
+  it: "Riquadri"
+"charts.threads_summary":
+  en: "Summary"
+  es: "Resumen"
+  gl: "Resumo"
+  it: "Riepilogo"
+"charts.over_half":
+  en: "Above %{share}"
+  es: "Por encima del %{share}"
+  gl: "Por riba do %{share}"
+  it: "Sopra il %{share}"
+"charts.fix_scale":
+  en: "Always up to %{share}"
+  es: "Siempre hasta el %{share}"
+  gl: "Sempre ata o %{share}"
+  it: "Sempre fino al %{share}"
+"charts.fit_scale":
+  en: "Fit the scale to what it shows"
+  es: "Ajustar la escala a lo que se ve"
+  gl: "Axustar a escala ao que se ve"
+  it: "Adatta la scala a ciò che si vede"
+"charts.disks":
+  en: "%{count} disks"
+  es: "%{count} discos"
+  gl: "%{count} discos"
+  it: "%{count} dischi"
+"charts.disk_space":
+  en: "Space"
+  es: "Espacio"
+  gl: "Espazo"
+  it: "Spazio"
+"charts.disk_activity":
+  en: "Activity"
+  es: "Actividad"
+  gl: "Actividade"
+  it: "Attività"
+"charts.disk_reads":
+  en: "Reads"
+  es: "Lee"
+  gl: "Le"
+  it: "Legge"
+"charts.disk_writes":
+  en: "Writes"
+  es: "Escribe"
+  gl: "Escribe"
+  it: "Scrive"

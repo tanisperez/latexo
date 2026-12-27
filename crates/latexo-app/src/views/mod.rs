@@ -3,6 +3,7 @@
 mod chart;
 mod connections;
 mod dashboard;
+mod disks;
 mod file_filter;
 mod flyout;
 mod lanes;
@@ -17,6 +18,7 @@ mod processes;
 mod root;
 mod settings;
 mod status_bar;
+mod threads;
 mod title_bar;
 mod tray;
 mod tray_icon;

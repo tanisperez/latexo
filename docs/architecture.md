@@ -106,7 +106,8 @@ must raise `PROTOCOL`.
   else. After three samples without a frame the window is out of sight, and the machine is read
   every 5 seconds.
 - `views/title_bar.rs`, `views/status_bar.rs`: the views, the search, the ranges and the state.
-- `views/dashboard.rs`: the Charts view, with the cores, the memory and the programs.
+- `views/dashboard.rs`: the Charts view, with the processor, the memory and the programs.
+  `views/threads.rs`: its threads, in four views. `views/disks.rs`: its disks.
 - `views/lanes.rs`, `views/open_lane.rs`: what every chart shares (the pointer, the selection, the
   scales), and the lanes with one open and its parts.
 - `views/chart.rs`: one chart, painted with a `canvas` in four styles.

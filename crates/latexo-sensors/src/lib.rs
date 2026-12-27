@@ -88,6 +88,7 @@ pub struct Sampler {
     sys: PathBuf,
     proc: PathBuf,
     cpu_times: linux::CpuTimes,
+    disk_times: linux::DiskTimes,
     core_ids: Vec<Option<u32>>,
     disk_read_total: u64,
     disk_written_total: u64,
@@ -135,6 +136,7 @@ impl Sampler {
             sys: PathBuf::from("/sys"),
             proc: PathBuf::from("/proc"),
             cpu_times: linux::CpuTimes::default(),
+            disk_times: linux::DiskTimes::default(),
             core_ids: Vec::new(),
             disk_read_total: 0,
             disk_written_total: 0,
@@ -150,7 +152,8 @@ impl Sampler {
             power: None,
         };
         if cfg!(target_os = "linux") {
-            sampler.cpu_times.read(&sampler.proc.clone());
+            sampler.cpu_times.read(&sampler.proc);
+            sampler.disk_times.read(&sampler.proc, 1.0);
         }
         Ok(sampler)
     }
@@ -419,15 +422,25 @@ impl Sampler {
         let mut seen = HashSet::new();
         let (mut read, mut written) = (0u64, 0u64);
         let mut devices = Vec::new();
+        let busy = if cfg!(target_os = "linux") {
+            self.disk_times.read(&self.proc, secs)
+        } else {
+            HashMap::new()
+        };
         for disk in self.disks.iter().flat_map(|disks| disks.iter()) {
-            if !seen.insert(disk.name().to_os_string()) {
+            let path = device_path(disk);
+            if !seen.insert(path.clone()) {
                 continue;
             }
             let usage = disk.usage();
             devices.push(Device {
-                name: device_name(&disk.name().to_string_lossy()),
+                name: device_name(&path),
                 read_per_sec: usage.read_bytes as f64 / secs,
                 write_per_sec: usage.written_bytes as f64 / secs,
+                busy: (!busy.is_empty())
+                    .then(|| linux::kernel_name(&path))
+                    .flatten()
+                    .and_then(|name| busy.get(&name).copied()),
             });
             read += usage.read_bytes;
             written += usage.written_bytes;
@@ -448,11 +461,12 @@ impl Sampler {
     fn volumes(&self) -> Vec<Volume> {
         let mut by_device: HashMap<String, Volume> = HashMap::new();
         for disk in self.disks.iter().flat_map(|disks| disks.iter()) {
-            let device = disk.name().to_string_lossy().to_string();
+            let device = device_path(disk);
             let mount_point = disk.mount_point().to_string_lossy().to_string();
             let volume = Volume {
                 mount_point,
-                name: device.clone(),
+                name: disk.name().to_string_lossy().to_string(),
+                device: device_name(&device),
                 file_system: disk.file_system().to_string_lossy().to_string(),
                 total: disk.total_space(),
                 available: disk.available_space(),
@@ -725,6 +739,17 @@ fn gpu_name(model: &str) -> String {
         .filter(|name| !name.is_empty())
         .unwrap_or(model)
         .to_string()
+}
+
+/// What tells a disk from the others: its device on Linux and its letter on Windows, where the
+/// name is a label that is often empty or repeated.
+fn device_path(disk: &sysinfo::Disk) -> String {
+    let path = if cfg!(windows) {
+        disk.mount_point().as_os_str()
+    } else {
+        disk.name()
+    };
+    path.to_string_lossy().to_string()
 }
 
 /// The name of a disk without its folder: `/dev/nvme0n1p2` is `nvme0n1p2`.

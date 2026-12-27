@@ -127,6 +127,8 @@ pub struct Volume {
     pub mount_point: String,
     /// The volume label or device name, may be empty.
     pub name: String,
+    /// The [`Device::name`] of the disk it is on.
+    pub device: String,
     /// The file system: `NTFS`, `ext4`, `btrfs`.
     pub file_system: String,
     /// Size in bytes.
@@ -138,7 +140,21 @@ pub struct Volume {
 impl Volume {
     /// Share of the volume in use, 0 to 1.
     pub fn usage(&self) -> f32 {
-        ratio(self.total.saturating_sub(self.available), self.total)
+        ratio(self.used(), self.total)
+    }
+
+    /// Bytes in use.
+    pub fn used(&self) -> u64 {
+        self.total.saturating_sub(self.available)
+    }
+
+    /// Whether it only holds what starts the system (`/boot`, `/efi`), which nobody fills.
+    pub fn is_boot(&self) -> bool {
+        ["/boot", "/efi"].iter().any(|folder| {
+            self.mount_point
+                .strip_prefix(folder)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
     }
 }
 
@@ -151,6 +167,8 @@ pub struct Device {
     pub read_per_sec: f64,
     /// Bytes written per second.
     pub write_per_sec: f64,
+    /// Share of the time it was busy, 0 to 1, where the system tells it (Linux).
+    pub busy: Option<f32>,
 }
 
 /// Disk throughput over the last interval, every disk together.
@@ -412,5 +430,19 @@ mod tests {
         assert_eq!(cpu.hottest_core(), Some((1, 80.0)));
         assert_eq!(cpu.physical_cores(), [vec![0, 1], vec![2]]);
         assert_eq!(CpuSample::default().average_frequency_mhz(), None);
+    }
+
+    #[test]
+    fn the_volumes_that_start_the_system_are_told_apart() {
+        let volume = |mount_point: &str| Volume {
+            mount_point: mount_point.into(),
+            ..Volume::default()
+        };
+        assert!(volume("/boot").is_boot());
+        assert!(volume("/boot/efi").is_boot());
+        assert!(volume("/efi").is_boot());
+        assert!(!volume("/").is_boot());
+        assert!(!volume("/bootleg").is_boot());
+        assert!(!volume("C:\\").is_boot());
     }
 }

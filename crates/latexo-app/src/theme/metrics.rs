@@ -81,21 +81,64 @@ pub const BLOCK_VALUE_SIZE_CPU: f32 = 34.0;
 /// Height of the marks of the time under the processor, and of the bar of the memory.
 pub const TIME_ROW_HEIGHT: f32 = 20.0;
 pub const MEMORY_SHARE_HEIGHT: f32 = 10.0;
+/// The share of the height the processor takes, the least and the most.
+pub const CHARTS_SPLIT: f32 = 0.34;
+pub const CHARTS_SPLIT_MIN: f32 = 0.24;
+pub const CHARTS_SPLIT_MAX: f32 = 0.68;
 /// The threads of the processor: the width of their part and with many of them, its header and its
-/// foot, the number of a thread, its usage, its temperature, the share of the row its chart takes and the least
-/// height of a row.
+/// foot, the number of a thread, its usage, its temperature and the least and the most height of a
+/// row.
 pub const CORES_WIDTH: f32 = 460.0;
 pub const CORES_WIDTH_WIDE: f32 = 600.0;
 /// The window those widths are for. In a wider one they grow as much as it does.
 pub const CORES_WINDOW: f32 = 1280.0;
-pub const CORES_HEADER_HEIGHT: f32 = 34.0;
+pub const CORES_HEADER_HEIGHT: f32 = 38.0;
 pub const CORES_FOOT_HEIGHT: f32 = 30.0;
+/// From this width on, the header of the threads also says how many there are.
+pub const CORES_COUNT_WIDTH: f32 = 520.0;
 pub const CORE_NUMBER_WIDTH: f32 = 18.0;
 pub const CORE_VALUE_WIDTH: f32 = 38.0;
 pub const CORE_HEAT_WIDTH: f32 = 42.0;
 pub const CORE_HEAT_WIDTH_MANY: f32 = 24.0;
-pub const CORE_SPARK_SHARE: f32 = 0.82;
 pub const CORE_ROW_MIN_HEIGHT: f32 = 14.0;
+pub const CORE_ROW_MAX_HEIGHT: f32 = 36.0;
+/// The share of its row a meter takes, with many threads too, and a strip of the heat map.
+pub const METER_SHARE: f32 = 0.42;
+pub const METER_SHARE_MANY: f32 = 0.55;
+pub const STRIP_SHARE: f32 = 0.78;
+/// A segment of a meter and the space between two.
+pub const METER_SEGMENT: f32 = 5.0;
+pub const METER_GAP: f32 = 2.0;
+/// The tiles of the threads: the space between two, the bar of the usage, the height one needs for
+/// two lines and for larger figures, and the size of those.
+pub const TILE_GAP: f32 = 5.0;
+pub const TILE_GAP_MANY: f32 = 3.0;
+pub const TILE_BAR_HEIGHT: f32 = 4.0;
+pub const TILE_TALL_HEIGHT: f32 = 50.0;
+pub const TILE_LARGE_HEIGHT: f32 = 64.0;
+pub const TILE_TEXT_LARGE: f32 = 22.0;
+pub const TILE_TEXT: f32 = 18.0;
+/// The summary of the threads: its facts, the height of one and of the mark of a temperature.
+pub const SUMMARY_WIDTH: f32 = 170.0;
+pub const SUMMARY_FACT_HEIGHT: f32 = 37.0;
+pub const SUMMARY_HEAT_HEIGHT: f32 = 5.0;
+/// Side of the squares of the legend of the temperatures.
+pub const LEGEND_DOT: f32 = 8.0;
+/// The disks: the header of their table, a row, its bars, a percentage, the name and the size
+/// without the table, the width the rates need, and the least height of the chart under them.
+pub const DISK_HEADER_HEIGHT: f32 = 22.0;
+pub const DISK_ROW_HEIGHT: f32 = 25.0;
+pub const DISK_BAR_HEIGHT: f32 = 7.0;
+pub const DISK_SHARE_WIDTH: f32 = 36.0;
+pub const DISK_NAME_WIDTH: f32 = 84.0;
+/// The width of a character of a name in the list without the table.
+pub const DISK_CHAR_WIDTH: f32 = 7.3;
+pub const DISK_SIZE_WIDTH: f32 = 130.0;
+pub const DISK_RATES_WIDTH: f32 = 318.0;
+pub const DISK_CHART_MIN_HEIGHT: f32 = 44.0;
+/// Size of the figures of the disks, and of their rates.
+pub const DISK_TEXT: f32 = 11.5;
+pub const DISK_TEXT_SM: f32 = 11.0;
 /// The larger figures of the threads: the width of the window and the height of a row they need,
 /// their text and the widths of the number, the usage and the temperature.
 pub const CORES_LARGE_WINDOW: f32 = 1440.0;
@@ -107,7 +150,7 @@ pub const CORE_HEAT_WIDTH_LARGE: f32 = 51.0;
 /// The most active programs: their header, a row and the columns.
 pub const PROGRAM_HEADER_HEIGHT: f32 = 36.0;
 pub const PROGRAM_ROW_HEIGHT: f32 = 26.0;
-pub const PROGRAM_BAR_WIDTH: f32 = 90.0;
+pub const PROGRAM_BAR_WIDTH: f32 = 120.0;
 pub const PROGRAM_CPU_WIDTH: f32 = 64.0;
 pub const PROGRAM_MEMORY_WIDTH: f32 = 82.0;
 /// Height of the floating pill.

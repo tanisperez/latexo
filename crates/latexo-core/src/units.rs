@@ -74,6 +74,55 @@ pub fn nice_bytes(max: f64, floor: f64) -> f64 {
     }
 }
 
+/// The top of a chart of shares whose highest value is `max`: 10, 25, 50 or 100 %, the first one
+/// with some room over it.
+pub fn share_ceiling(max: f32) -> f32 {
+    [0.1, 0.25, 0.5]
+        .into_iter()
+        .find(|top| max <= top * 0.95)
+        .unwrap_or(1.0)
+}
+
+/// How hot a processor is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Heat {
+    /// Under 55 °C.
+    Cool,
+    /// From 55 °C.
+    Warm,
+    /// From 70 °C.
+    Hot,
+    /// From 85 °C.
+    Critical,
+}
+
+impl Heat {
+    /// Every one, the coolest first.
+    pub const ALL: [Heat; 4] = [Heat::Cool, Heat::Warm, Heat::Hot, Heat::Critical];
+
+    /// Where it starts, °C. The first one has no start.
+    pub fn from_celsius(self) -> Option<f32> {
+        match self {
+            Heat::Cool => None,
+            Heat::Warm => Some(55.0),
+            Heat::Hot => Some(70.0),
+            Heat::Critical => Some(85.0),
+        }
+    }
+
+    /// The one of `celsius`, rounded as it is written.
+    pub fn of(celsius: f32) -> Self {
+        Self::ALL
+            .into_iter()
+            .rev()
+            .find(|heat| {
+                heat.from_celsius()
+                    .is_none_or(|from| celsius.round() >= from)
+            })
+            .unwrap_or(Heat::Cool)
+    }
+}
+
 /// The temperature unit of the settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TemperatureUnit {
@@ -148,6 +197,25 @@ mod tests {
     fn fahrenheit_converts() {
         assert_eq!(TemperatureUnit::Fahrenheit.convert(100.0), 212.0);
         assert_eq!(TemperatureUnit::Celsius.convert(58.0), 58.0);
+    }
+
+    #[test]
+    fn shares_get_the_lowest_top_with_room() {
+        assert_eq!(share_ceiling(0.0), 0.1);
+        assert_eq!(share_ceiling(0.09), 0.1);
+        assert_eq!(share_ceiling(0.1), 0.25);
+        assert_eq!(share_ceiling(0.4), 0.5);
+        assert_eq!(share_ceiling(0.49), 1.0);
+        assert_eq!(share_ceiling(1.0), 1.0);
+    }
+
+    #[test]
+    fn heat_goes_by_the_temperature_written() {
+        assert_eq!(Heat::of(20.0), Heat::Cool);
+        assert_eq!(Heat::of(54.4), Heat::Cool);
+        assert_eq!(Heat::of(54.6), Heat::Warm);
+        assert_eq!(Heat::of(70.0), Heat::Hot);
+        assert_eq!(Heat::of(101.0), Heat::Critical);
     }
 
     #[test]

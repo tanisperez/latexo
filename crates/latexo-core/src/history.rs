@@ -47,6 +47,8 @@ pub enum SeriesKey {
     DeviceRead(String),
     /// One disk's writes, by its name, bytes per second.
     DeviceWrite(String),
+    /// The share of the time one disk was busy, by its name, 0 to 1.
+    DeviceBusy(String),
     /// One interface's download, by its name, bytes per second.
     InterfaceReceived(String),
     /// One interface's upload, by its name, bytes per second.
@@ -283,6 +285,9 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
                 SeriesKey::DeviceWrite(name.clone()),
                 device.write_per_sec as f32,
             ));
+            if let Some(busy) = device.busy {
+                values.push((SeriesKey::DeviceBusy(name.clone()), busy));
+            }
         }
     }
     if let Some(network) = &sample.network {

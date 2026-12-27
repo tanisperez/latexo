@@ -45,6 +45,18 @@ impl<'a> Readings<'a> {
         }
     }
 
+    /// The highest value of a series over the `secs` before the sample, or over the stretch.
+    pub fn recent_peak(&self, key: &SeriesKey, secs: f64) -> Option<f32> {
+        let indexes = match &self.moment {
+            Moment::At(index) => {
+                let at = *self.history.times().get(*index)?;
+                self.history.between(at - secs, at)
+            }
+            Moment::Span(indexes) => indexes.clone(),
+        };
+        self.history.max_in(key, indexes)
+    }
+
     /// The value a lane shows in big.
     pub fn value(&self, lane: Lane) -> Option<f32> {
         lane_value(self.history, lane, |key| self.get(key))
@@ -145,6 +157,18 @@ mod tests {
         let span = Readings::new(&history, Moment::Span(0..3));
         assert_eq!(span.value(Lane::Cpu), Some(0.5));
         assert_eq!(span.highest(Lane::Disk), Some(100.0));
+    }
+
+    #[test]
+    fn the_recent_peak_ends_at_the_moment_read() {
+        let mut history = history();
+        history.push_values(3.0, vec![(SeriesKey::CpuUsage, 0.1)]);
+        let peak =
+            |moment, secs| Readings::new(&history, moment).recent_peak(&SeriesKey::CpuUsage, secs);
+        assert_eq!(peak(Moment::At(3), 1.0), Some(0.9));
+        assert_eq!(peak(Moment::At(3), 0.5), Some(0.1));
+        assert_eq!(peak(Moment::At(1), 60.0), Some(0.4));
+        assert_eq!(peak(Moment::Span(0..2), 60.0), Some(0.4));
     }
 
     #[test]

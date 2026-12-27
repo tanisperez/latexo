@@ -6,6 +6,7 @@ pub mod metrics;
 pub use telaio_ui::{Palette, PaletteExt};
 
 use gpui_kit::{App, Hsla, rgb};
+use latexo_core::units::Heat;
 
 use crate::state::lane::Lane;
 use crate::state::settings::Settings;
@@ -33,8 +34,8 @@ pub trait LatexoColors {
     /// for what flows and orange for heat.
     fn lane(&self, lane: Lane) -> Hsla;
 
-    /// The orange of heat for a figure, readable on the background.
-    fn heat_text(&self) -> Hsla;
+    /// The color of a range of temperature, readable as text on the background.
+    fn heat(&self, heat: Heat) -> Hsla;
 }
 
 impl LatexoColors for Palette {
@@ -49,7 +50,13 @@ impl LatexoColors for Palette {
         rgb(if self.dark { dark } else { light }).into()
     }
 
-    fn heat_text(&self) -> Hsla {
-        rgb(if self.dark { 0xf0985a } else { 0xb04c0c }).into()
+    fn heat(&self, heat: Heat) -> Hsla {
+        let (dark, light) = match heat {
+            Heat::Cool => (0x6cb8d9, 0x1f6f91),
+            Heat::Warm => (0xe8b75a, 0x8a5a00),
+            Heat::Hot => (0xf08a3c, 0xb04c0c),
+            Heat::Critical => (0xff5c6c, 0xc0262d),
+        };
+        rgb(if self.dark { dark } else { light }).into()
     }
 }

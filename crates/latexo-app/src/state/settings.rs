@@ -14,7 +14,9 @@ use latexo_sensors::control::Priority;
 use serde::Serialize;
 use telaio_ui::ColorTheme;
 
-use crate::theme::metrics::{PANEL_HEIGHT, PANEL_MIN_HEIGHT};
+use crate::theme::metrics::{
+    CHARTS_SPLIT, CHARTS_SPLIT_MAX, CHARTS_SPLIT_MIN, PANEL_HEIGHT, PANEL_MIN_HEIGHT,
+};
 
 pub use telaio_app::language::LanguageChoice;
 pub use telaio_app::logging::LogLevel;
@@ -123,6 +125,41 @@ impl ChartStyle {
         ChartStyle::Steps,
         ChartStyle::Dots,
     ];
+}
+
+/// How the main view shows the threads of the processor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThreadsView {
+    /// A row per thread, with its usage as a meter, the default.
+    #[default]
+    Meters,
+    /// A row per thread, with its usage over the time of the charts.
+    Heatmap,
+    /// A tile per thread.
+    Tiles,
+    /// A bar per thread, and what stands out.
+    Summary,
+}
+
+impl ThreadsView {
+    /// Every view, in the order of the selector.
+    pub const ALL: [ThreadsView; 4] = [
+        ThreadsView::Meters,
+        ThreadsView::Heatmap,
+        ThreadsView::Tiles,
+        ThreadsView::Summary,
+    ];
+
+    /// Its name in the file.
+    pub fn code(self) -> &'static str {
+        match self {
+            ThreadsView::Meters => "meters",
+            ThreadsView::Heatmap => "heatmap",
+            ThreadsView::Tiles => "tiles",
+            ThreadsView::Summary => "summary",
+        }
+    }
 }
 
 /// The temperature unit, as stored.
@@ -261,6 +298,13 @@ pub struct Settings {
     pub slow_when_hidden: bool,
     /// How every chart is drawn.
     pub chart_style: ChartStyle,
+    /// How the main view shows the threads of the processor.
+    pub threads_view: ThreadsView,
+    /// Whether the main view draws the processor and the GPU as tall as what they show, instead of
+    /// up to 100 %.
+    pub fit_scale: bool,
+    /// The share of the height of the main view the processor takes.
+    pub charts_split: f32,
     /// The range every chart shows.
     pub range: RangeChoice,
     /// °C or °F.
@@ -293,6 +337,9 @@ impl Default for Settings {
             keep_processes: true,
             slow_when_hidden: true,
             chart_style: ChartStyle::default(),
+            threads_view: ThreadsView::default(),
+            fit_scale: true,
+            charts_split: CHARTS_SPLIT,
             range: RangeChoice::default(),
             temperature_unit: TemperatureChoice::default(),
             start_at_login: false,
@@ -402,6 +449,19 @@ fn parse_settings(content: &str) -> Settings {
     }) {
         settings.chart_style = value;
     }
+    if let Some(value) =
+        text("threads_view").and_then(|t| parse_choice(t, &ThreadsView::ALL, ThreadsView::code))
+    {
+        settings.threads_view = value;
+    }
+    if let Some(value) = flag("fit_scale") {
+        settings.fit_scale = value;
+    }
+    if let Some(value) = table.get("charts_split").and_then(as_f32)
+        && (CHARTS_SPLIT_MIN..=CHARTS_SPLIT_MAX).contains(&value)
+    {
+        settings.charts_split = value;
+    }
     if let Some(value) = text("range").and_then(|t| {
         let all = [
             RangeChoice::OneMinute,
@@ -508,6 +568,9 @@ mod tests {
             keep_processes: false,
             slow_when_hidden: false,
             chart_style: ChartStyle::Steps,
+            threads_view: ThreadsView::Heatmap,
+            fit_scale: false,
+            charts_split: 0.5,
             range: RangeChoice::OneHour,
             temperature_unit: TemperatureChoice::Fahrenheit,
             start_at_login: true,
@@ -524,11 +587,14 @@ mod tests {
 
     #[test]
     fn each_field_falls_back_on_its_own() {
-        let settings =
-            parse_settings("theme = \"purple\"\ninterval = \"5s\"\nprocess_panel_height = 3\n");
+        let settings = parse_settings(
+            "theme = \"purple\"\ninterval = \"5s\"\nprocess_panel_height = 3\ncharts_split = 0.9\nthreads_view = \"pie\"\n",
+        );
         assert_eq!(settings.theme, ThemeChoice::System);
         assert_eq!(settings.interval, Interval::FiveSeconds);
         assert_eq!(settings.process_panel_height, PANEL_HEIGHT);
+        assert_eq!(settings.charts_split, CHARTS_SPLIT);
+        assert_eq!(settings.threads_view, ThreadsView::Meters);
     }
 
     #[test]

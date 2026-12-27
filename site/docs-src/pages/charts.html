@@ -10,7 +10,7 @@ description: The main view, the selection, the open resources and the history of
 </div>
 
 <h2>The main view</h2>
-<p>The processor goes first, with every thread next to it: its last usage, its usage now and the temperature of its core, with the load of the system under them. On Linux it also shows <a href="readings.html#watts">its watts</a>, with a permission. Below are the memory, the other resources, and the most active programs with their CPU and memory. The titles <strong>CPU</strong> and <strong>Memory</strong> sort them. A click on a program shows it in <a href="processes.html">Processes</a>.</p>
+<p>The processor goes first, with its peak in the time shown and <a href="#threads">every thread</a> next to it, and the load of the system under them. On Linux it also shows <a href="readings.html#watts">its watts</a>, with a permission. Below are the memory, the other resources, and the most active programs with their CPU and memory. The titles <strong>CPU</strong> and <strong>Memory</strong> sort them. A click on a program shows it in <a href="processes.html">Processes</a>.</p>
 <div class="table"><table>
     <thead><tr><th>Resource</th><th>What it draws</th></tr></thead>
     <tbody>
@@ -21,6 +21,26 @@ description: The main view, the selection, the open resources and the history of
     </tbody>
 </table></div>
 <p>A resource the computer cannot tell is left out. <kbd>Ctrl</kbd> <kbd>K</kbd> also opens the network and the temperature.</p>
+<p>Dragging the line under the processor changes its height, and a double click on it restores it.</p>
+
+<h3 id="scale">The scale</h3>
+<p>The charts of the CPU and the GPU go up to 10, 25, 50 or 100 %, the lowest one where everything in sight fits, so a computer at rest does not draw a flat line. The top is written in the corner of each chart, and the bars of the most active programs go by the one of the CPU. A click on the top of the CPU fixes both charts at 100 %, and another one fits them again.</p>
+
+<h3 id="threads">The threads</h3>
+<p>The buttons over the threads change how they show:</p>
+<div class="table"><table>
+    <thead><tr><th>View</th><th>What it shows</th></tr></thead>
+    <tbody>
+        <tr><td>Meters</td><td>The usage of each thread as a bar. The lighter part reaches its highest usage of the last minute.</td></tr>
+        <tr><td>Heat map</td><td>The usage of each thread over the time of the charts: the stronger the blue, the higher.</td></tr>
+        <tr><td>Tiles</td><td>A tile per thread, in the color of its temperature.</td></tr>
+        <tr><td>Summary</td><td>A bar per thread, the busiest one, the hottest one and how many are above 50 %.</td></tr>
+    </tbody>
+</table></div>
+<p>The color of a temperature tells its range: under 55 °C, from 55, from 70 and from 85 °C. Without the temperature of each core, as on Windows, the threads only show their usage.</p>
+
+<h3 id="disks">The disks</h3>
+<p>Over the chart of the disk, each one has its <strong>space</strong> in use, its <strong>activity</strong> (the share of the time it was busy) and what it reads and writes. The space turns yellow from 90 % on and red from 95 %. The pointer over a name shows the whole path and the size. Windows does not tell the activity, so there each disk only shows its space. The partitions that start the system (<code>/boot</code>, <code>/efi</code>) are left out.</p>
 
 <h2>The time</h2>
 <p>The ranges are 1, 5 and 15 minutes, and 1, 6 and 24 hours. Up to an hour, the charts draw every reading. From 6 hours on, they draw the average of each minute, and the map of threads only has the last hour.</p>

@@ -20,7 +20,17 @@ Every resource belongs to a family, and the family has the color. They live in
 | Flow | disk, network | `#b946a2` | `#9b3b78` |
 | Heat | temperature, fans | `#e07a2e` | `#d9661a` |
 
-The color marks the data, never the text. A second series of a lane (system time, cache, writes) is
+The color marks the data, never the text, except for the temperature of a processor, whose color tells
+its range (`palette.heat(Heat)`), in every view the same:
+
+| Range | Dark | Light |
+| --- | --- | --- |
+| under 55 °C | `#6cb8d9` | `#1f6f91` |
+| from 55 °C | `#e8b75a` | `#8a5a00` |
+| from 70 °C | `#f08a3c` | `#b04c0c` |
+| from 85 °C | `#ff5c6c` | `#c0262d` |
+
+A second series of a lane (system time, cache, writes) is
 the same color, lighter. `warning` is only for states: paused charts and the label of a process.
 
 ## Window (`theme/metrics.rs`)
@@ -31,15 +41,27 @@ the same color, lighter. `warning` is only for states: paused charts and the lab
 
 ## Charts (`views/dashboard.rs`)
 
-- The processor first, with a bit more than half of the height: its usage at 34 px, the hottest core
-  at the right, with the watts before it, its chart and the marks of the time under it. Next to it,
-  460 px with its model, its cores and its clock, then each thread in two columns (its number, its
-  usage as a line and as a figure, and the temperature of its core), and the load average. More than
-  32 threads take 600 px and four columns, and more than fit scroll. Both widths
-  are for a window of 1280 px and grow with it, and the chart of a thread fills its row.
-  The figures of the threads are at 12 px, and at 14 px from a window of 1440 px on, in two columns with
-  rows of 20 px or more.
-- Under it, at the left, the memory with how it is shared out, and under it the GPU and the disk. At the right, the most active programs, in rows of 26 px.
+- The processor first, with 34 % of the height, from 24 to 68 % with the splitter under it: its usage
+  at 34 px, with its peak, the watts and the hottest core at the right, its chart and the marks of the
+  time under it.
+- Next to it, the threads (`views/threads.rs`): 460 px, or 600 px with more than 32 threads, for a
+  window of 1280 px, and they grow with it. A header with the model, the clock and the switch of the
+  views, and a foot with the ranges of temperature and the load average. Four views:
+  - **Meters** (the default) and **heat map**: rows of 36 px at most, in two columns, or four with
+    more than 32 threads. The meter has segments of 5 px, 2 px apart, with the peak of the last minute
+    at 32 %. A cell of the heat map is the highest usage in it, with the square root as its opacity.
+    The figures are at 12 px, and at 14 px from a window of 1440 px on with rows of 20 px or more.
+  - **Tiles**: 4, 8 or 16 in a row, tinted with the color of the temperature. They say less as they
+    shrink, and the smallest ones have the rest under the pointer.
+  - **Summary**: a bar per thread, the busiest, the hottest and how many are above 50 %.
+- Under it, at the left, the memory with how it is shared out, and under it the GPU and the disk. At
+  the right, the most active programs, in rows of 26 px, dimmed when they do nothing.
+- The disk (`views/disks.rs`) has a row of 25 px per volume over its chart: its space, its activity
+  and its rates. The space turns `warning` at 90 % and `danger` at 95 %. Without the activity
+  (Windows), each row only has the space and the size.
+- The charts of the CPU and the GPU reach 10, 25, 50 or 100 %, whichever fits, and the bars of the
+  programs go by the one of the CPU. The top of the CPU is a button, in the accent color while it is
+  not 100 %, that fixes both at 100 %.
 - The CPU, the memory, the GPU and the disk are always there. The network and the temperature (every
   sensor and fan) open from `Ctrl+K`.
 - Disk and network are mirrored: what comes in goes up, what goes out goes down. The small chart of the
