@@ -19,15 +19,17 @@ use crate::state::lane::Lane;
 use crate::state::readings::{Readings, main_gpu};
 use crate::state::settings::save_settings;
 use crate::theme::metrics::{
-    BLOCK_VALUE_SIZE, BLOCK_VALUE_SIZE_CPU, BLOCK_VALUE_SIZE_MEMORY, CHARTS_SPLIT,
-    CHARTS_SPLIT_MAX, CHARTS_SPLIT_MIN, LANE_ICON_SIZE, LANE_MARGIN_RIGHT, MEMORY_SHARE_HEIGHT,
-    PROGRAM_BAR_WIDTH, PROGRAM_CPU_WIDTH, PROGRAM_HEADER_HEIGHT, PROGRAM_MEMORY_WIDTH,
-    PROGRAM_ROW_HEIGHT, RADIUS_SM, RADIUS_XS, ROW_PADDING, TEXT_AXIS, TEXT_SM, TIME_ROW_HEIGHT,
+    BLOCK_HEADER_HEIGHT, BLOCK_VALUE_SIZE, BLOCK_VALUE_SIZE_CPU, BLOCK_VALUE_SIZE_MEMORY,
+    CHARTS_SPLIT, CHARTS_SPLIT_MAX, CHARTS_SPLIT_MIN, LANE_ICON_SIZE, LANE_MARGIN_RIGHT,
+    MODEL_LINE_HEIGHT, PROGRAM_BAR_WIDTH, PROGRAM_CPU_WIDTH, PROGRAM_HEADER_HEIGHT,
+    PROGRAM_MEMORY_WIDTH, PROGRAM_ROW_HEIGHT, RADIUS_SM, RADIUS_XS, ROW_PADDING, STATUS_BAR_HEIGHT,
+    TEXT_AXIS, TEXT_SM, TIME_ROW_HEIGHT, TITLE_BAR_HEIGHT,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::disks::shown_volumes;
 use super::lanes::{Look, lane_icon, lane_label, marks};
+use super::memory::installed;
 use super::root::AppView;
 use super::widgets::{column_title, palette_mono};
 
@@ -70,7 +72,20 @@ impl AppView {
             .filter(|lane| !matches!(lane, Lane::Cpu | Lane::Memory))
             .collect();
         let guess = f32::from(window.viewport_size().width);
-        let small = guess * CHARTS_SHARE / (CHARTS_SHARE + 1.0) / others.len().max(1) as f32;
+        // Under the header, the status bar and the processor.
+        let under =
+            (f32::from(window.viewport_size().height) - TITLE_BAR_HEIGHT - STATUS_BAR_HEIGHT)
+                * (1.0 - self.settings.charts_split);
+        let shares = (MEMORY_SHARE + 1.0).max(1.0);
+        let memory_height = match others.is_empty() {
+            true => under,
+            false => under * MEMORY_SHARE / shares,
+        };
+        let small_height = under / shares;
+        let charts_width = guess * CHARTS_SHARE / (CHARTS_SHARE + 1.0);
+        let small = charts_width / others.len().max(1) as f32;
+        // The smallest parts have no room for the model.
+        let model = small_height >= BLOCK_HEADER_HEIGHT + 3.0 * MODEL_LINE_HEIGHT;
         let charts = v_flex()
             .flex_grow(CHARTS_SHARE)
             .flex_basis(px(0.0))
@@ -78,7 +93,7 @@ impl AppView {
             .h_full()
             .when(memory, |view| {
                 view.child(
-                    self.memory_block(axis, readings, guess / 2.0, &palette, cx)
+                    self.memory_block(axis, readings, (charts_width, memory_height), &palette, cx)
                         .flex_grow(MEMORY_SHARE)
                         .flex_basis(px(0.0)),
                 )
@@ -96,7 +111,9 @@ impl AppView {
                     })
                     .children(others.iter().enumerate().map(|(index, lane)| {
                         match lane {
-                            Lane::Disk => self.disk_block(axis, readings, small, &palette, cx),
+                            Lane::Disk => {
+                                self.disk_block(axis, readings, small, model, &palette, cx)
+                            }
                             _ => block()
                                 .child(
                                     self.block_name(
@@ -106,7 +123,13 @@ impl AppView {
                                         &palette,
                                         cx,
                                     )
-                                    .children(self.block_power(*lane, readings)),
+                                    .children(self.gpu_heat(*lane, readings, &palette))
+                                    .children(self.block_power(*lane, readings, &palette)),
+                                )
+                                .children(
+                                    self.gpu_model(*lane, readings)
+                                        .filter(|_| model)
+                                        .map(|name| model_line("gpu-model", name, &palette)),
                                 )
                                 .child(self.block_chart(*lane, axis, small, &palette)),
                         }
@@ -268,29 +291,21 @@ impl AppView {
             },
             Lane::Memory => {
                 let total = latest.map_or(0, |sample| sample.memory.total);
-                let used = readings.get(&SeriesKey::MemoryUsed).unwrap_or(0.0);
+                let whole = latest.map_or(0, installed);
+                let get = |key| readings.get(&key).unwrap_or(0.0);
+                let used = get(SeriesKey::MemoryUsed);
+                let free = total as f32 - used - get(SeriesKey::MemoryCached);
                 t!(
                     "charts.memory_share",
-                    share = format::percent(used / total.max(1) as f32, 0),
-                    total = format::bytes_round(total)
+                    share = format::percent(used / whole.max(1) as f32, 0),
+                    total = format::bytes_round(whole),
+                    free = format::bytes(free.max(0.0) as u64)
                 )
                 .into_owned()
             }
-            Lane::Gpu => {
-                let index = main_gpu(&self.monitor.history);
-                let total = latest
-                    .and_then(|sample| sample.gpus.get(index))
-                    .and_then(|gpu| gpu.memory_total);
-                match (readings.get(&SeriesKey::GpuMemory(index)), total) {
-                    (Some(used), Some(total)) => t!(
-                        "open.used_of",
-                        used = format::bytes(used as u64),
-                        total = format::bytes_round(total)
-                    )
-                    .into_owned(),
-                    _ => detail,
-                }
-            }
+            // With more figures in the header, it goes with the model.
+            Lane::Gpu if self.gpu_has_figures(readings) => String::new(),
+            Lane::Gpu => self.gpu_memory(readings).unwrap_or_default(),
             _ => detail,
         }
     }
@@ -386,18 +401,77 @@ impl AppView {
         )
     }
 
+    /// The model of the graphics card, and its memory when the header has no room for it.
+    fn gpu_model(&self, lane: Lane, readings: Option<&Readings>) -> Option<String> {
+        let latest = self.monitor.latest.as_deref()?;
+        let gpu = latest.gpus.get(main_gpu(&self.monitor.history))?;
+        let memory = readings
+            .filter(|readings| self.gpu_has_figures(readings))
+            .and_then(|readings| self.gpu_memory(readings));
+        let parts: Vec<String> = [Some(gpu.name.clone()), memory]
+            .into_iter()
+            .flatten()
+            .filter(|part| !part.is_empty())
+            .collect();
+        (lane == Lane::Gpu && !parts.is_empty()).then(|| parts.join(", "))
+    }
+
+    /// Whether the header has the temperature or the watts of the graphics card.
+    fn gpu_has_figures(&self, readings: &Readings) -> bool {
+        let gpu = main_gpu(&self.monitor.history);
+        [SeriesKey::GpuTemperature(gpu), SeriesKey::GpuPower(gpu)]
+            .iter()
+            .any(|key| readings.get(key).is_some())
+    }
+
+    /// `3.2 GB of 12 GB`, when the driver tells the memory of the graphics card.
+    fn gpu_memory(&self, readings: &Readings) -> Option<String> {
+        let index = main_gpu(&self.monitor.history);
+        let used = readings.get(&SeriesKey::GpuMemory(index))?;
+        let total = self
+            .monitor
+            .latest
+            .as_ref()?
+            .gpus
+            .get(index)?
+            .memory_total?;
+        Some(
+            t!(
+                "open.used_of",
+                used = format::bytes(used as u64),
+                total = format::bytes_round(total)
+            )
+            .into_owned(),
+        )
+    }
+
+    /// The temperature of the graphics card, when its driver tells it.
+    fn gpu_heat(&self, lane: Lane, readings: Option<&Readings>, palette: &Palette) -> Option<Div> {
+        let gpu = main_gpu(&self.monitor.history);
+        let celsius = readings
+            .filter(|_| lane == Lane::Gpu)?
+            .get(&SeriesKey::GpuTemperature(gpu))?;
+        let color = palette.heat(Heat::of(celsius));
+        let text = self.lane_value(Lane::Temperature, celsius);
+        Some(small_figure(IconName::Thermometer, color, text).text_color(color))
+    }
+
     /// The watts of the graphics card, at the end of its header.
-    fn block_power(&self, lane: Lane, readings: Option<&Readings>) -> Option<Div> {
+    fn block_power(
+        &self,
+        lane: Lane,
+        readings: Option<&Readings>,
+        palette: &Palette,
+    ) -> Option<Div> {
         let gpu = main_gpu(&self.monitor.history);
         let watts = readings
             .filter(|_| lane == Lane::Gpu)?
             .get(&SeriesKey::GpuPower(gpu))?;
-        Some(
-            div()
-                .flex_none()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(format::watts(watts)),
-        )
+        Some(small_figure(
+            IconName::Zap,
+            palette.warning,
+            format::watts(watts),
+        ))
     }
 
     /// The temperature of the hottest core, or of the processor when it does not tell each one.
@@ -431,28 +505,37 @@ impl AppView {
         )
     }
 
+    /// The memory: its chart, and its figures at the right, in a part of the window of this size.
     fn memory_block(
         &self,
         axis: Axis,
         readings: Option<&Readings>,
-        width: f32,
+        (width, height): (f32, f32),
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> Div {
-        let total = self
-            .monitor
-            .latest
-            .as_deref()
-            .map(|sample| (sample.memory.total, sample.memory.swap_total));
+        let facts = readings.and_then(|readings| {
+            self.memory_facts(readings, width, height - BLOCK_HEADER_HEIGHT, palette)
+        });
         block()
             .w_full()
             .child(self.block_name(Lane::Memory, BLOCK_VALUE_SIZE_MEMORY, readings, palette, cx))
-            .children(
-                total.zip(readings).map(|((total, swap), readings)| {
-                    memory_shares(total, swap > 0, readings, palette)
-                }),
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .items_stretch()
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .items_stretch()
+                            .child(self.block_chart(Lane::Memory, axis, width / 2.0, palette)),
+                    )
+                    .children(facts),
             )
-            .child(self.block_chart(Lane::Memory, axis, width, palette))
     }
 
     /// The chart of a lane under its name, with the lines of the ruler, the selection and the
@@ -651,6 +734,38 @@ impl AppView {
     }
 }
 
+/// A figure at the end of the header of a small block, with its icon.
+fn small_figure(icon: IconName, color: Hsla, text: String) -> Div {
+    h_flex()
+        .flex_none()
+        .items_center()
+        .gap(px(4.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(Icon::new(icon).with_size(px(12.0)).text_color(color))
+        .child(text)
+}
+
+/// The model of what a block shows, under its header, whole under the pointer.
+pub(super) fn model_line(
+    id: &'static str,
+    text: String,
+    palette: &Palette,
+) -> impl IntoElement + use<> {
+    let about = SharedString::from(text.clone());
+    div()
+        .id(id)
+        .flex_none()
+        .w_full()
+        .h(px(MODEL_LINE_HEIGHT))
+        .px(px(ROW_PADDING))
+        .truncate()
+        .text_size(px(TEXT_SM))
+        .line_height(px(16.0))
+        .text_color(palette.fg_muted)
+        .child(text)
+        .tooltip(move |window, cx| Tooltip::new(about.clone()).build(window, cx))
+}
+
 /// A part of the dashboard: its name over its chart.
 pub(super) fn block() -> Div {
     v_flex().min_w_0().min_h_0().overflow_hidden()
@@ -662,79 +777,6 @@ fn centered(element: Div, at: f32) -> Div {
         .left(relative(at - 0.1))
         .w(relative(0.2))
         .justify_center()
-}
-
-/// How the memory is shared out: a bar and its legend.
-fn memory_shares(
-    total: u64,
-    swap: bool,
-    readings: &Readings,
-    palette: &Palette,
-) -> impl IntoElement + use<> {
-    let total = total.max(1) as f32;
-    let get = |key: SeriesKey| readings.get(&key);
-    let used = get(SeriesKey::MemoryUsed);
-    // Windows does not tell the cache apart from the free memory.
-    let cached = get(SeriesKey::MemoryCached).filter(|cached| *cached > 0.0);
-    let free = used.map(|used| (total - used - cached.unwrap_or(0.0)).max(0.0));
-    let color = palette.lane(Lane::Memory);
-    let light = color.opacity(0.45);
-    let part = |value: Option<f32>, color: Hsla| {
-        div()
-            .h_full()
-            .w(relative((value.unwrap_or(0.0) / total).clamp(0.0, 1.0)))
-            .rounded(px(3.0))
-            .bg(color)
-    };
-    let (muted, mono) = (palette.fg_muted, palette_mono());
-    let fg = palette.fg;
-    let legend = move |name: String, value: Option<f32>, color: Option<Hsla>| {
-        value.map(|value| {
-            h_flex()
-                .flex_none()
-                .items_center()
-                .gap(px(6.0))
-                .text_color(muted)
-                .children(color.map(|color| div().size(px(8.0)).rounded(px(2.0)).bg(color)))
-                .child(name)
-                .child(
-                    div()
-                        .font_family(mono.clone())
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(fg)
-                        .child(format::bytes(value as u64)),
-                )
-        })
-    };
-    v_flex()
-        .flex_none()
-        .w_full()
-        .gap(px(6.0))
-        .px(px(ROW_PADDING))
-        .pb(px(8.0))
-        .text_size(px(TEXT_SM))
-        .child(
-            h_flex()
-                .h(px(MEMORY_SHARE_HEIGHT))
-                .gap(px(2.0))
-                .child(part(used, color))
-                .child(part(cached, light))
-                .child(div().flex_1().h_full().rounded(px(3.0)).bg(palette.hover)),
-        )
-        .child(
-            h_flex()
-                .gap(px(14.0))
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .children(legend(t!("open.programs").into_owned(), used, Some(color)))
-                .children(legend(t!("open.cache").into_owned(), cached, Some(light)))
-                .children(legend(t!("open.free").into_owned(), free, None))
-                .children(legend(
-                    t!("open.swap").into_owned(),
-                    get(SeriesKey::SwapUsed).filter(|_| swap),
-                    None,
-                )),
-        )
 }
 
 /// What the bar of a program is a share of.

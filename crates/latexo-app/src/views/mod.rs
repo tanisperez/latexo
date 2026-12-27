@@ -8,6 +8,7 @@ mod file_filter;
 mod flyout;
 mod lanes;
 mod logo;
+mod memory;
 mod open_lane;
 mod palette;
 mod panel_state;

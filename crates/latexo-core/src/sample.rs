@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use crate::hardware::{Drive, MemoryModules};
 use crate::process::ProcessInfo;
 
 /// What does not change while the app runs: the machine, read once at startup.
@@ -135,6 +136,8 @@ pub struct Volume {
     pub total: u64,
     /// Free space in bytes.
     pub available: u64,
+    /// The drive it is on.
+    pub drive: Drive,
 }
 
 impl Volume {
@@ -305,6 +308,8 @@ pub struct Sample {
     pub cpu: CpuSample,
     /// Memory.
     pub memory: MemorySample,
+    /// The memory modules, `None` when the system does not tell them, or not yet.
+    pub modules: Option<MemoryModules>,
     /// Disk throughput, `None` when it was not read.
     pub disk_io: Option<DiskIo>,
     /// Mounted volumes, sorted by mount point.

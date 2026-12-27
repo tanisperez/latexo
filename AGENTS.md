@@ -58,10 +58,13 @@ Expo/React Native conventions here.
   history is already recorded (`SeriesKey::CoreTemperature`).
 - **0.4.0 of that view** (page "Gráficas 0.4.0" of the Artifact, decided on 2026-12-27): the threads
   have four views, all kept, with a switch (`threads_view`: meters by default, heat map, tiles and
-  summary), and the temperature has a color per range. The disk shows the space, the activity and the
-  rates of each volume; Windows does not tell the activity, so there it only has the space. The
-  height of the processor changes with a splitter (`charts_split`), only that one. The CPU and the
+  summary), and the temperature has a color per range. The height of the processor changes with a splitter (`charts_split`), only that one. The CPU and the
   GPU fit their scale to what they show (`fit_scale`).
+- **Memory, GPU and disks of 0.4.0** (page "Memoria 0.4.0" of the Artifact, decided on 2026-12-27): the
+  figures of the memory go at the right of its chart, with its modules, and never split what is in use
+  by program. The GPU has its model and its temperature. The disks are a row of tiles that never grows
+  nor scrolls, whatever their number: the system, the fullest ones and a button for the rest. The
+  table with all of them is in the open lane.
 - **What is expensive is read only when it shows** (`state/needs.rs`): the processes less often
   outside of their view, and the GPU engines only with its lane open.
 - **The panel of the selected process** (`views/process_panel.rs`, `panel_state.rs`,
@@ -145,8 +148,8 @@ latexo-power (a program of its own, only the standard library, Linux)
 - `latexo-sensors`: reads the machine. `Sampler::new` opens the handles, `Sampler::sample`
   returns one `Sample` with rates over the time since the previous call. `linux` holds the `/sys`
   readers (each takes the root folder, so tests use fixtures), `classify` groups sensors by their
-  label, `control` ends, pauses and gives priority to processes, `connections` reads the ports and
-  `files` who uses a file and
+  label, `control` ends, pauses and gives priority to processes, `connections` reads the ports,
+  `hardware` the memory modules and the drives, `files` who uses a file and
   which ones a process uses, and `threads` its threads. The
   `probe` example prints what a machine reports: `cargo run -p latexo-sensors --example probe`.
 - `latexo-power`: tells `latexo-sensors` (`power`) the watts of the processor.
@@ -157,7 +160,7 @@ latexo-power (a program of its own, only the standard library, Linux)
     (what has to be read), value formatting in the active language, navigation, autostart, the
     updater gate, locale tests.
   - `theme/`: telaio's themes, `LatexoColors` (the colors of the data) and `metrics`.
-  - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `threads`, `disks`, `lanes`, `open_lane` and
+  - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `threads`, `memory`, `disks`, `lanes`, `open_lane` and
     `chart` (the charts);
     `processes`, `process_panel`, `panel_state`, `panel_tables`, `file_filter` and `connections`; `settings`, `palette`,
     `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).

@@ -9,6 +9,7 @@
 pub mod busiest;
 pub mod connections;
 pub mod environment;
+pub mod hardware;
 pub mod history;
 pub mod minutes;
 pub mod process;

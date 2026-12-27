@@ -191,10 +191,10 @@ _version: 2
   gl: "escribindo a %{rate}"
   it: "scrittura a %{rate}"
 "charts.memory_share":
-  en: "%{share} of %{total}"
-  es: "%{share} de %{total}"
-  gl: "%{share} de %{total}"
-  it: "%{share} di %{total}"
+  en: "%{share} of %{total}, %{free} free"
+  es: "%{share} de %{total}, libre %{free}"
+  gl: "%{share} de %{total}, libre %{free}"
+  it: "%{share} di %{total}, liberi %{free}"
 "charts.peak":
   en: "peak %{max}"
   es: "pico %{max}"
@@ -260,3 +260,53 @@ _version: 2
   es: "Escribe"
   gl: "Escribe"
   it: "Scrive"
+"charts.memory_installed":
+  en: "Installed"
+  es: "Instalada"
+  gl: "Instalada"
+  it: "Installata"
+"charts.memory_in_use":
+  en: "In use"
+  es: "En uso"
+  gl: "En uso"
+  it: "In uso"
+"charts.modules":
+  en: "%{modules} of %{slots} modules"
+  es: "%{modules} de %{slots} módulos"
+  gl: "%{modules} de %{slots} módulos"
+  it: "%{modules} di %{slots} moduli"
+"charts.modules_short":
+  en: "%{modules} of %{slots}"
+  es: "%{modules} de %{slots}"
+  gl: "%{modules} de %{slots}"
+  it: "%{modules} di %{slots}"
+"charts.memory_speed":
+  en: "%{kind} at %{speed} MT/s"
+  es: "%{kind} a %{speed} MT/s"
+  gl: "%{kind} a %{speed} MT/s"
+  it: "%{kind} a %{speed} MT/s"
+"charts.disk_more":
+  en: "more"
+  es: "más"
+  gl: "máis"
+  it: "altri"
+"charts.disk_more_tip":
+  en: "See every disk. Of the rest, the fullest is %{name}, at %{share}"
+  es: "Ver todos los discos. De los demás, el más lleno es %{name}, al %{share}"
+  gl: "Ver todos os discos. Dos demais, o máis cheo é %{name}, ao %{share}"
+  it: "Mostra tutti i dischi. Degli altri, il più pieno è %{name}, al %{share}"
+"charts.disk_model":
+  en: "Model"
+  es: "Modelo"
+  gl: "Modelo"
+  it: "Modello"
+"charts.disk_connection":
+  en: "Connection"
+  es: "Conexión"
+  gl: "Conexión"
+  it: "Connessione"
+"charts.disk_used":
+  en: "In use"
+  es: "Ocupado"
+  gl: "Ocupado"
+  it: "Occupato"

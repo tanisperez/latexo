@@ -10,6 +10,7 @@ pub mod classify;
 pub mod connections;
 pub mod control;
 pub mod files;
+pub mod hardware;
 pub mod linux;
 #[cfg(target_os = "linux")]
 mod power;
@@ -18,7 +19,7 @@ mod sockets;
 pub mod threads;
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -87,6 +88,8 @@ pub struct Sampler {
     last: Option<Instant>,
     sys: PathBuf,
     proc: PathBuf,
+    run: PathBuf,
+    hardware: hardware::Hardware,
     cpu_times: linux::CpuTimes,
     disk_times: linux::DiskTimes,
     core_ids: Vec<Option<u32>>,
@@ -135,6 +138,8 @@ impl Sampler {
             last: Some(now),
             sys: PathBuf::from("/sys"),
             proc: PathBuf::from("/proc"),
+            run: PathBuf::from("/run"),
+            hardware: hardware::Hardware::open(Path::new("/run")),
             cpu_times: linux::CpuTimes::default(),
             disk_times: linux::DiskTimes::default(),
             core_ids: Vec::new(),
@@ -287,6 +292,13 @@ impl Sampler {
         if let Some(networks) = self.networks.as_mut() {
             networks.refresh(true);
         }
+        let devices: Vec<String> = self
+            .disks
+            .iter()
+            .flat_map(|disks| disks.iter())
+            .map(device_path)
+            .collect();
+        self.hardware.refresh(&self.sys, &self.run, &devices);
         self.refresh_sensors();
         if let Some(gpus) = self.gpus.as_mut() {
             gpus.refresh(true);
@@ -310,6 +322,7 @@ impl Sampler {
             uptime_secs: System::uptime().unwrap_or(0),
             cpu,
             memory: self.memory(),
+            modules: self.hardware.modules().cloned(),
             disk_io: Some(self.disk_io(secs)),
             volumes: self.volumes(),
             network: Some(self.network(secs)),
@@ -470,6 +483,7 @@ impl Sampler {
                 file_system: disk.file_system().to_string_lossy().to_string(),
                 total: disk.total_space(),
                 available: disk.available_space(),
+                drive: self.hardware.drive(&device),
             };
             if volume.total == 0 {
                 continue;

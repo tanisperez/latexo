@@ -49,6 +49,8 @@ engines only with its lane open.
 | Watts of the processor and its graphics | RAPL (`intel-rapl`, AMD too), through `latexo-power` | none |
 | Watts of a graphics card | `hwmon` (AMD) | none |
 | Memory, swap | sysinfo | sysinfo (page file) |
+| Memory modules | the udev database (`/run/udev/data/+dmi:id`) | CIM, through PowerShell |
+| Model and connection of the drives | `/sys/class/block` and the udev database | CIM, through PowerShell, without the speed |
 | Volumes, disk throughput | sysinfo, each device counted once | sysinfo |
 | Network, interfaces | sysinfo | sysinfo |
 | Temperatures | sysinfo (`hwmon`), grouped by `classify` | sysinfo (WMI thermal zones, needs administrator) |
@@ -57,6 +59,10 @@ engines only with its lane open.
 | GPUs, usage per process | sysinfo (NVML, Vulkan, `gpu_busy_percent`); without a device reading, the processes' share added up | sysinfo (performance counters) |
 | GPU engines (3D, video, copy) | the DRM `fdinfo` of the processes this user can read, only while the GPU lane is open | none |
 | Processes | sysinfo; kernel threads left out; names cut at 15 characters take the executable's name | sysinfo |
+
+`hardware` reads the modules once and each drive when it appears. PowerShell takes a second or two,
+so on Windows it runs on a thread of its own and the values show once it answers. The serial numbers
+are never read.
 
 What can be done to the machine or asked about it:
 
@@ -107,7 +113,8 @@ must raise `PROTOCOL`.
   every 5 seconds.
 - `views/title_bar.rs`, `views/status_bar.rs`: the views, the search, the ranges and the state.
 - `views/dashboard.rs`: the Charts view, with the processor, the memory and the programs.
-  `views/threads.rs`: its threads, in four views. `views/disks.rs`: its disks.
+  `views/threads.rs`: its threads, in four views. `views/memory.rs`: the
+  figures of its memory. `views/disks.rs`: its disks, as tiles and as a table.
 - `views/lanes.rs`, `views/open_lane.rs`: what every chart shares (the pointer, the selection, the
   scales), and the lanes with one open and its parts.
 - `views/chart.rs`: one chart, painted with a `canvas` in four styles.

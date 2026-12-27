@@ -16,7 +16,7 @@ description: The main view, the selection, the open resources and the history of
     <tbody>
         <tr><td>CPU</td><td>The usage of the whole processor. The lighter band is the system's part (Linux).</td></tr>
         <tr><td>Memory</td><td>What programs use, and the cache above it.</td></tr>
-        <tr><td>GPU</td><td>The usage of the graphics card.</td></tr>
+        <tr><td>GPU</td><td>The usage of the graphics card, with its model, and its temperature if the driver tells it.</td></tr>
         <tr><td>Disk</td><td>What is read, upwards, and what is written, downwards.</td></tr>
     </tbody>
 </table></div>
@@ -39,8 +39,12 @@ description: The main view, the selection, the open resources and the history of
 </table></div>
 <p>The color of a temperature tells its range: under 55 °C, from 55, from 70 and from 85 °C. Without the temperature of each core, as on Windows, the threads only show their usage.</p>
 
+<h3 id="memory">The memory</h3>
+<p>At the right of its chart are the memory installed, the one in use, the cache and the swap, and under them the modules: how many there are, how many fit, their type and their speed. What the system does not tell is left out, as the cache on Windows. <a href="readings.html">What it reads</a> has the whole list.</p>
+
 <h3 id="disks">The disks</h3>
-<p>Over the chart of the disk, each one has its <strong>space</strong> in use, its <strong>activity</strong> (the share of the time it was busy) and what it reads and writes. The space turns yellow from 90 % on and red from 95 %. The pointer over a name shows the whole path and the size. Windows does not tell the activity, so there each disk only shows its space. The partitions that start the system (<code>/boot</code>, <code>/efi</code>) are left out.</p>
+<p>Over the chart of the disk, each disk has a box with its <strong>space</strong> in use, and with room for it, its size, its <strong>activity</strong> (the share of the time it was busy) and its connection. The space turns yellow from 90 % on and red from 95 %. The pointer over a box shows the size, the model and the connection.</p>
+<p>When they do not all fit, the first disk and the fullest ones stay, and a button tells how many more there are. A click on it opens the disk, with every one in a table: model, connection, space, activity and what it reads and writes. Windows does not tell the activity. The partitions that start the system (<code>/boot</code>, <code>/efi</code>) are left out.</p>
 
 <h2>The time</h2>
 <p>The ranges are 1, 5 and 15 minutes, and 1, 6 and 24 hours. Up to an hour, the charts draw every reading. From 6 hours on, they draw the average of each minute, and the map of threads only has the last hour.</p>
@@ -66,7 +70,7 @@ description: The main view, the selection, the open resources and the history of
         <tr><td>CPU</td><td>Each thread, the clock, the load and the hottest core.</td></tr>
         <tr><td>Memory</td><td>Programs, cache and swap.</td></tr>
         <tr><td>GPU</td><td>Each engine (3D, video, copy) on Linux, its memory and its temperature.</td></tr>
-        <tr><td>Disk</td><td>Each volume and how full it is.</td></tr>
+        <tr><td>Disk</td><td>A table with every disk, and the chart of each one.</td></tr>
         <tr><td>Network</td><td>Each interface with its address.</td></tr>
         <tr><td>Temperature</td><td>Each sensor and each fan.</td></tr>
     </tbody>

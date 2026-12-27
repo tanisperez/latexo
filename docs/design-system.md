@@ -54,11 +54,17 @@ the same color, lighter. `warning` is only for states: paused charts and the lab
   - **Tiles**: 4, 8 or 16 in a row, tinted with the color of the temperature. They say less as they
     shrink, and the smallest ones have the rest under the pointer.
   - **Summary**: a bar per thread, the busiest, the hottest and how many are above 50 %.
-- Under it, at the left, the memory with how it is shared out, and under it the GPU and the disk. At
-  the right, the most active programs, in rows of 26 px, dimmed when they do nothing.
-- The disk (`views/disks.rs`) has a row of 25 px per volume over its chart: its space, its activity
-  and its rates. The space turns `warning` at 90 % and `danger` at 95 %. Without the activity
-  (Windows), each row only has the space and the size.
+- Under it, at the left, the memory, and under it the GPU and the disk. At the right, the most active programs, in rows of 26 px, dimmed when they do nothing.
+- The memory (`views/memory.rs`) has its figures at the right of its chart, 260 px wide, or 200 px in
+  a narrow part: a bar of 10 px, a row of 26 px for each figure, and a mark for each place for a
+  module, filled when there is one. With little height, what does not fit is left out from the bottom.
+- The GPU and a single disk have their model in a line under the header. The temperature of the GPU
+  has the color of its range.
+- The disk (`views/disks.rs`) has one row of tiles, 52 px high, over its chart. It never grows nor
+  scrolls: when they do not all fit, the first disk and the fullest ones stay, and a button of 52 px
+  opens the lane with the rest. A bar of 4 px at the bottom is the space, `warning` from 90 % and
+  `danger` from 95 %. The size, the activity and the connection show as the width of the tile allows.
+  The open lane has a table with all the disks, in rows of 26 px.
 - The charts of the CPU and the GPU reach 10, 25, 50 or 100 %, whichever fits, and the bars of the
   programs go by the one of the CPU. The top of the CPU is a button, in the accent color while it is
   not 100 %, that fixes both at 100 %.

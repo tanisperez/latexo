@@ -181,7 +181,11 @@ impl AppView {
         if lane == Lane::Cpu {
             return vec![self.heat_map(axis, readings, palette)];
         }
-        self.parts(lane, axis, readings)
+        let table = (lane == Lane::Disk)
+            .then(|| self.disk_table(readings, palette))
+            .flatten();
+        let parts = self
+            .parts(lane, axis, readings)
             .into_iter()
             .take(MAX_PARTS)
             .map(|part| {
@@ -236,8 +240,8 @@ impl AppView {
                             .child(plot),
                     )
                     .into_any_element()
-            })
-            .collect()
+            });
+        table.into_iter().chain(parts).collect()
     }
 
     fn parts(&self, lane: Lane, axis: Axis, readings: Option<&Readings>) -> Vec<Part> {

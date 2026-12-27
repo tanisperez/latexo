@@ -124,18 +124,35 @@ pub const SUMMARY_FACT_HEIGHT: f32 = 37.0;
 pub const SUMMARY_HEAT_HEIGHT: f32 = 5.0;
 /// Side of the squares of the legend of the temperatures.
 pub const LEGEND_DOT: f32 = 8.0;
-/// The disks: the header of their table, a row, its bars, a percentage, the name and the size
-/// without the table, the width the rates need, and the least height of the chart under them.
-pub const DISK_HEADER_HEIGHT: f32 = 22.0;
-pub const DISK_ROW_HEIGHT: f32 = 25.0;
+/// The figures at the right of the chart of the memory: their width, in a wide part and in a narrow
+/// one, how wide that is, the space between them, a row, and a module, with up to two and with more.
+pub const MEMORY_WIDTH: f32 = 260.0;
+pub const MEMORY_WIDTH_NARROW: f32 = 200.0;
+pub const MEMORY_WIDE: f32 = 640.0;
+pub const MEMORY_GAP: f32 = 9.0;
+pub const MEMORY_ROW_HEIGHT: f32 = 26.0;
+pub const MODULE_WIDTH: f32 = 20.0;
+pub const MODULE_WIDTH_MANY: f32 = 9.0;
+/// The header of a block with the largest value, and the line with the model under it.
+pub const BLOCK_HEADER_HEIGHT: f32 = 45.0;
+pub const MODEL_LINE_HEIGHT: f32 = 22.0;
+/// The tiles of the disks: their height, the space between them, the button for the rest, the
+/// least width of one, with that button too, and the ones that fit the connection, the activity,
+/// both and the size.
+pub const DISK_TILE_HEIGHT: f32 = 52.0;
+pub const DISK_TILE_GAP: f32 = 6.0;
+pub const DISK_MORE_WIDTH: f32 = 52.0;
+pub const DISK_TILE_MIN: f32 = 76.0;
+pub const DISK_TILE_MIN_MORE: f32 = 85.0;
+pub const DISK_TILE_SHORT: f32 = 94.0;
+pub const DISK_TILE_ACTIVITY: f32 = 104.0;
+pub const DISK_TILE_CONNECTION: f32 = 150.0;
+pub const DISK_TILE_SIZE: f32 = 190.0;
+/// The table of the disks in their lane: its header, a row, its bars and a percentage.
+pub const DISK_HEADER_HEIGHT: f32 = 28.0;
+pub const DISK_ROW_HEIGHT: f32 = 26.0;
 pub const DISK_BAR_HEIGHT: f32 = 7.0;
 pub const DISK_SHARE_WIDTH: f32 = 36.0;
-pub const DISK_NAME_WIDTH: f32 = 84.0;
-/// The width of a character of a name in the list without the table.
-pub const DISK_CHAR_WIDTH: f32 = 7.3;
-pub const DISK_SIZE_WIDTH: f32 = 130.0;
-pub const DISK_RATES_WIDTH: f32 = 318.0;
-pub const DISK_CHART_MIN_HEIGHT: f32 = 44.0;
 /// Size of the figures of the disks, and of their rates.
 pub const DISK_TEXT: f32 = 11.5;
 pub const DISK_TEXT_SM: f32 = 11.0;
