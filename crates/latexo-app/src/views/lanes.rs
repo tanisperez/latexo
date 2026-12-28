@@ -20,10 +20,10 @@ use crate::state::format;
 use crate::state::lane::Lane;
 use crate::state::readings::{Moment, Readings, highest, lane_series, main_gpu};
 use crate::theme::metrics::{
-    CHART_LAST_DOT, CHART_LAST_RING, CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH, LANE_ICON_SIZE,
-    LANE_MARGIN_RIGHT, LANE_SMALL_HEIGHT, LANE_VALUE_SIZE, LANE_VALUE_SIZE_OPEN,
-    NETWORK_LANE_HEIGHT, OPEN_CHART_MIN_HEIGHT, RADIUS_SM, RADIUS_XS, ROW_PADDING, RULER_HEIGHT,
-    TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
+    CHART_LABEL_HEIGHT, CHART_LAST_DOT, CHART_LAST_RING, CHART_TWO_LABELS_HEIGHT,
+    CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH, LANE_ICON_SIZE, LANE_MARGIN_RIGHT, LANE_SMALL_HEIGHT,
+    LANE_VALUE_SIZE, LANE_VALUE_SIZE_OPEN, NETWORK_LANE_HEIGHT, OPEN_CHART_MIN_HEIGHT, RADIUS_SM,
+    RADIUS_XS, ROW_PADDING, RULER_HEIGHT, TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
@@ -237,8 +237,9 @@ impl AppView {
             return Some(Readings::new(history, Moment::Span(indexes)));
         }
         if let Some(hover) = self.lanes.hover {
-            let index = history.nearest(axis.time_at(hover))?;
-            return Some(Readings::new(history, Moment::At(index)));
+            let read = history.read_at(axis.time_at(hover), self.max_step());
+            let moment = read.map_or(Moment::Missing, Moment::At);
+            return Some(Readings::new(history, moment));
         }
         let samples = &self.monitor.history;
         let index = match self.lanes.paused {
@@ -689,20 +690,29 @@ impl AppView {
         let color = palette.lane(lane);
         let source = self.shown(axis);
         let mut scale = self.scale(lane, source);
+        let mut both = String::new();
         if look == Look::Block && matches!(lane, Lane::Cpu | Lane::Gpu) {
             scale.max = self.share_top(lane, axis);
             scale.top = format::percent(scale.max, 0);
         }
         // The small block of the disk has no room for its rates next to its name.
-        let rates = self.readings(axis);
+        let rates = self.readings(axis).filter(|rates| !rates.is_missing());
         if let Some(rates) = rates.filter(|_| look == Look::Block && lane == Lane::Disk) {
             let rate = |key| format::rate(f64::from(rates.get(key).unwrap_or(0.0)));
             let read = rate(&SeriesKey::DiskRead);
             let written = rate(&SeriesKey::DiskWrite);
             scale.top = t!("charts.reading_at", rate = read).into_owned();
             scale.bottom = Some(t!("charts.writing_at", rate = written).into_owned());
+            both = t!("charts.disk_detail", read = read, write = written).into_owned();
         }
         let mirrored = scale.bottom.is_some();
+        // A low chart has room for one line of text, or for none.
+        let height = f32::from(self.lanes.area_of(lane).get().size.height);
+        if look == Look::Block && mirrored && height > 0.0 && height < CHART_TWO_LABELS_HEIGHT {
+            scale.bottom = None;
+            scale.top = both;
+        }
+        let labels = height <= 0.0 || height >= CHART_LABEL_HEIGHT;
         let plot = self.plot(lane, source, scale.max, width, palette);
         let dot = match self.lanes.hover.filter(|_| look == Look::Block) {
             // The point under the pointer.
@@ -745,7 +755,7 @@ impl AppView {
         };
         let chip = self.lanes.hover.filter(|_| look != Look::Block);
         let chip = chip.and_then(|at| {
-            let index = history.nearest(axis.time_at(at))?;
+            let index = history.read_at(axis.time_at(at), self.max_step())?;
             let value = Readings::new(history, Moment::At(index)).value(lane)?;
             Some((at, self.lane_value(lane, value)))
         });
@@ -771,7 +781,10 @@ impl AppView {
             .child(div().absolute().size_full().child(plot))
             // The one of the processor on the dashboard is a button.
             .when(
-                !small && (look, lane) != (Look::Block, Lane::Cpu),
+                !small
+                    && labels
+                    && !scale.top.is_empty()
+                    && (look, lane) != (Look::Block, Lane::Cpu),
                 |chart| chart.child(label(scale.top).top(px(4.0))),
             )
             .children(
@@ -1043,6 +1056,9 @@ impl AppView {
 
     /// The line under the value: what it is made of, or the highest value of the selection.
     pub(super) fn lane_detail(&self, lane: Lane, readings: &Readings) -> String {
+        if readings.is_missing() {
+            return String::new();
+        }
         if let Some(highest) = readings.highest(lane) {
             return t!("charts.span_detail", max = self.lane_value(lane, highest)).into_owned();
         }

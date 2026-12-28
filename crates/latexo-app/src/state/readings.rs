@@ -14,6 +14,8 @@ pub enum Moment {
     At(usize),
     /// A stretch of samples: the average.
     Span(Range<usize>),
+    /// A moment Latexo was closed: nothing has a value.
+    Missing,
 }
 
 /// The readings of one moment.
@@ -29,6 +31,11 @@ impl<'a> Readings<'a> {
         Self { history, moment }
     }
 
+    /// Whether nothing was read at the moment.
+    pub fn is_missing(&self) -> bool {
+        self.moment == Moment::Missing
+    }
+
     /// The value of a series: the sample's, or its average over the stretch.
     pub fn get(&self, key: &SeriesKey) -> Option<f32> {
         match &self.moment {
@@ -42,6 +49,7 @@ impl<'a> Readings<'a> {
                 }
                 (count > 0).then(|| (sum / f64::from(count)) as f32)
             }
+            Moment::Missing => None,
         }
     }
 
@@ -53,6 +61,7 @@ impl<'a> Readings<'a> {
                 self.history.between(at - secs, at)
             }
             Moment::Span(indexes) => indexes.clone(),
+            Moment::Missing => return None,
         };
         self.history.max_in(key, indexes)
     }
@@ -157,6 +166,18 @@ mod tests {
         let span = Readings::new(&history, Moment::Span(0..3));
         assert_eq!(span.value(Lane::Cpu), Some(0.5));
         assert_eq!(span.highest(Lane::Disk), Some(100.0));
+    }
+
+    #[test]
+    fn a_moment_latexo_was_closed_has_no_value() {
+        let history = history();
+        let closed = Readings::new(&history, Moment::Missing);
+        assert!(closed.is_missing());
+        for lane in Lane::ALL {
+            assert_eq!(closed.value(lane), None);
+            assert_eq!(closed.highest(lane), None);
+        }
+        assert_eq!(closed.recent_peak(&SeriesKey::CpuUsage, 60.0), None);
     }
 
     #[test]

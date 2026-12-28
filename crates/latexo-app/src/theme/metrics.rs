@@ -59,6 +59,9 @@ pub const CHART_DOT_GAP: f32 = 3.0;
 /// Side of the dot on the newest value, and the ring around it.
 pub const CHART_LAST_DOT: f32 = 8.0;
 pub const CHART_LAST_RING: f32 = 2.0;
+/// The least height of a chart with a label at its top, and with another one at its bottom.
+pub const CHART_LABEL_HEIGHT: f32 = 18.0;
+pub const CHART_TWO_LABELS_HEIGHT: f32 = 38.0;
 /// Height of the label with the value under the pointer.
 pub const CHIP_VALUE_HEIGHT: f32 = 20.0;
 

@@ -271,7 +271,7 @@ impl AppView {
     fn block_detail(&self, lane: Lane, readings: &Readings) -> String {
         let axis = self.axis();
         let detail = self.lane_detail(lane, readings);
-        if readings.highest(lane).is_some() {
+        if readings.is_missing() || readings.highest(lane).is_some() {
             return detail;
         }
         let latest = self.monitor.latest.as_deref();

@@ -62,16 +62,24 @@ impl AppView {
             .children(cached.map(|cached| part(Some(cached), light)))
             .child(div().flex_1().h_full().rounded(px(3.0)).bg(palette.hover));
 
-        let bytes = |value: Option<f32>| value.map(|value| format::bytes(value as u64));
+        // The rows stay where they are over a moment without readings.
+        let missing =
+            |known: bool| (known && readings.is_missing()).then(|| t!("common.dash").into_owned());
+        let bytes = |value: Option<f32>, known: bool| {
+            let value = value.map(|value| format::bytes(value as u64));
+            value.or_else(|| missing(known))
+        };
+        let caches = sample.memory.cached() > 0;
+        let swaps = sample.memory.swap_total > 0;
         let rows = [
             (
                 t!("charts.memory_installed"),
                 Some(format::bytes_round(installed(sample))),
                 None,
             ),
-            (t!("charts.memory_in_use"), bytes(used), Some(color)),
-            (t!("open.cache"), bytes(cached), Some(light)),
-            (t!("open.swap"), bytes(swap), None),
+            (t!("charts.memory_in_use"), bytes(used, true), Some(color)),
+            (t!("open.cache"), bytes(cached, caches), Some(light)),
+            (t!("open.swap"), bytes(swap, swaps), None),
         ];
         let border = palette.border;
         let rows = rows

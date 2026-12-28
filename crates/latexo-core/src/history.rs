@@ -208,6 +208,26 @@ impl History {
         }
     }
 
+    /// The index of the sample that tells about `time`: the nearest one, `None` in a stretch
+    /// without samples longer than `max_step` seconds. It is the same rule the gaps of a chart
+    /// follow.
+    pub fn read_at(&self, time: f64, max_step: f64) -> Option<usize> {
+        let after = self.times.partition_point(|t| *t < time);
+        let next = self.times.get(after).copied();
+        let last = after
+            .checked_sub(1)
+            .and_then(|before| self.times.get(before))
+            .copied();
+        let read = match (last, next) {
+            (_, Some(next)) if next == time => true,
+            (Some(last), Some(next)) => next - last <= max_step,
+            (Some(last), None) => time - last <= max_step,
+            (None, Some(next)) => next - time <= max_step,
+            (None, None) => false,
+        };
+        self.nearest(time).filter(|_| read)
+    }
+
     /// The indexes of the samples taken from `since` to `until`, both included.
     pub fn between(&self, since: f64, until: f64) -> std::ops::Range<usize> {
         let start = self.times.partition_point(|time| *time < since);
@@ -415,5 +435,25 @@ mod tests {
         assert_eq!(history.nearest(1e6), Some(199));
         assert_eq!(history.between(139.0, 199.0), 139..200);
         assert_eq!(history.between(500.0, 600.0), 200..200);
+    }
+
+    #[test]
+    fn a_stretch_without_samples_has_no_reading() {
+        let mut history = History::new(1000);
+        assert_eq!(history.read_at(3.0, 15.0), None);
+        for time in [100.0, 101.0, 102.0, 300.0, 301.0] {
+            history.push(&sample(time, 0.5));
+        }
+        // Between two samples, on one, and close to the ends.
+        assert_eq!(history.read_at(100.6, 15.0), Some(1));
+        assert_eq!(history.read_at(102.0, 15.0), Some(2));
+        assert_eq!(history.read_at(300.0, 15.0), Some(3));
+        assert_eq!(history.read_at(303.0, 15.0), Some(4));
+        assert_eq!(history.read_at(90.0, 15.0), Some(0));
+        // While it was closed, also right after the last sample of a run.
+        assert_eq!(history.read_at(103.0, 15.0), None);
+        assert_eq!(history.read_at(299.0, 15.0), None);
+        assert_eq!(history.read_at(50.0, 15.0), None);
+        assert_eq!(history.read_at(400.0, 15.0), None);
     }
 }
