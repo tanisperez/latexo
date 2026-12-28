@@ -561,14 +561,8 @@ impl AppView {
             Lane::Network => (
                 |point| point.network,
                 nice_bytes(f64::from(highest(|point| point.network)) * 1.2, 1024.0),
-                row.network.map(|rate| match rate.total() >= 1.0 {
-                    true => format!(
-                        "↓ {} ↑ {}",
-                        format::rate(rate.received),
-                        format::rate(rate.sent)
-                    ),
-                    false => "0".to_string(),
-                }),
+                // Both ways added up, as the chart and the column: each one does not fit.
+                row.network.map(|rate| format::rate(rate.total())),
             ),
             _ => (
                 |point| point.cpu,
