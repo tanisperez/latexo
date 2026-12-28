@@ -4,6 +4,10 @@
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use crate::search::{Fragment, Search};
+use crate::traffic::Rate;
 
 /// One running process.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -33,6 +37,17 @@ pub struct ProcessInfo {
     pub started: u64,
     /// Stopped by a signal, until it is told to go on.
     pub paused: bool,
+    /// What it was opened with, `None` when it cannot be read. It may hold passwords: it must
+    /// never reach the log.
+    pub command: Option<Arc<str>>,
+    /// The file of the program, `None` when it cannot be read.
+    pub path: Option<Arc<str>>,
+    /// Its memory moved to the disk, in bytes. Read only when it is asked for.
+    pub swap: Option<u64>,
+    /// How many threads it has. Read only when it is asked for.
+    pub threads: Option<u32>,
+    /// What it receives and sends, `None` when the system does not tell.
+    pub network: Option<Rate>,
 }
 
 impl ProcessInfo {
@@ -54,12 +69,22 @@ pub enum ProcessColumn {
     Cpu,
     /// Resident memory.
     Memory,
+    /// Memory moved to the disk.
+    Swap,
     /// Disk throughput.
     Disk,
+    /// Network throughput.
+    Network,
     /// The share of the graphics card.
     Gpu,
+    /// How many threads it has.
+    Threads,
+    /// How long it has been open.
+    Open,
     /// The owner.
     User,
+    /// What it was opened with.
+    Command,
 }
 
 impl ProcessColumn {
@@ -67,7 +92,7 @@ impl ProcessColumn {
     pub fn ascending_first(self) -> bool {
         matches!(
             self,
-            ProcessColumn::Name | ProcessColumn::User | ProcessColumn::Pid
+            ProcessColumn::Name | ProcessColumn::User | ProcessColumn::Pid | ProcessColumn::Command
         )
     }
 }
@@ -122,6 +147,16 @@ pub struct Row {
     pub started: u64,
     /// Whether every process of it is stopped.
     pub paused: bool,
+    /// What the process, or the oldest one of the application, was opened with.
+    pub command: Option<Arc<str>>,
+    /// Memory moved to the disk, in bytes.
+    pub swap: Option<u64>,
+    /// How many threads it has.
+    pub threads: Option<u32>,
+    /// What it receives and sends.
+    pub network: Option<Rate>,
+    /// What tells it from the others of its name, while searching.
+    pub fragment: Option<Fragment>,
 }
 
 impl Row {
@@ -138,6 +173,10 @@ impl Row {
             gpu: process.gpu,
             started: process.started,
             paused: process.paused,
+            command: process.command.clone(),
+            swap: process.swap,
+            threads: process.threads,
+            network: process.network,
             ..Self::default()
         }
     }
@@ -153,11 +192,19 @@ impl Row {
         self.cpu += process.cpu_percent / threads;
         self.memory += process.memory;
         self.disk += process.disk_per_sec();
-        self.gpu = match (self.gpu, process.gpu) {
-            (Some(a), Some(b)) => Some(a + b),
-            (a, b) => a.or(b),
-        };
+        self.gpu = added(self.gpu, process.gpu);
+        self.swap = added(self.swap, process.swap);
+        self.threads = added(self.threads, process.threads);
+        self.network = added(self.network, process.network);
         self.paused &= process.paused;
+    }
+}
+
+/// Two readings together, or the only one there is.
+fn added<T: std::ops::Add<Output = T>>(a: Option<T>, b: Option<T>) -> Option<T> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a + b),
+        (a, b) => a.or(b),
     }
 }
 
@@ -172,7 +219,7 @@ pub struct ProcessQuery {
     pub ascending: bool,
     /// Leave out the processes of other users: the system and its services.
     pub hide_system: bool,
-    /// The search text: part of the name, or the start of the PID.
+    /// The search text, see [`Search`].
     pub search: String,
     /// Only these processes, by PID: the ones that use a file.
     pub only: Option<HashSet<u32>>,
@@ -199,32 +246,22 @@ impl ProcessQuery {
         }
     }
 
-    /// Whether the search finds `process`.
-    fn finds(&self, process: &ProcessInfo) -> bool {
-        if self
-            .only
-            .as_ref()
-            .is_some_and(|only| !only.contains(&process.pid))
-        {
-            return false;
-        }
-        let search = self.search.trim();
-        let digits = !search.is_empty() && search.chars().all(|c| c.is_ascii_digit());
-        search.is_empty()
-            || (digits && process.pid.to_string().starts_with(search))
-            || process.name.to_lowercase().contains(&search.to_lowercase())
-    }
-
     /// The rows of the table on a machine with `threads` logical processors. A search shows the
     /// processes it finds one by one.
     pub fn rows(&self, processes: &[ProcessInfo], threads: usize) -> Vec<Row> {
         let threads = threads.max(1) as f32;
+        let search = Search::parse(&self.search);
+        let wanted = |pid| self.only.as_ref().is_none_or(|only| only.contains(&pid));
         let seen: Vec<&ProcessInfo> = processes
             .iter()
-            .filter(|process| (process.own || !self.hide_system) && self.finds(process))
+            .filter(|process| process.own || !self.hide_system)
+            .filter(|process| wanted(process.pid) && search.finds(process))
             .collect();
-        if self.view == ProcessView::List || !self.search.trim().is_empty() {
-            let rows = seen.iter().map(|process| Row::new(process, threads));
+        if self.view == ProcessView::List || !search.is_empty() {
+            let rows = seen.iter().map(|process| Row {
+                fragment: search.fragment(process),
+                ..Row::new(process, threads)
+            });
             return self.sorted(rows.collect());
         }
         match self.view {
@@ -364,7 +401,10 @@ const LAUNCHERS: [&str; 32] = [
 ];
 
 /// The process at the top of the application `process` is part of.
-fn app_of<'a>(process: &'a ProcessInfo, by_pid: &HashMap<u32, &'a ProcessInfo>) -> &'a ProcessInfo {
+pub fn app_of<'a>(
+    process: &'a ProcessInfo,
+    by_pid: &HashMap<u32, &'a ProcessInfo>,
+) -> &'a ProcessInfo {
     let mut app = process;
     // A chain of parents is short; the limit is for a broken one that turns in circles.
     for _ in 0..64 {
@@ -394,8 +434,19 @@ fn compare(column: ProcessColumn, a: &Row, b: &Row) -> Ordering {
         ProcessColumn::Cpu => a.cpu.total_cmp(&b.cpu),
         ProcessColumn::Memory => a.memory.cmp(&b.memory),
         ProcessColumn::Disk => a.disk.total_cmp(&b.disk),
+        ProcessColumn::Swap => a.swap.cmp(&b.swap),
+        ProcessColumn::Network => rate(a).total_cmp(&rate(b)),
+        ProcessColumn::Threads => a.threads.cmp(&b.threads),
+        // The longest open is the one that started first.
+        ProcessColumn::Open => b.started.cmp(&a.started),
+        ProcessColumn::Command => a.command.cmp(&b.command),
         ProcessColumn::Gpu => a.gpu.unwrap_or(-1.0).total_cmp(&b.gpu.unwrap_or(-1.0)),
     }
+}
+
+/// What a row receives and sends together, less than nothing when it is not known.
+fn rate(row: &Row) -> f64 {
+    row.network.map_or(-1.0, |rate| rate.total())
 }
 
 /// The PIDs of `root` and every descendant, `root` first, for "end the process tree".
@@ -483,6 +534,35 @@ mod tests {
             ..list("web")
         };
         assert_eq!(names(&query.rows(&processes, 1)), [("Web Content", 0)]);
+    }
+
+    #[test]
+    fn an_application_adds_up_only_what_is_known() {
+        let mut processes = [process(10, 1, "app", 0.0), process(11, 10, "app", 0.0)];
+        processes[0].swap = Some(5);
+        processes[1].swap = Some(7);
+        processes[1].network = Some(Rate {
+            received: 3.0,
+            sent: 1.0,
+        });
+        let row = &ProcessQuery::default().rows(&processes, 1)[0];
+        assert_eq!((row.swap, row.threads), (Some(12), None));
+        assert_eq!(row.network.map(|rate| rate.total()), Some(4.0));
+    }
+
+    #[test]
+    fn the_new_columns_sort_the_biggest_first() {
+        let mut processes = [process(10, 1, "old", 0.0), process(20, 1, "new", 0.0)];
+        processes[1].threads = Some(4);
+        processes[1].network = Some(Rate::default());
+        let first = |column| {
+            let mut query = list("");
+            query.clicked(column);
+            query.rows(&processes, 1)[0].name.clone()
+        };
+        assert_eq!(first(ProcessColumn::Open), "old");
+        assert_eq!(first(ProcessColumn::Threads), "new");
+        assert_eq!(first(ProcessColumn::Network), "new");
     }
 
     #[test]

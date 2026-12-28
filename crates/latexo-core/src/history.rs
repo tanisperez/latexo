@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::sample::Sample;
+use crate::sample::{Sample, Stall};
 
 /// One series.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -43,6 +43,16 @@ pub enum SeriesKey {
     NetReceived,
     /// Network sent, bytes per second.
     NetSent,
+    /// The share of the time some program waited for a processor, 0 to 1.
+    CpuPressure,
+    /// The same for memory.
+    MemoryPressure,
+    /// The share of the time every program waited for memory, 0 to 1.
+    MemoryFullPressure,
+    /// The share of the time some program waited for a disk, 0 to 1.
+    DiskPressure,
+    /// The share of the time every program waited for a disk, 0 to 1.
+    DiskFullPressure,
     /// One disk's reads, by its name, bytes per second.
     DeviceRead(String),
     /// One disk's writes, by its name, bytes per second.
@@ -330,6 +340,15 @@ pub fn values_of(sample: &Sample) -> Vec<(SeriesKey, f32)> {
             values.push((key, value));
         }
     };
+    if let Some(pressure) = &sample.pressure {
+        let last = |stall: &Stall| Some(stall.some[0]);
+        let full = |stall: &Stall| stall.full.map(|full| full[0]);
+        optional(SeriesKey::CpuPressure, last(&pressure.cpu));
+        optional(SeriesKey::MemoryPressure, last(&pressure.memory));
+        optional(SeriesKey::MemoryFullPressure, full(&pressure.memory));
+        optional(SeriesKey::DiskPressure, last(&pressure.disk));
+        optional(SeriesKey::DiskFullPressure, full(&pressure.disk));
+    }
     optional(SeriesKey::CpuUser, sample.cpu.user);
     optional(SeriesKey::CpuSystem, sample.cpu.system);
     optional(SeriesKey::CpuTemperature, sample.cpu_temperature());

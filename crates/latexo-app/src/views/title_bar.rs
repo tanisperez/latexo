@@ -61,7 +61,7 @@ impl AppView {
                             .px(px(14.0))
                             .flex()
                             .justify_center()
-                            .child(self.search_box(&palette, cx)),
+                            .child(self.search_box(&palette, window, cx)),
                     )
                     // Kept in its place in every view, so the search box does not move.
                     .child(if self.screen == Screen::Charts {
@@ -111,7 +111,12 @@ impl AppView {
     }
 
     /// The search box: the search of the table shown, or the palette in the other views.
-    fn search_box(&self, palette: &Palette, cx: &App) -> impl IntoElement {
+    fn search_box(
+        &self,
+        palette: &Palette,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (accent, muted) = (palette.border_hover, palette.fg_muted);
         let input = match self.screen {
             Screen::Processes => Some(&self.search),
@@ -121,50 +126,54 @@ impl AppView {
         let keys = if input.is_some() { "Ctrl+F" } else { "Ctrl+K" };
         let empty = input.is_none_or(|input| input.read(cx).value().is_empty());
         no_drag(
-            h_flex()
-                .id("title-search")
-                .w_full()
-                .h(px(SEARCH_HEIGHT))
-                .px(px(9.0))
-                .gap(px(8.0))
-                .items_center()
-                .rounded(px(RADIUS_MD))
-                .bg(palette.raised)
-                .border_1()
-                .border_color(palette.border_strong)
-                .hover(move |style| style.border_color(accent))
-                .child(
-                    Icon::new(IconName::Search)
-                        .with_size(px(13.0))
-                        .text_color(palette.fg_muted),
-                )
-                .map(|search| match input {
-                    Some(input) => search.child(
-                        edit_menu_area(input).flex_1().min_w_0().child(
-                            Input::new(input)
-                                .appearance(false)
-                                .px_0()
-                                .cleanable(true)
-                                .context_menu(no_input_menu()),
+            self.with_suggestions(
+                h_flex()
+                    .id("title-search")
+                    .w_full()
+                    .h(px(SEARCH_HEIGHT))
+                    .px(px(9.0))
+                    .gap(px(8.0))
+                    .items_center()
+                    .rounded(px(RADIUS_MD))
+                    .bg(palette.raised)
+                    .border_1()
+                    .border_color(palette.border_strong)
+                    .hover(move |style| style.border_color(accent))
+                    .child(
+                        Icon::new(IconName::Search)
+                            .with_size(px(13.0))
+                            .text_color(palette.fg_muted),
+                    )
+                    .map(|search| match input {
+                        Some(input) => search.child(
+                            edit_menu_area(input).flex_1().min_w_0().child(
+                                Input::new(input)
+                                    .appearance(false)
+                                    .px_0()
+                                    .cleanable(true)
+                                    .context_menu(no_input_menu()),
+                            ),
                         ),
-                    ),
-                    None => search
-                        .cursor_pointer()
-                        .active(move |style| style.border_color(muted))
-                        .child(
-                            // No width of its own, or the bar would not get narrower than it.
-                            div()
-                                .w_0()
-                                .flex_grow(1.0)
-                                .truncate()
-                                .text_color(palette.fg_muted)
-                                .child(t!("search.everything").into_owned()),
-                        )
-                        .on_click(|_, window, cx| {
-                            window.dispatch_action(Box::new(OpenPalette), cx)
-                        }),
-                })
-                .when(empty, |search| search.child(KeyCap::new(keys).small())),
+                        None => search
+                            .cursor_pointer()
+                            .active(move |style| style.border_color(muted))
+                            .child(
+                                // No width of its own, or the bar would not get narrower than it.
+                                div()
+                                    .w_0()
+                                    .flex_grow(1.0)
+                                    .truncate()
+                                    .text_color(palette.fg_muted)
+                                    .child(t!("search.everything").into_owned()),
+                            )
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(OpenPalette), cx)
+                            }),
+                    })
+                    .when(empty, |search| search.child(KeyCap::new(keys).small())),
+                window,
+                cx,
+            ),
         )
         .flex_1()
         .max_w(px(SEARCH_MAX_WIDTH))

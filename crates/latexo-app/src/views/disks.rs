@@ -18,7 +18,7 @@ use crate::theme::metrics::{
     BLOCK_VALUE_SIZE, DISK_BAR_HEIGHT, DISK_HEADER_HEIGHT, DISK_MORE_WIDTH, DISK_ROW_HEIGHT,
     DISK_SHARE_WIDTH, DISK_TEXT, DISK_TEXT_SM, DISK_TILE_ACTIVITY, DISK_TILE_CONNECTION,
     DISK_TILE_GAP, DISK_TILE_HEIGHT, DISK_TILE_MIN, DISK_TILE_MIN_MORE, DISK_TILE_SHORT,
-    DISK_TILE_SIZE, RADIUS_SM, ROW_PADDING, TEXT_CHIP, TEXT_SM, TILE_BAR_HEIGHT,
+    DISK_TILE_SIZE, RADIUS_SM, ROW_PADDING, TEXT_BASE, TEXT_CHIP, TEXT_SM, TILE_BAR_HEIGHT,
 };
 use crate::theme::{LatexoColors, Palette};
 
@@ -124,7 +124,10 @@ impl AppView {
             })
             .collect();
         block()
-            .child(self.block_name(Lane::Disk, BLOCK_VALUE_SIZE, readings, palette, cx))
+            .child(
+                self.block_name(Lane::Disk, BLOCK_VALUE_SIZE, readings, palette, cx)
+                    .children(self.waits(Lane::Disk, readings, TEXT_BASE, palette, cx)),
+            )
             .children(only.map(|only| model_line("disk-model", only, palette)))
             .when(!tiles.is_empty(), |view| {
                 view.child(

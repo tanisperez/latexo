@@ -15,17 +15,20 @@ pub enum Lane {
     Network,
     /// The processor temperature, with the other sensors and the fans.
     Temperature,
+    /// What keeps the programs waiting.
+    Pressure,
 }
 
 impl Lane {
     /// Every lane, from top to bottom.
-    pub const ALL: [Lane; 6] = [
+    pub const ALL: [Lane; 7] = [
         Lane::Cpu,
         Lane::Memory,
         Lane::Gpu,
         Lane::Disk,
         Lane::Network,
         Lane::Temperature,
+        Lane::Pressure,
     ];
 
     /// The ones the charts always show. The others open from the palette (`Ctrl+K`).
@@ -40,6 +43,7 @@ impl Lane {
             Lane::Disk => "disk",
             Lane::Network => "network",
             Lane::Temperature => "temperature",
+            Lane::Pressure => "pressure",
         }
     }
 

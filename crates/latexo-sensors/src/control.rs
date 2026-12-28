@@ -163,14 +163,8 @@ pub fn details(pids: &[u32]) -> Option<Details> {
             )
         })
     });
-    let words: Vec<_> = process
-        .cmd()
-        .iter()
-        .map(|word| word.to_string_lossy())
-        .collect();
-    let command = words.join(" ").trim().to_string();
     Some(Details {
-        command: (!command.is_empty()).then_some(command),
+        command: crate::command_line(process).map(|command| command.to_string()),
         executable: process.exe().map(Path::to_path_buf),
         priority: priority(pid),
         folder,

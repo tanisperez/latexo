@@ -23,6 +23,10 @@ The domain model, plain data and plain functions, no IO:
 - `process`: `ProcessInfo` and `ProcessQuery`, which turns the processes into the rows of the table:
   as applications (`app_of` climbs to the last ancestor that is not a launcher), as a tree or as a
   list, sorted, searched and with the system's left out.
+- `search`: what is typed in the search of the processes: conditions that all have to match, each one
+  anywhere or in one field (`user:root`), and the part of a command that is shown next to a name.
+- `traffic`: what each program, process and connection receives and sends, from counters that go
+  away with their connection (`Counter`).
 - `tracks`: the last minute of each process, and whether its memory only grows (a possible leak).
 - `busiest`: the processes that used each resource most, reading by reading and minute by minute.
 - `connections`: `Connection` and the query of the Connections view.
@@ -53,6 +57,9 @@ engines only with its lane open.
 | Model and connection of the drives | `/sys/class/block` and the udev database | CIM, through PowerShell, without the speed |
 | Volumes, disk throughput | sysinfo, each device counted once | sysinfo |
 | Network, interfaces | sysinfo | sysinfo |
+| Network of each program | the TCP counters of the kernel (`sock_diag`, `tcp_info`), with the process of each connection looked for once in `/proc/<pid>/fd` | none |
+| What keeps the programs waiting | `/proc/pressure` | none |
+| Swap and threads of each process | `/proc/<pid>/status`, only while their column shows | none |
 | Temperatures | sysinfo (`hwmon`), grouped by `classify` | sysinfo (WMI thermal zones, needs administrator) |
 | Temperature of each core | `coretemp` matched with `topology/core_id` | none |
 | Fans | `hwmon` `fan*_input` | none without a board driver |

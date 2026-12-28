@@ -170,3 +170,38 @@ _version: 2
   es: "El sistema no ha permitido finalizar el proceso. Puede que sea de otro usuario."
   gl: "O sistema non permitiu finalizar o proceso. Pode que sexa doutro usuario."
   it: "Il sistema non ha permesso di terminare il processo. Potrebbe appartenere a un altro utente."
+"processes.columns":
+  en: "Columns"
+  es: "Columnas"
+  gl: "Columnas"
+  it: "Colonne"
+"processes.columns_reset":
+  en: "Back to the initial ones"
+  es: "Volver a las iniciales"
+  gl: "Volver ás iniciais"
+  it: "Torna a quelle iniziali"
+"processes.swap":
+  en: "Swap"
+  es: "Intercambio"
+  gl: "Intercambio"
+  it: "Swap"
+"processes.open":
+  en: "Open for"
+  es: "Abierto"
+  gl: "Aberto"
+  it: "Aperto da"
+"processes.command":
+  en: "Command"
+  es: "Comando"
+  gl: "Comando"
+  it: "Comando"
+"processes.network_both":
+  en: "Receives %{received}, sends %{sent}"
+  es: "Recibe %{received}, envía %{sent}"
+  gl: "Recibe %{received}, envía %{sent}"
+  it: "Riceve %{received}, invia %{sent}"
+"processes.network_unknown":
+  en: "The system does not tell what the programs of other users receive and send"
+  es: "El sistema no dice lo que reciben y envían los programas de otros usuarios"
+  gl: "O sistema non di o que reciben e envían os programas doutros usuarios"
+  it: "Il sistema non dice cosa ricevono e inviano i programmi di altri utenti"

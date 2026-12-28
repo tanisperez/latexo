@@ -22,12 +22,14 @@ use crate::state::readings::{Moment, Readings, highest, lane_series, main_gpu};
 use crate::theme::metrics::{
     CHART_LABEL_HEIGHT, CHART_LAST_DOT, CHART_LAST_RING, CHART_TWO_LABELS_HEIGHT,
     CHIP_VALUE_HEIGHT, LANE_HEADER_WIDTH, LANE_ICON_SIZE, LANE_MARGIN_RIGHT, LANE_SMALL_HEIGHT,
-    LANE_VALUE_SIZE, LANE_VALUE_SIZE_OPEN, NETWORK_LANE_HEIGHT, OPEN_CHART_MIN_HEIGHT, RADIUS_SM,
-    RADIUS_XS, ROW_PADDING, RULER_HEIGHT, TEXT_AXIS, TEXT_CHIP, TEXT_ROW, TEXT_SM,
+    LANE_VALUE_SIZE, LANE_VALUE_SIZE_OPEN, NETWORK_LANE_HEIGHT, OPEN_CHART_MIN_HEIGHT,
+    PRESSURE_BAND_HEIGHT, RADIUS_SM, RADIUS_XS, ROW_PADDING, RULER_HEIGHT, TEXT_AXIS, TEXT_CHIP,
+    TEXT_ROW, TEXT_SM,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::chart::{Half, Plot, points_for, position};
+use super::network::TrafficColumn;
 use super::root::AppView;
 use super::widgets::palette_mono;
 
@@ -81,6 +83,9 @@ pub struct LanesState {
     pub(super) resizing: bool,
     /// The scroll of the disks.
     pub(super) disks: ScrollHandle,
+    /// The scroll of the programs that use the network, and what they are sorted by.
+    pub(super) traffic: ScrollHandle,
+    pub(super) traffic_by: TrafficColumn,
 }
 
 /// A part of the window, measured while painting.
@@ -329,6 +334,10 @@ impl AppView {
             // The lines of the ruler, under the charts, and where the charts are.
             .child(self.ruler_lines(self.lanes.area.clone(), LANE_HEADER_WIDTH, &palette))
             .children(lanes.iter().enumerate().map(|(index, lane)| {
+                if *lane == Lane::Pressure {
+                    let lanes = self.pressure_lanes(axis, readings.as_ref(), width, &palette, cx);
+                    return lanes.into_any_element();
+                }
                 self.lane(
                     *lane,
                     *lane == open,
@@ -661,7 +670,7 @@ impl AppView {
             .border_color(palette.border)
             .child(chart)
             .when(open, |row| {
-                row.children(self.lane_parts(lane, axis, readings, width, palette))
+                row.children(self.lane_parts(lane, axis, readings, width, palette, cx))
                     .children(self.busiest_row(lane, axis, palette, cx))
             })
             .into_any_element()
@@ -735,12 +744,6 @@ impl AppView {
             let half = if mirrored { Half::Up } else { Half::Whole };
             (x, position(value, half))
         });
-        let closed = gaps(
-            history.times(),
-            |index| history.at(&SeriesKey::CpuUsage, index).is_some(),
-            axis,
-            self.max_step(),
-        );
         let label = |text: String| {
             div()
                 .absolute()
@@ -765,19 +768,7 @@ impl AppView {
             .h_full()
             .min_w_0()
             .mr(px(LANE_MARGIN_RIGHT))
-            .children(closed.into_iter().map(|(from, to)| {
-                vertical(from)
-                    .w(relative(to - from))
-                    .bg(pattern_slash(palette.hover, 1.0, 8.0))
-                    .when(first && to - from > GAP_LABEL_MIN, |gap| {
-                        gap.flex().justify_center().pt(px(10.0)).child(
-                            div()
-                                .text_size(px(TEXT_SM))
-                                .text_color(palette.fg_muted)
-                                .child(t!("charts.closed").into_owned()),
-                        )
-                    })
-            }))
+            .children(self.closed(axis, first, palette))
             .child(div().absolute().size_full().child(plot))
             // The one of the processor on the dashboard is a button.
             .when(
@@ -791,8 +782,11 @@ impl AppView {
                 scale
                     .bottom
                     .filter(|_| !small)
-                    .map(|text| label(text).bottom(px(4.0))),
+                    .map(|text| label(text).bottom(px(4.0 + PRESSURE_BAND_HEIGHT))),
             )
+            .when(look == Look::Block, |chart| {
+                chart.children(self.pressure_band(lane, axis, palette))
+            })
             .when_some(dot.filter(|_| !small), |chart, (x, at)| {
                 let side = CHART_LAST_DOT + 2.0 * CHART_LAST_RING;
                 chart.child(
@@ -849,6 +843,36 @@ impl AppView {
                     chip.left(relative(at)).ml(px(10.0))
                 })
             })
+    }
+
+    /// The stretches Latexo was closed, striped. The `first` chart says why.
+    pub(super) fn closed(
+        &self,
+        axis: Axis,
+        first: bool,
+        palette: &Palette,
+    ) -> impl IntoIterator<Item = Div> + use<> {
+        let history = self.shown_history();
+        let closed = gaps(
+            history.times(),
+            |index| history.at(&SeriesKey::CpuUsage, index).is_some(),
+            axis,
+            self.max_step(),
+        );
+        let (stripes, text) = (palette.hover, palette.fg_muted);
+        closed.into_iter().map(move |(from, to)| {
+            vertical(from)
+                .w(relative(to - from))
+                .bg(pattern_slash(stripes, 1.0, 8.0))
+                .when(first && to - from > GAP_LABEL_MIN, |gap| {
+                    gap.flex().justify_center().pt(px(10.0)).child(
+                        div()
+                            .text_size(px(TEXT_SM))
+                            .text_color(text)
+                            .child(t!("charts.closed").into_owned()),
+                    )
+                })
+        })
     }
 
     /// The chart of a lane over `axis`, as tall as `max`.
@@ -994,7 +1018,7 @@ impl AppView {
             bottom: None,
         };
         match lane {
-            Lane::Cpu | Lane::Gpu => plain(1.0, format::percent(1.0, 0)),
+            Lane::Cpu | Lane::Gpu | Lane::Pressure => plain(1.0, format::percent(1.0, 0)),
             Lane::Memory => match self.memory_total() {
                 Some(total) => plain(total as f32, format::bytes_round(total)),
                 None => plain(1.0, String::new()),
@@ -1047,7 +1071,7 @@ impl AppView {
     /// The value of a lane in big, with its unit.
     pub(super) fn lane_value(&self, lane: Lane, value: f32) -> String {
         match lane {
-            Lane::Cpu | Lane::Gpu => format::percent(value, 0),
+            Lane::Cpu | Lane::Gpu | Lane::Pressure => format::percent(value, 0),
             Lane::Memory => format::bytes(value as u64),
             Lane::Disk | Lane::Network => format::rate(f64::from(value)),
             Lane::Temperature => format::temperature(value, self.settings.temperature_unit.into()),
@@ -1064,6 +1088,7 @@ impl AppView {
         }
         let sample = self.monitor.latest.as_deref();
         match lane {
+            Lane::Pressure => String::new(),
             Lane::Cpu => match (
                 readings.get(&SeriesKey::CpuUser),
                 readings.get(&SeriesKey::CpuSystem),
@@ -1255,6 +1280,7 @@ pub fn lane_icon(lane: Lane) -> IconName {
         Lane::Disk => IconName::HardDrive,
         Lane::Network => IconName::ArrowDownUp,
         Lane::Temperature => IconName::Thermometer,
+        Lane::Pressure => IconName::Hourglass,
     }
 }
 
@@ -1267,6 +1293,7 @@ pub fn lane_label(lane: Lane) -> String {
         Lane::Disk => t!("lane.disk"),
         Lane::Network => t!("lane.network"),
         Lane::Temperature => t!("lane.temperature"),
+        Lane::Pressure => t!("lane.pressure"),
     }
     .into_owned()
 }

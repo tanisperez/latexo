@@ -165,6 +165,7 @@ impl AppView {
                         .map(|celsius| format::temperature(celsius, unit)),
                 );
             }
+            Lane::Pressure => {}
         }
         facts
     }
@@ -177,12 +178,17 @@ impl AppView {
         readings: Option<&Readings>,
         width: f32,
         palette: &Palette,
+        cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         if lane == Lane::Cpu {
             return vec![self.heat_map(axis, readings, palette)];
         }
+        // The disks go over their charts, the programs under the ones of the interfaces.
         let table = (lane == Lane::Disk)
             .then(|| self.disk_table(readings, palette))
+            .flatten();
+        let programs = (lane == Lane::Network)
+            .then(|| self.network_table(palette, cx))
             .flatten();
         let parts = self
             .parts(lane, axis, readings)
@@ -241,7 +247,7 @@ impl AppView {
                     )
                     .into_any_element()
             });
-        table.into_iter().chain(parts).collect()
+        table.into_iter().chain(parts).chain(programs).collect()
     }
 
     fn parts(&self, lane: Lane, axis: Axis, readings: Option<&Readings>) -> Vec<Part> {
@@ -278,7 +284,7 @@ impl AppView {
         };
         let mut parts = Vec::new();
         match lane {
-            Lane::Cpu => {}
+            Lane::Cpu | Lane::Pressure => {}
             Lane::Memory => {
                 let total = sample.memory.total as f32;
                 parts.push(single(
@@ -536,7 +542,7 @@ impl AppView {
             Lane::Memory => Resource::Memory,
             Lane::Gpu => Resource::Gpu,
             Lane::Disk => Resource::Disk,
-            Lane::Network | Lane::Temperature => return None,
+            Lane::Network | Lane::Temperature | Lane::Pressure => return None,
         };
         let value = |value: f32| match resource {
             Resource::Cpu => format::percent_value(f64::from(value), 1),

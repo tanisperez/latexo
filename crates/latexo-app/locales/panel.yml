@@ -195,3 +195,13 @@ _version: 2
   es: "Nada coincide con el filtro"
   gl: "Nada coincide co filtro"
   it: "Niente corrisponde al filtro"
+"panel.network_total":
+  en: "%{received} received, %{sent} sent since %{time}"
+  es: "recibidos %{received}, enviados %{sent} desde las %{time}"
+  gl: "recibidos %{received}, enviados %{sent} desde as %{time}"
+  it: "ricevuti %{received}, inviati %{sent} dalle %{time}"
+"panel.udp_unknown":
+  en: "The system does not count what goes through UDP"
+  es: "El sistema no cuenta lo que pasa por UDP"
+  gl: "O sistema non conta o que pasa por UDP"
+  it: "Il sistema non conta quello che passa per UDP"

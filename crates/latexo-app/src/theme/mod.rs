@@ -46,6 +46,7 @@ impl LatexoColors for Palette {
             Lane::Memory => (0x00a888, 0x009d80),
             Lane::Disk | Lane::Network => (0xb946a2, 0x9b3b78),
             Lane::Temperature => (0xe07a2e, 0xd9661a),
+            Lane::Pressure => (0xd9a441, 0x9a6700),
         };
         rgb(if self.dark { dark } else { light }).into()
     }

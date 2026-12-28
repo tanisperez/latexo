@@ -6,15 +6,18 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::scroll::Scrollbar;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use latexo_core::connections::Connection;
+use latexo_core::connections::{Connection, Protocol};
 use latexo_core::environment::is_secret;
 use latexo_core::process::Row;
 use latexo_core::threads::{Thread, ThreadState, Threads};
 use latexo_core::trace::{Axis, trace};
 use latexo_core::tracks::SPAN;
+use latexo_core::traffic::{Rate, Traffic};
+use latexo_sensors::KNOWS_TRAFFIC;
 use latexo_sensors::files::{FileUse, UsedFile};
 use rust_i18n::t;
 
@@ -161,17 +164,29 @@ impl AppView {
                 }),
             ),
             PanelTab::Connections => (
-                vec![
-                    column(t!("connections.port"), 0.12, false),
-                    column(t!("connections.protocol"), 0.10, false),
-                    column(t!("connections.address"), 0.28, false),
-                    column(t!("connections.remote"), 0.34, false),
-                    column(t!("connections.state"), 0.16, false),
-                ],
+                {
+                    let mut columns = vec![
+                        column(t!("connections.port"), 0.10, false),
+                        column(t!("connections.protocol"), 0.10, false),
+                        column(t!("connections.address"), 0.20, false),
+                        column(t!("connections.remote"), 0.26, false),
+                        column(t!("connections.state"), 0.14, false),
+                    ];
+                    if KNOWS_TRAFFIC {
+                        columns.push(column(t!("charts.receives"), 0.10, true));
+                        columns.push(column(t!("charts.sends"), 0.10, true));
+                    }
+                    columns
+                },
                 Rc::new(|view, index, palette, _| {
                     let read = view.panel.connections.get();
                     let connection = read.and_then(|read| read.get(index));
-                    drawn(connection.map(|connection| connection_row(connection, palette)))
+                    let sample = view.monitor.latest.as_ref();
+                    let traffic = sample.and_then(|sample| sample.traffic.as_deref());
+                    drawn(connection.map(|connection| {
+                        let rate = rate_of(connection, traffic);
+                        connection_row(index, connection, rate, palette)
+                    }))
                 }),
             ),
             PanelTab::Threads => {
@@ -303,11 +318,46 @@ fn file_row(file: &UsedFile, palette: &Palette) -> Div {
         .child(table_cell(0.14, true).children(file.size.map(format::bytes)))
 }
 
-fn connection_row(connection: &Connection, palette: &Palette) -> Div {
-    let remote = mono(table_cell(0.34, false)).truncate();
+/// What a connection receives and sends. The system only counts what goes through TCP.
+fn rate_of(connection: &Connection, traffic: Option<&Traffic>) -> Option<Rate> {
+    let sides = (connection.local, connection.remote?);
+    traffic?.connections.get(&sides).copied()
+}
+
+fn connection_row(
+    index: usize,
+    connection: &Connection,
+    rate: Option<Rate>,
+    palette: &Palette,
+) -> Div {
+    let remote = mono(table_cell(0.26, false)).truncate();
+    let bytes = |id: &'static str, value: Option<f64>| {
+        let text = match value {
+            Some(value) if value >= 1.0 => format::rate(value),
+            Some(_) => "0".to_string(),
+            None => t!("common.dash").into_owned(),
+        };
+        let udp = connection.protocol != Protocol::Tcp;
+        table_cell(0.10, true)
+            .when(value.is_none_or(|value| value < 1.0), |cell| {
+                cell.text_color(palette.fg_muted)
+            })
+            .child(
+                div()
+                    .id((id, index))
+                    .child(text)
+                    .when(value.is_none() && udp, |text| {
+                        text.tooltip(|window, cx| {
+                            Tooltip::new(t!("panel.udp_unknown").into_owned()).build(window, cx)
+                        })
+                    }),
+            )
+    };
+    // One that waits for others neither receives nor sends.
+    let listens = connection.remote.is_none() && connection.protocol == Protocol::Tcp;
     plain_row(palette)
         .child(
-            mono(table_cell(0.12, false))
+            mono(table_cell(0.10, false))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(connection.local.port().to_string()),
         )
@@ -317,7 +367,7 @@ fn connection_row(connection: &Connection, palette: &Palette) -> Div {
                 .child(connection.protocol.name()),
         )
         .child(
-            mono(table_cell(0.28, false))
+            mono(table_cell(0.20, false))
                 .truncate()
                 .child(connection.local.ip().to_string()),
         )
@@ -327,7 +377,15 @@ fn connection_row(connection: &Connection, palette: &Palette) -> Div {
                 .text_color(palette.fg_muted)
                 .child(t!("connections.anyone").into_owned()),
         })
-        .child(table_cell(0.16, false).child(state_cell(connection, palette)))
+        .child(table_cell(0.14, false).child(state_cell(connection, palette)))
+        .when(KNOWS_TRAFFIC && listens, |row| {
+            row.child(table_cell(0.10, true))
+                .child(table_cell(0.10, true))
+        })
+        .when(KNOWS_TRAFFIC && !listens, |row| {
+            row.child(bytes("receives", rate.map(|rate| rate.received)))
+                .child(bytes("sends", rate.map(|rate| rate.sent)))
+        })
 }
 
 fn thread_row(thread: &Thread, threads: &Threads, top: f32, palette: &Palette) -> Div {

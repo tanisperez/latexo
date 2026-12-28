@@ -59,6 +59,8 @@ pub struct Monitor {
     pub busiest_minutes: Busiest,
     /// The last minute of every process.
     pub tracks: Tracks,
+    /// The time of the day Latexo opened, `11:42`.
+    opened: String,
     /// The processes, by PID and start, already given the priority of the settings.
     prioritized: HashSet<(u32, u64)>,
     aggregator: Aggregator,
@@ -79,8 +81,14 @@ impl Monitor {
             busiest_minutes: load_busiest(keep_minutes),
             keep_minutes,
             keep_processes,
+            opened: chrono::Local::now().format("%H:%M").to_string(),
             ..Self::default()
         }
+    }
+
+    /// The time of the day everything that is counted began at, `11:42`.
+    pub fn opened_at(&self) -> &str {
+        &self.opened
     }
 
     /// Keeps the most active processes of each minute from now on, or forgets them and deletes

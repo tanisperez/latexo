@@ -72,6 +72,16 @@ Expo/React Native conventions here.
   sight is read every 2 s, all of them every 10 s for the numbers of the tabs, and the environment
   only while it shows, because it may hold passwords: never log it. Files and threads are only on
   Linux: Windows gives them through `unsafe` calls.
+- **1.0.0** (pages "Procesos 1.0.0" and "Gráficas y red 1.0.0" of the Artifact, decided on 2026-12-28):
+  - The search has fields (`latexo_core::search`), whose names work in every language, and offers them
+    in a list under the box. The commands of the processes may hold passwords: never log them.
+  - The columns of the processes are chosen (`state/columns.rs`, `process_columns`). Swap and threads
+    cost one more file for each process, so they are read only while their column shows.
+  - The pressure of Linux (`/proc/pressure`) is a figure in the header of its resource and a band under
+    its chart, and nothing at rest (proposal A). It is called "Esperas" in Spanish.
+  - The network by process comes from the TCP counters of the kernel (`sock_diag`), without a
+    permission: TCP only, the user's own programs, not on Windows. What is left is always shown, as
+    "Not shared out". It is read every 10 s out of sight, or the totals would miss what nobody saw.
 - **"Who uses a file" is a filter of the list** (`views/file_filter.rs`), not a dialog. A file
   dropped on the window sets it.
 - Ideas came from Argus (https://github.com/Ray-lea/Argus). It is AGPL-3.0 and Latexo is Apache-2.0:
@@ -162,7 +172,8 @@ latexo-power (a program of its own, only the standard library, Linux)
   - `theme/`: telaio's themes, `LatexoColors` (the colors of the data) and `metrics`.
   - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `threads`, `memory`, `disks`, `lanes`, `open_lane` and
     `chart` (the charts);
-    `processes`, `process_panel`, `panel_state`, `panel_tables`, `file_filter` and `connections`; `settings`, `palette`,
+    `pressure` and `network` (what waits, and the programs that use the network); `processes`,
+    `suggestions`, `process_panel`, `panel_state`, `panel_tables`, `file_filter` and `connections`; `settings`, `palette`,
     `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).
 
 Everything except `latexo-app` is testable with `cargo test`, with no window and no GPU.
@@ -190,7 +201,7 @@ Everything except `latexo-app` is testable with `cargo test`, with no window and
   `target/xwin`, copy `latexo.exe` to the `windows11` VM and run it there.
 - Debug hooks, read once at startup: `LATEXO_LOG=<level>`, `LATEXO_UPDATE_URL` (updater manifest)
   and `LATEXO_OPEN=<view>`: `charts`, `processes`, `connections`, a lane open in the charts
-  (`cpu`, `memory`, `gpu`, `disk`, `network`, `temperature`), `settings`,
+  (`cpu`, `memory`, `gpu`, `disk`, `network`, `temperature`, `pressure`), `settings`,
   `settings-charts`, `settings-reading`, `settings-system`, `about` or `flyout`.
 
 ## Working rules

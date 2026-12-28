@@ -2,6 +2,7 @@
 //! or a GPU.
 
 pub mod autostart;
+pub mod columns;
 pub mod format;
 pub mod lane;
 pub mod locale;
@@ -11,5 +12,6 @@ pub mod needs;
 pub mod readings;
 pub mod sampling;
 pub mod settings;
+pub mod suggestions;
 pub mod update;
 pub mod window;

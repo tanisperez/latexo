@@ -32,6 +32,11 @@ impl SeriesKey {
             SeriesKey::DiskWrite => "disk_write".into(),
             SeriesKey::NetReceived => "net_received".into(),
             SeriesKey::NetSent => "net_sent".into(),
+            SeriesKey::CpuPressure => "cpu_pressure".into(),
+            SeriesKey::MemoryPressure => "memory_pressure".into(),
+            SeriesKey::MemoryFullPressure => "memory_full_pressure".into(),
+            SeriesKey::DiskPressure => "disk_pressure".into(),
+            SeriesKey::DiskFullPressure => "disk_full_pressure".into(),
             SeriesKey::DeviceRead(name) => format!("device_read:{}", clean(name)),
             SeriesKey::DeviceWrite(name) => format!("device_write:{}", clean(name)),
             SeriesKey::DeviceBusy(name) => format!("device_busy:{}", clean(name)),
@@ -63,6 +68,11 @@ impl SeriesKey {
             "disk_write" => Some(SeriesKey::DiskWrite),
             "net_received" => Some(SeriesKey::NetReceived),
             "net_sent" => Some(SeriesKey::NetSent),
+            "cpu_pressure" => Some(SeriesKey::CpuPressure),
+            "memory_pressure" => Some(SeriesKey::MemoryPressure),
+            "memory_full_pressure" => Some(SeriesKey::MemoryFullPressure),
+            "disk_pressure" => Some(SeriesKey::DiskPressure),
+            "disk_full_pressure" => Some(SeriesKey::DiskFullPressure),
             _ => None,
         };
         if simple.is_some() {
@@ -212,6 +222,7 @@ mod tests {
             SeriesKey::InterfaceSent("wlan0".into()),
             SeriesKey::DeviceRead("nvme0n1p2".into()),
             SeriesKey::GpuEngine("render".into()),
+            SeriesKey::DiskFullPressure,
         ] {
             assert_eq!(SeriesKey::parse(&key.code()), Some(key));
         }

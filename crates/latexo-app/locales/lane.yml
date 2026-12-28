@@ -30,3 +30,8 @@ _version: 2
   es: "Temperatura"
   gl: "Temperatura"
   it: "Temperatura"
+"lane.pressure":
+  en: "Waiting"
+  es: "Esperas"
+  gl: "Esperas"
+  it: "Attese"

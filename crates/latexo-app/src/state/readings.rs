@@ -92,6 +92,7 @@ pub fn lane_series(history: &History, lane: Lane) -> (SeriesKey, Option<SeriesKe
         Lane::Disk => (SeriesKey::DiskRead, Some(SeriesKey::DiskWrite)),
         Lane::Network => (SeriesKey::NetReceived, Some(SeriesKey::NetSent)),
         Lane::Temperature => (temperature_key(history), None),
+        Lane::Pressure => (SeriesKey::CpuPressure, None),
     }
 }
 
@@ -133,6 +134,15 @@ fn lane_value(
         Lane::Disk => Some(get(&SeriesKey::DiskRead)? + get(&SeriesKey::DiskWrite)?),
         Lane::Network => Some(get(&SeriesKey::NetReceived)? + get(&SeriesKey::NetSent)?),
         Lane::Temperature => get(&temperature_key(history)),
+        // The worst of them.
+        Lane::Pressure => [
+            SeriesKey::CpuPressure,
+            SeriesKey::MemoryPressure,
+            SeriesKey::DiskPressure,
+        ]
+        .iter()
+        .filter_map(get)
+        .max_by(f32::total_cmp),
     }
 }
 

@@ -4208,6 +4208,7 @@ name = "latexo-app"
 version = "0.5.0-dev"
 dependencies = [
  "async-channel",
+ "chrono",
  "embed-resource",
  "gpui-kit",
  "ksni",

@@ -1,0 +1,92 @@
+# What keeps the programs waiting (the pressure of the system). Glossary and rules: docs/i18n.md
+_version: 2
+"pressure.cpu":
+  en: "Waiting for the CPU"
+  es: "Espera de CPU"
+  gl: "Espera de CPU"
+  it: "Attesa della CPU"
+"pressure.memory":
+  en: "Waiting for memory"
+  es: "Espera de memoria"
+  gl: "Espera de memoria"
+  it: "Attesa della memoria"
+"pressure.disk":
+  en: "Waiting for the disk"
+  es: "Espera de disco"
+  gl: "Espera de disco"
+  it: "Attesa del disco"
+"pressure.cpu_some":
+  en: "some program ready, without a turn"
+  es: "algún programa listo, sin turno"
+  gl: "algún programa listo, sen quenda"
+  it: "qualche programma pronto, senza turno"
+"pressure.all":
+  en: "all of them stopped: %{share}"
+  es: "todos parados: %{share}"
+  gl: "todos parados: %{share}"
+  it: "tutti fermi: %{share}"
+"pressure.cpu_about":
+  en: "Programs ready to work wait for their turn"
+  es: "Hay programas listos que esperan turno"
+  gl: "Hai programas listos que esperan quenda"
+  it: "Ci sono programmi pronti che aspettano il turno"
+"pressure.memory_about":
+  en: "The system stops programs while it frees memory"
+  es: "El sistema para programas mientras libera memoria"
+  gl: "O sistema para programas mentres libera memoria"
+  it: "Il sistema ferma i programmi mentre libera memoria"
+"pressure.disk_about":
+  en: "Programs are stopped until the disk answers"
+  es: "Hay programas parados hasta que el disco responde"
+  gl: "Hai programas parados ata que o disco responde"
+  it: "Ci sono programmi fermi finché il disco non risponde"
+"pressure.cpu_notice":
+  en: "The CPU cannot keep up, %{share} of the time waiting"
+  es: "La CPU no da abasto, %{share} del tiempo en espera"
+  gl: "A CPU non dá abasto, %{share} do tempo en espera"
+  it: "La CPU non ce la fa, %{share} del tempo in attesa"
+"pressure.memory_notice":
+  en: "Memory is short, %{share} of the time waiting"
+  es: "Falta memoria, %{share} del tiempo en espera"
+  gl: "Falta memoria, %{share} do tempo en espera"
+  it: "Manca memoria, %{share} del tempo in attesa"
+"pressure.disk_notice":
+  en: "The disk holds the programs back, %{share} of the time waiting"
+  es: "El disco frena a los programas, %{share} del tiempo en espera"
+  gl: "O disco frea os programas, %{share} do tempo en espera"
+  it: "Il disco frena i programmi, %{share} del tempo in attesa"
+"pressure.resource":
+  en: "Resource"
+  es: "Recurso"
+  gl: "Recurso"
+  it: "Risorsa"
+"pressure.what":
+  en: "What happens when it goes up"
+  es: "Qué pasa cuando sube"
+  gl: "Que pasa cando sobe"
+  it: "Cosa succede quando sale"
+"pressure.ten_seconds":
+  en: "10 seconds"
+  es: "10 segundos"
+  gl: "10 segundos"
+  it: "10 secondi"
+"pressure.one_minute":
+  en: "1 minute"
+  es: "1 minuto"
+  gl: "1 minuto"
+  it: "1 minuto"
+"pressure.five_minutes":
+  en: "5 minutes"
+  es: "5 minutos"
+  gl: "5 minutos"
+  it: "5 minuti"
+"pressure.everything":
+  en: "All stopped"
+  es: "Todo parado"
+  gl: "Todo parado"
+  it: "Tutto fermo"
+"pressure.never":
+  en: "not possible"
+  es: "no se da"
+  gl: "non se dá"
+  it: "non succede"

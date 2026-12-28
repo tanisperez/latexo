@@ -5,6 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use latexo_core::search::Search;
 use rust_i18n::t;
 use telaio_app::window::WindowCorners as _;
 
@@ -130,7 +131,7 @@ impl AppView {
                     }
                     .into_owned();
                 }
-                match self.query.search.trim().is_empty() {
+                match Search::parse(&self.query.search).is_empty() {
                     true => t!("status.processes", total = total),
                     false => t!(
                         "status.processes_found",
@@ -142,6 +143,9 @@ impl AppView {
             }
             Screen::Connections => t!("status.connections").into_owned(),
             _ => {
+                if let Some(notice) = self.pressure_notice() {
+                    return notice;
+                }
                 let (Some(info), Some(sample)) = (&self.monitor.info, &self.monitor.latest) else {
                     return String::new();
                 };

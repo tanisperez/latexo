@@ -310,3 +310,38 @@ _version: 2
   es: "Ocupado"
   gl: "Ocupado"
   it: "Occupato"
+"charts.receives":
+  en: "Receives"
+  es: "Recibe"
+  gl: "Recibe"
+  it: "Riceve"
+"charts.sends":
+  en: "Sends"
+  es: "Envía"
+  gl: "Envía"
+  it: "Invia"
+"charts.program":
+  en: "Program"
+  es: "Programa"
+  gl: "Programa"
+  it: "Programma"
+"charts.share":
+  en: "Share"
+  es: "Reparto"
+  gl: "Reparto"
+  it: "Ripartizione"
+"charts.since":
+  en: "Since %{time}"
+  es: "Desde las %{time}"
+  gl: "Desde as %{time}"
+  it: "Dalle %{time}"
+"charts.system_services":
+  en: "System services"
+  es: "Servicios del sistema"
+  gl: "Servizos do sistema"
+  it: "Servizi di sistema"
+"charts.not_shared":
+  en: "Not shared out: UDP and what the system does not attribute"
+  es: "Sin repartir: UDP y lo que el sistema no atribuye"
+  gl: "Sen repartir: UDP e o que o sistema non atribúe"
+  it: "Non ripartito: UDP e ciò che il sistema non attribuisce"

@@ -67,7 +67,11 @@ fn main() -> ExitCode {
 
     let screen = state::nav::startup_screen();
     // The first readings are taken while the window opens.
-    let wants = state::needs::needs(screen.unwrap_or_default(), state::nav::startup_lane());
+    let wants = state::needs::needs(
+        screen.unwrap_or_default(),
+        state::nav::startup_lane(),
+        &settings,
+    );
     let sampling = Sampling::start(settings.interval.secs(), wants);
     let theme_choice = settings.theme;
     let app = window::application();

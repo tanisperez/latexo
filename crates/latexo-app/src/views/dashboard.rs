@@ -322,6 +322,7 @@ impl AppView {
             .flex_1()
             .child(
                 self.block_name(Lane::Cpu, BLOCK_VALUE_SIZE_CPU, readings, palette, cx)
+                    .children(self.waits(Lane::Cpu, readings, BLOCK_VALUE_SIZE, palette, cx))
                     .children(readings.and_then(|readings| self.power(readings, palette)))
                     .children(readings.and_then(|readings| self.hottest(readings, palette))),
             )
@@ -519,7 +520,10 @@ impl AppView {
         });
         block()
             .w_full()
-            .child(self.block_name(Lane::Memory, BLOCK_VALUE_SIZE_MEMORY, readings, palette, cx))
+            .child(
+                self.block_name(Lane::Memory, BLOCK_VALUE_SIZE_MEMORY, readings, palette, cx)
+                    .children(self.waits(Lane::Memory, readings, BLOCK_VALUE_SIZE, palette, cx)),
+            )
             .child(
                 h_flex()
                     .flex_1()

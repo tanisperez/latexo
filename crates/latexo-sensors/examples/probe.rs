@@ -21,6 +21,21 @@ fn main() {
     let sample = sampler.sample(Wants::default());
     println!("one sample takes {:?}", read.elapsed());
     println!("{} processes", sample.processes.len());
+    for _ in 0..3 {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let read = Instant::now();
+        let details = Wants {
+            process_details: true,
+            ..Wants::default()
+        };
+        let sample = sampler.sample(details);
+        println!("one with every column takes {:?}", read.elapsed());
+        let own = sample.processes.iter().filter(|p| p.network.is_some());
+        println!("{} processes tell their network", own.count());
+        if let Some(traffic) = &sample.traffic {
+            println!("{:#?}", traffic.programs);
+        }
+    }
     let mut busiest = latexo_core::busiest::Busiest::new(1);
     busiest.push(0.0, &sample.processes, sample.cpu.cores.len());
     print!("{}", busiest.to_text());

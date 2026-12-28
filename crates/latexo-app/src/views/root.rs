@@ -28,6 +28,7 @@ use super::lanes::LanesState;
 use super::panel_state::PanelState;
 use super::processes::{ProcessRows, Selected};
 use super::settings::SettingsPage;
+use super::suggestions::SuggestionsState;
 use super::tray_icon::TrayPicture;
 
 /// The window's root view.
@@ -57,10 +58,14 @@ pub struct AppView {
     pub(super) frozen_read: Option<Instant>,
     /// The search box of the process table.
     pub search: Entity<InputState>,
+    /// The list under it.
+    pub(super) suggestions: SuggestionsState,
     /// The Connections view.
     pub(super) connections: ConnectionsState,
     /// The scroll of the process table.
     pub process_scroll: UniformListScrollHandle,
+    /// Its sideways scroll, with more columns than fit.
+    pub(super) process_scroll_x: ScrollHandle,
     /// The in-app updater.
     pub updater: Entity<telaio_app::update::Updater>,
     /// The floating pill's window, while it is open.
@@ -99,7 +104,12 @@ impl AppView {
                 |view, input, event, window, cx| match event {
                     InputEvent::Change => {
                         view.query.search = input.read(cx).value().to_string();
+                        view.restart_suggestions();
                         view.refresh_rows();
+                        cx.notify();
+                    }
+                    InputEvent::Focus | InputEvent::Blur => {
+                        view.restart_suggestions();
                         cx.notify();
                     }
                     // On to the rows, with the arrows.
@@ -107,7 +117,6 @@ impl AppView {
                         view.focus_window(window, cx);
                         view.move_selection(0, cx);
                     }
-                    _ => {}
                 },
             );
         let ports = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.connections")));
@@ -140,8 +149,10 @@ impl AppView {
             frozen: Vec::new(),
             frozen_read: None,
             search,
+            suggestions: SuggestionsState::default(),
             connections: ConnectionsState::new(ports),
             process_scroll: UniformListScrollHandle::new(),
+            process_scroll_x: ScrollHandle::new(),
             updater,
             pill: None,
             tray: None,
@@ -306,7 +317,7 @@ impl AppView {
     /// Tells the sampling thread what the view shown needs.
     pub(super) fn update_wants(&self) {
         self.sampling
-            .set_wants(needs(self.screen, self.lanes.open()));
+            .set_wants(needs(self.screen, self.lanes.open(), &self.settings));
     }
 
     /// The chart range of the settings.

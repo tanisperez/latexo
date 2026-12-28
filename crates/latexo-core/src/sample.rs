@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use crate::hardware::{Drive, MemoryModules};
 use crate::process::ProcessInfo;
+use crate::traffic::Traffic;
 
 /// What does not change while the app runs: the machine, read once at startup.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -297,6 +298,26 @@ pub struct GpuSample {
     pub frequency_mhz: Option<u32>,
 }
 
+/// How much of the time the programs waited for a resource, 0 to 1.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Stall {
+    /// At least one of them, over the last 10 seconds, minute and 5 minutes.
+    pub some: [f32; 3],
+    /// Every one that had something to do at once. `None` where it cannot happen.
+    pub full: Option<[f32; 3]>,
+}
+
+/// The pressure of the machine: what keeps the programs waiting.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Pressure {
+    /// Ready to run, without a processor.
+    pub cpu: Stall,
+    /// Stopped while the system makes room in memory.
+    pub memory: Stall,
+    /// Waiting for a disk.
+    pub disk: Stall,
+}
+
 /// One reading of the whole machine.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Sample {
@@ -316,6 +337,11 @@ pub struct Sample {
     pub volumes: Vec<Volume>,
     /// The network, `None` when it was not read.
     pub network: Option<NetworkSample>,
+    /// What keeps the programs waiting, `None` when the system does not tell.
+    pub pressure: Option<Pressure>,
+    /// What each program receives and sends, as of the last time it was read. `None` when the
+    /// system does not tell.
+    pub traffic: Option<Arc<Traffic>>,
     /// Temperature sensors.
     pub sensors: Vec<Sensor>,
     /// Fans.

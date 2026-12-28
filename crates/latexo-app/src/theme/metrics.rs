@@ -16,6 +16,10 @@ pub const NAV_HEIGHT: f32 = 26.0;
 pub const SEARCH_HEIGHT: f32 = 28.0;
 pub const SEARCH_MAX_WIDTH: f32 = 310.0;
 pub const SEARCH_MIN_WIDTH: f32 = 60.0;
+/// The list under the search of the processes: its width, a row and the name of a field.
+pub const SUGGESTIONS_WIDTH: f32 = 440.0;
+pub const SUGGESTION_ROW_HEIGHT: f32 = 30.0;
+pub const SUGGESTION_NAME_WIDTH: f32 = 84.0;
 /// Height of the status bar.
 pub const STATUS_BAR_HEIGHT: f32 = 30.0;
 
@@ -173,6 +177,15 @@ pub const PROGRAM_ROW_HEIGHT: f32 = 26.0;
 pub const PROGRAM_BAR_WIDTH: f32 = 120.0;
 pub const PROGRAM_CPU_WIDTH: f32 = 64.0;
 pub const PROGRAM_MEMORY_WIDTH: f32 = 82.0;
+/// The band of what waits along the bottom of a chart, and the open resource with the three: the
+/// least height of one and a row of their table.
+pub const PRESSURE_BAND_HEIGHT: f32 = 4.0;
+pub const PRESSURE_LANE_MIN_HEIGHT: f32 = 90.0;
+pub const PRESSURE_ROW_HEIGHT: f32 = 28.0;
+/// The table of the programs that use the network: its header, a row and its bar.
+pub const TRAFFIC_HEADER_HEIGHT: f32 = 30.0;
+pub const TRAFFIC_ROW_HEIGHT: f32 = 28.0;
+pub const TRAFFIC_BAR_HEIGHT: f32 = 6.0;
 /// Height of the floating pill.
 pub const PILL_HEIGHT: f32 = 40.0;
 /// Height of the bar over a table.
@@ -187,6 +200,9 @@ pub const FILTER_MAX_WIDTH: f32 = 420.0;
 pub const PROCESS_INDENT: f32 = 18.0;
 pub const SPARK_HEIGHT: f32 = 22.0;
 pub const MEMORY_BAR_HEIGHT: f32 = 6.0;
+/// The figure at the right of a memory bar, and the menu of the columns.
+pub const MEMORY_FIGURE_WIDTH: f32 = 70.0;
+pub const COLUMNS_MENU_WIDTH: f32 = 256.0;
 /// The panel of the selected process: its height until it is changed, the least it gets and the
 /// most, as a share of the view; its header, its tabs, their search box and the names of its facts.
 pub const PANEL_HEIGHT: f32 = 300.0;

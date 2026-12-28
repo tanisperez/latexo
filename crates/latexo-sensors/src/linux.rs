@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use latexo_core::Fan;
+use latexo_core::{Fan, Pressure, Stall};
 
 fn read_trimmed(path: &Path) -> Option<String> {
     fs::read_to_string(path)
@@ -17,6 +17,50 @@ fn read_trimmed(path: &Path) -> Option<String> {
 
 fn read_number<T: std::str::FromStr>(path: &Path) -> Option<T> {
     read_trimmed(path)?.parse().ok()
+}
+
+/// What keeps the programs waiting, from `/proc/pressure` (since Linux 4.20). `None` when the
+/// kernel was built or started without it.
+pub fn read_pressure(proc: &Path) -> Option<Pressure> {
+    let stall = |name: &str| {
+        let text = fs::read_to_string(proc.join("pressure").join(name)).ok()?;
+        let line = |kind: &str| {
+            let fields = text.lines().find_map(|line| line.strip_prefix(kind))?;
+            let share = |name: &str| {
+                let value = fields
+                    .split_whitespace()
+                    .find_map(|f| f.strip_prefix(name))?;
+                Some((value.parse::<f32>().ok()? / 100.0).clamp(0.0, 1.0))
+            };
+            Some([share("avg10=")?, share("avg60=")?, share("avg300=")?])
+        };
+        Some(Stall {
+            some: line("some ")?,
+            full: line("full "),
+        })
+    };
+    Some(Pressure {
+        // Some program always has the processor: the line of all of them is only zeros.
+        cpu: Stall {
+            full: None,
+            ..stall("cpu")?
+        },
+        memory: stall("memory")?,
+        disk: stall("io")?,
+    })
+}
+
+/// The memory a process has in the disk, in bytes, and how many threads it has.
+pub fn swap_and_threads(proc: &Path, pid: u32) -> (Option<u64>, Option<u32>) {
+    let status = fs::read_to_string(proc.join(pid.to_string()).join("status")).unwrap_or_default();
+    let field = |name: &str| {
+        let value = status.lines().find_map(|line| line.strip_prefix(name))?;
+        value.split_whitespace().next()?.parse::<u64>().ok()
+    };
+    (
+        field("VmSwap:").map(|kilobytes| kilobytes * 1024),
+        field("Threads:").map(|threads| threads as u32),
+    )
 }
 
 /// Every fan of every `hwmon` device under `sys` (usually `/sys`).
@@ -322,6 +366,35 @@ fn drm_clients(proc: &Path) -> Vec<DrmClient> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pressure_is_read_in_shares() {
+        let proc = tempfile::tempdir().unwrap();
+        assert_eq!(read_pressure(proc.path()), None);
+        let folder = proc.path().join("pressure");
+        fs::create_dir(&folder).unwrap();
+        let some = "some avg10=41.50 avg60=22.00 avg300=17.25 total=1234\n";
+        let full = "full avg10=17.00 avg60=9.00 avg300=6.00 total=99\n";
+        fs::write(folder.join("cpu"), format!("{some}{full}")).unwrap();
+        fs::write(folder.join("memory"), some).unwrap();
+        fs::write(folder.join("io"), format!("{some}{full}")).unwrap();
+        let pressure = read_pressure(proc.path()).unwrap();
+        assert_eq!(pressure.disk.some, [0.415, 0.22, 0.1725]);
+        assert_eq!(pressure.disk.full, Some([0.17, 0.09, 0.06]));
+        assert_eq!((pressure.cpu.full, pressure.memory.full), (None, None));
+    }
+
+    #[test]
+    fn a_process_tells_its_swap_and_its_threads() {
+        let proc = tempfile::tempdir().unwrap();
+        fs::create_dir(proc.path().join("7")).unwrap();
+        let status = "Name:\tapp\nVmSwap:\t     212 kB\nThreads:\t48\n";
+        fs::write(proc.path().join("7/status"), status).unwrap();
+        let read = swap_and_threads(proc.path(), 7);
+        assert_eq!(read, (Some(212 * 1024), Some(48)));
+        assert_eq!(swap_and_threads(proc.path(), 8), (None, None));
+    }
+
     use pretty_assertions::assert_eq;
 
     fn write(root: &Path, path: &str, text: &str) {

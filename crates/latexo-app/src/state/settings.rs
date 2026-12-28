@@ -14,6 +14,7 @@ use latexo_sensors::control::Priority;
 use serde::Serialize;
 use telaio_ui::ColorTheme;
 
+use super::columns::Columns;
 use crate::theme::metrics::{
     CHARTS_SPLIT, CHARTS_SPLIT_MAX, CHARTS_SPLIT_MIN, PANEL_HEIGHT, PANEL_MIN_HEIGHT,
 };
@@ -321,6 +322,8 @@ pub struct Settings {
     pub log_level: LogLevel,
     /// The height of the panel of the selected process.
     pub process_panel_height: f32,
+    /// The columns of the table of processes, besides the name.
+    pub process_columns: Columns,
     /// The priority some programs get every time they open, by the name of their process.
     pub priorities: Priorities,
 }
@@ -348,6 +351,7 @@ impl Default for Settings {
             check_updates: true,
             log_level: LogLevel::default(),
             process_panel_height: PANEL_HEIGHT,
+            process_columns: Columns::default(),
             priorities: Priorities::new(),
         }
     }
@@ -523,6 +527,10 @@ fn parse_settings(content: &str) -> Settings {
     {
         settings.process_panel_height = value;
     }
+    if let Some(names) = table.get("process_columns").and_then(toml::Value::as_array) {
+        let names: Vec<&str> = names.iter().filter_map(toml::Value::as_str).collect();
+        settings.process_columns = Columns::parse(&names);
+    }
     if let Some(priorities) = table.get("priorities").and_then(toml::Value::as_table) {
         settings.priorities = priorities
             .iter()
@@ -579,6 +587,7 @@ mod tests {
             check_updates: false,
             log_level: LogLevel::Debug,
             process_panel_height: 412.0,
+            process_columns: Columns::parse(&["cpu", "threads"]),
             priorities: Priorities::from([("rustc".to_string(), Priority::Low)]),
         };
         write_settings(dir.path(), &settings);

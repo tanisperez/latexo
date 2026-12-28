@@ -15,7 +15,23 @@ description: Applications, tree and list, the files, connections, threads and en
     <li><strong>Tree</strong> shows who started what.</li>
     <li><strong>List</strong> has every process on its own.</li>
 </ul>
-<p><strong>Hide the system's</strong> leaves only the ones of the user. A click on a header sorts by it. <kbd>Ctrl</kbd> <kbd>F</kbd> searches by name or PID. The percentages of CPU are of the whole processor.</p>
+<p><strong>Hide the system's</strong> leaves only the ones of the user. A click on a header sorts by it. The percentages of CPU are of the whole processor.</p>
+
+<h2 id="search">Search</h2>
+<p><kbd>Ctrl</kbd> <kbd>F</kbd> searches in the name, the PID and the command, and each row shows the part of its command that tells it from the others. To search in one field only, write its name first:</p>
+<div class="table"><table>
+    <thead><tr><th>Field</th><th>What it searches</th></tr></thead>
+    <tbody>
+        <tr><td><code>command:vite</code></td><td>What it was opened with, with its options.</td></tr>
+        <tr><td><code>user:root</code></td><td>Who it belongs to.</td></tr>
+        <tr><td><code>path:/opt</code></td><td>Where the program is.</td></tr>
+        <tr><td><code>pid:3311</code></td><td>Its number, or how it starts.</td></tr>
+    </tbody>
+</table></div>
+<p>With a space between two conditions, both have to match: <code>user:root command:python</code>. The names of the fields work in every language of Latexo. The list under the box offers them: <kbd>↓</kbd> and <kbd>↑</kbd> choose, <kbd>Enter</kbd> or <kbd>Tab</kbd> accepts and <kbd>Esc</kbd> closes it.</p>
+
+<h2 id="columns">Columns</h2>
+<p><strong>Columns</strong>, or the right button of the mouse on the headers, chooses what the table shows. Besides the ones there at first, there are the swap, the threads, how long it has been open and the command. <strong>Back to the initial ones</strong> undoes the changes. The network, the swap and the threads are only on Linux.</p>
 
 <h2>Labels</h2>
 <div class="table"><table>
@@ -40,9 +56,9 @@ description: Applications, tree and list, the files, connections, threads and en
 <div class="table"><table>
     <thead><tr><th>Part</th><th>What it shows</th></tr></thead>
     <tbody>
-        <tr><td>Summary</td><td>The program, its command and its folder, who opened it and what it opened, and the last minute of its CPU, memory, disk and GPU.</td></tr>
+        <tr><td>Summary</td><td>The program, its command and its folder, who opened it and what it opened, and the last minute of its CPU, memory, disk, GPU and network.</td></tr>
         <tr><td>Files</td><td>The files it reads and writes, and its libraries. Linux only.</td></tr>
-        <tr><td>Connections</td><td>Its ports, and who is on the other side.</td></tr>
+        <tr><td>Connections</td><td>Its ports, who is on the other side and, on Linux, what each one receives and sends.</td></tr>
         <tr><td>Threads</td><td>What each thread takes of the CPU, the busiest first. Linux only.</td></tr>
         <tr><td>Environment</td><td>The variables it opened with. The ones that look like a password or a key stay hidden until the eye next to them is pressed.</td></tr>
     </tbody>

@@ -19,6 +19,7 @@ use gpui_kit::*;
 use latexo_core::process::{ProcessView, Row, tree};
 use latexo_core::tracks::Point;
 use latexo_core::units::{nice_bytes, nice_ceiling};
+use latexo_sensors::KNOWS_TRAFFIC;
 use latexo_sensors::control::{self, CAN_PAUSE, ControlError, KNOWS_FROZEN, Priority};
 use rust_i18n::t;
 use telaio_ui::components::{
@@ -383,19 +384,32 @@ impl AppView {
                 )
                 .child(value.child(fact.value))
         });
-        let pair = |first, second, last: bool| {
+        // Without the network, two and two; with it, the processor is as wide as two of the others.
+        let rows: [&[(Lane, f32)]; 2] = match KNOWS_TRAFFIC {
+            true => [
+                &[(Lane::Cpu, 2.0), (Lane::Memory, 1.0)],
+                &[(Lane::Disk, 1.0), (Lane::Gpu, 1.0), (Lane::Network, 1.0)],
+            ],
+            false => [
+                &[(Lane::Cpu, 1.0), (Lane::Memory, 1.0)],
+                &[(Lane::Disk, 1.0), (Lane::Gpu, 1.0)],
+            ],
+        };
+        let lanes = rows.into_iter().enumerate().map(|(at, lanes)| {
             h_flex()
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .when(!last, |pair| pair.border_b_1().border_color(palette.border))
-                .child(self.process_lane(first, row, palette))
-                .child(
-                    self.process_lane(second, row, palette)
-                        .border_l_1()
-                        .border_color(palette.border),
-                )
-        };
+                .when(at == 0, |row| row.border_b_1().border_color(palette.border))
+                .children(lanes.iter().enumerate().map(|(index, (lane, weight))| {
+                    self.process_lane(*lane, row, palette)
+                        .w_0()
+                        .flex_grow(*weight)
+                        .when(index > 0, |lane| {
+                            lane.border_l_1().border_color(palette.border)
+                        })
+                }))
+        });
         h_flex()
             .size_full()
             .items_start()
@@ -417,8 +431,7 @@ impl AppView {
                     .h_full()
                     .border_l_1()
                     .border_color(palette.border)
-                    .child(pair(Lane::Cpu, Lane::Memory, false))
-                    .child(pair(Lane::Disk, Lane::Gpu, true)),
+                    .children(lanes),
             )
     }
 
@@ -483,6 +496,7 @@ impl AppView {
             }),
             None,
         );
+        add(t!("lane.network"), self.network_total(row), None);
         add(
             t!("panel.cpu_time"),
             (self.panel.details.is_some() && !row.unread())
@@ -490,6 +504,23 @@ impl AppView {
             None,
         );
         facts
+    }
+
+    /// What the processes of a row received and sent since Latexo opened.
+    fn network_total(&self, row: &Row) -> Option<String> {
+        let traffic = self.monitor.latest.as_ref()?.traffic.as_ref()?;
+        row.network?;
+        let totals = row.members.iter().filter_map(|pid| traffic.totals.get(pid));
+        let (received, sent) = totals.fold((0, 0), |all, one| (all.0 + one.0, all.1 + one.1));
+        Some(
+            t!(
+                "panel.network_total",
+                received = format::bytes(received),
+                sent = format::bytes(sent),
+                time = self.monitor.opened_at()
+            )
+            .into_owned(),
+        )
     }
 
     /// The last minute of the selected process, as the lanes of the charts.
@@ -525,6 +556,18 @@ impl AppView {
                 nice_ceiling(f64::from(highest(|point| point.gpu)) * 1.2, 0.05),
                 row.gpu.map(|share| format::percent(share, 0)),
             ),
+            Lane::Network => (
+                |point| point.network,
+                nice_bytes(f64::from(highest(|point| point.network)) * 1.2, 1024.0),
+                row.network.map(|rate| match rate.total() >= 1.0 {
+                    true => format!(
+                        "↓ {} ↑ {}",
+                        format::rate(rate.received),
+                        format::rate(rate.sent)
+                    ),
+                    false => "0".to_string(),
+                }),
+            ),
             _ => (
                 |point| point.cpu,
                 nice_ceiling(f64::from(highest(|point| point.cpu)) * 1.2, 5.0),
@@ -546,7 +589,6 @@ impl AppView {
         };
         div()
             .relative()
-            .flex_1()
             .min_w_0()
             .h_full()
             .child(plot)

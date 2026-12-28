@@ -1,10 +1,10 @@
 # The search area. Glossary and rules: docs/i18n.md
 _version: 2
 "search.processes":
-  en: "Search by name or PID"
-  es: "Buscar por nombre o PID"
-  gl: "Buscar por nome ou PID"
-  it: "Cerca per nome o PID"
+  en: "Search name, PID or command"
+  es: "Buscar nombre, PID o comando"
+  gl: "Buscar nome, PID ou comando"
+  it: "Cerca nome, PID o comando"
 "search.connections":
   en: "Search port, process or address"
   es: "Buscar puerto, proceso o dirección"
@@ -15,3 +15,58 @@ _version: 2
   es: "Buscar procesos y acciones"
   gl: "Buscar procesos e accións"
   it: "Cerca processi e azioni"
+"search.fields":
+  en: "Search only in one field"
+  es: "Buscar solo en un campo"
+  gl: "Buscar só nun campo"
+  it: "Cerca solo in un campo"
+"search.users":
+  en: "Users with processes"
+  es: "Usuarios con procesos"
+  gl: "Usuarios con procesos"
+  it: "Utenti con processi"
+"search.both":
+  en: "With a space between two conditions, both have to match."
+  es: "Con un espacio entre dos condiciones se cumplen las dos."
+  gl: "Cun espazo entre dúas condicións cúmprense as dúas."
+  it: "Con uno spazio tra due condizioni valgono entrambe."
+"search.field_command":
+  en: "command"
+  es: "comando"
+  gl: "comando"
+  it: "comando"
+"search.field_user":
+  en: "user"
+  es: "usuario"
+  gl: "usuario"
+  it: "utente"
+"search.field_path":
+  en: "path"
+  es: "ruta"
+  gl: "ruta"
+  it: "percorso"
+"search.field_pid":
+  en: "pid"
+  es: "pid"
+  gl: "pid"
+  it: "pid"
+"search.about_command":
+  en: "What it was opened with"
+  es: "Con lo que se abrió, con sus opciones"
+  gl: "Co que se abriu, coas súas opcións"
+  it: "Con cosa è stato aperto"
+"search.about_user":
+  en: "Who it belongs to"
+  es: "De quién es"
+  gl: "De quen é"
+  it: "Di chi è"
+"search.about_path":
+  en: "Where the program is"
+  es: "Dónde está el programa"
+  gl: "Onde está o programa"
+  it: "Dove si trova il programma"
+"search.about_pid":
+  en: "Its number"
+  es: "Su número"
+  gl: "O seu número"
+  it: "Il suo numero"

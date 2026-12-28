@@ -6,106 +6,45 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu};
 use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use latexo_core::process::{ProcessColumn, ProcessView, Row};
+use latexo_core::process::{ProcessView, Row};
+use latexo_core::search::Fragment;
 use latexo_core::trace::{Axis, trace};
 use latexo_core::tracks::SPAN;
 use latexo_sensors::files::KNOWS_FILE_USERS;
 use rust_i18n::t;
-use telaio_ui::components::{SegmentedControl, SegmentedItem};
+use telaio_ui::components::{
+    OpenOnClickExt as _, SegmentedControl, SegmentedItem, menu_choice_item, menu_toggle_item,
+    rich_menu_width,
+};
 
+use crate::state::columns::{Column, Columns, Width};
 use crate::state::format;
 use crate::state::lane::Lane;
 use crate::state::settings::ChartStyle;
 use crate::theme::metrics::{
-    MEMORY_BAR_HEIGHT, PROCESS_INDENT, RADIUS_MD, RADIUS_XS, SPARK_HEIGHT, TEXT_CHIP,
+    COLUMNS_MENU_WIDTH, MEMORY_BAR_HEIGHT, MEMORY_FIGURE_WIDTH, PROCESS_INDENT, RADIUS_MD,
+    RADIUS_XS, SPARK_HEIGHT, TEXT_BASE, TEXT_CHIP, TEXT_SM, VIRTUAL_TABLE_HEADER_HEIGHT,
 };
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::chart::Plot;
 use super::root::AppView;
 use super::widgets::{
-    column_title, empty_line, palette_mono, table_bar, table_cell, table_header, table_row,
+    cell, column_title, empty_line, palette_mono, table_bar, table_header, table_row,
 };
 
-/// The columns: what they sort by, their share of the width, and whether they hold numbers. Two
-/// have no title of their own: the last minute, which sorts by CPU, and the memory in bytes, next
-/// to its bar.
-const COLUMNS: [(Column, f32); 9] = [
-    (Column::Name, 0.20),
-    (Column::Pid, 0.07),
-    (Column::LastMinute, 0.21),
-    (Column::Cpu, 0.08),
-    (Column::MemoryBar, 0.14),
-    (Column::Memory, 0.08),
-    (Column::Disk, 0.08),
-    (Column::Gpu, 0.06),
-    (Column::User, 0.08),
-];
 /// The least CPU a full height of the small charts stands for, in percent.
 const SPARK_FLOOR: f32 = 10.0;
 /// The longest silence a line of a small chart crosses, in seconds: the processes are read every
 /// 10 s while nothing shows them.
 pub(super) const TRACK_STEP: f64 = 12.0;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Column {
-    Name,
-    Pid,
-    LastMinute,
-    Cpu,
-    MemoryBar,
-    Memory,
-    Disk,
-    Gpu,
-    User,
-}
-
-impl Column {
-    fn sorts_by(self) -> ProcessColumn {
-        match self {
-            Column::Name => ProcessColumn::Name,
-            Column::Pid => ProcessColumn::Pid,
-            Column::LastMinute | Column::Cpu => ProcessColumn::Cpu,
-            Column::MemoryBar | Column::Memory => ProcessColumn::Memory,
-            Column::Disk => ProcessColumn::Disk,
-            Column::Gpu => ProcessColumn::Gpu,
-            Column::User => ProcessColumn::User,
-        }
-    }
-
-    fn label(self) -> String {
-        match self {
-            Column::Name => t!("processes.name"),
-            Column::Pid => t!("processes.pid"),
-            Column::LastMinute => t!("processes.last_minute"),
-            Column::Cpu => t!("lane.cpu"),
-            Column::MemoryBar => t!("lane.memory"),
-            Column::Memory => return String::new(),
-            Column::Disk => t!("lane.disk"),
-            Column::Gpu => t!("lane.gpu"),
-            Column::User => t!("processes.user"),
-        }
-        .into_owned()
-    }
-
-    /// Whether its header shows the arrow when the table is sorted by it.
-    fn shows_order(self) -> bool {
-        !matches!(self, Column::LastMinute | Column::Memory)
-    }
-
-    fn numeric(self) -> bool {
-        matches!(
-            self,
-            Column::Pid | Column::Cpu | Column::Memory | Column::Disk | Column::Gpu
-        )
-    }
-}
 
 /// The rows of the table and what they are drawn against.
 #[derive(Default)]
@@ -194,6 +133,8 @@ impl AppView {
             }
             _ => t!("processes.none_match"),
         };
+        let columns = self.settings.process_columns.shown();
+        let least = columns.map(|column| column.width().least()).sum();
         let list = uniform_list(
             "process-rows",
             count,
@@ -213,15 +154,40 @@ impl AppView {
         v_flex()
             .size_full()
             .child(self.process_bar(&palette, cx))
-            .child(self.process_header(&palette, cx))
             .child(
-                v_flex()
+                div()
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .when(count == 0, |area| area.child(empty_line(nothing, &palette)))
-                    .child(list)
-                    .child(Scrollbar::vertical(&self.process_scroll)),
+                    .child(
+                        div()
+                            .id("process-table")
+                            .size_full()
+                            .overflow_x_scroll()
+                            .restrict_scroll_to_axis()
+                            .track_scroll(&self.process_scroll_x)
+                            .child(
+                                v_flex()
+                                    .h_full()
+                                    .w_full()
+                                    .min_w(px(least))
+                                    .child(self.process_header(&palette, cx))
+                                    .when(count == 0, |table| {
+                                        table.child(empty_line(nothing, &palette))
+                                    })
+                                    .child(list),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .top(px(VIRTUAL_TABLE_HEADER_HEIGHT))
+                            .bottom_0()
+                            .left_0()
+                            .right_0()
+                            .child(Scrollbar::vertical(&self.process_scroll)),
+                    )
+                    .child(Scrollbar::horizontal(&self.process_scroll_x)),
             )
             .children(self.process_panel(&palette, cx))
             .into_any_element()
@@ -305,28 +271,63 @@ impl AppView {
                         .on_click(cx.listener(|view, _, window, cx| view.pick_file(window, cx))),
                 )
             })
+            .child(
+                Button::new("process-columns")
+                    .ghost()
+                    .h(px(28.0))
+                    .text_color(palette.fg_muted)
+                    .child(
+                        h_flex()
+                            .gap(px(7.0))
+                            .items_center()
+                            .text_size(px(TEXT_BASE))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(Icon::new(IconName::Columns3).with_size(px(14.0)))
+                            .child(t!("processes.columns").into_owned()),
+                    )
+                    .open_on_click()
+                    .dropdown_menu(columns_menu(cx.weak_entity()))
+                    .anchor(Anchor::TopRight),
+            )
+    }
+
+    /// Changes the columns, and what has to be read for them.
+    fn change_columns(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut Columns),
+    ) {
+        self.change(window, cx, |settings| change(&mut settings.process_columns));
+        let columns = &self.settings.process_columns;
+        // A column out of sight does not sort what is in it.
+        if !columns.shown().any(|c| c.sorts_by() == self.query.column) {
+            self.change_query(cx, |query| {
+                query.column = Default::default();
+                query.ascending = false;
+            });
+        }
+        self.update_wants();
     }
 
     fn process_header(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        table_header(palette).children(COLUMNS.map(|(column, width)| {
+        let header = table_header(palette).id("process-header");
+        let columns = self.settings.process_columns.shown();
+        let titles = columns.map(|column| {
             let by = column.sorts_by();
             let sorted = column.shows_order() && self.query.column == by;
             let label = column.label();
             let id = SharedString::from(format!("sort-{column:?}"));
-            div()
-                .w(relative(width))
-                .px(px(6.0))
-                .when(!label.is_empty(), |cell| {
-                    let order = sorted.then_some(self.query.ascending);
-                    cell.child(
-                        column_title(id, label, column.numeric(), order, palette).on_click(
-                            cx.listener(move |view, _, _, cx| {
-                                view.change_query(cx, |query| query.clicked(by))
-                            }),
-                        ),
-                    )
-                })
-        }))
+            let order = sorted.then_some(self.query.ascending);
+            sized(div(), column).px(px(6.0)).child(
+                column_title(id, label, column.numeric(), order, palette).on_click(cx.listener(
+                    move |view, _, _, cx| view.change_query(cx, |query| query.clicked(by)),
+                )),
+            )
+        });
+        header
+            .children(titles.collect::<Vec<_>>())
+            .context_menu(columns_menu(cx.weak_entity()))
     }
 
     fn process_row(&self, row: &Row, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -336,8 +337,8 @@ impl AppView {
         let chosen = row.clone();
         let menu_row = row.clone();
         table_row(id, selected, palette)
-            .children(COLUMNS.map(|(column, width)| {
-                table_cell(width, column.numeric())
+            .children(self.settings.process_columns.shown().map(|column| {
+                sized(cell(column.numeric()), column)
                     .child(self.process_cell(column, row, palette, cx))
             }))
             .on_click(cx.listener(move |view, _, window, cx| {
@@ -372,13 +373,12 @@ impl AppView {
                 .child(text)
                 .into_any_element()
         };
+        let dash = || t!("common.dash").into_owned();
         match column {
             Column::Name => self.process_name(row, palette, cx),
             Column::Pid => number(row.pid.to_string(), true),
-            Column::Cpu | Column::Memory if row.unread() => {
-                number(t!("common.dash").into_owned(), true)
-            }
-            Column::LastMinute | Column::MemoryBar | Column::Disk | Column::Gpu if row.unread() => {
+            Column::Cpu | Column::Memory if row.unread() => number(dash(), true),
+            Column::LastMinute | Column::Disk | Column::Gpu if row.unread() => {
                 div().into_any_element()
             }
             Column::LastMinute => {
@@ -391,12 +391,12 @@ impl AppView {
                     .into_any_element()
             }
             Column::Cpu => number(format::percent_value(f64::from(row.cpu), 1), row.cpu < 0.05),
-            Column::MemoryBar => {
+            Column::Memory => {
                 let color = palette.lane(Lane::Memory);
                 let share = row.memory as f32 / self.table.memory_top as f32;
-                div()
+                let bar = div()
                     .h(px(MEMORY_BAR_HEIGHT))
-                    .w_full()
+                    .flex_1()
                     .rounded_full()
                     .bg(color.opacity(0.18))
                     .child(
@@ -405,10 +405,28 @@ impl AppView {
                             .w(relative(share.clamp(0.015, 1.0)))
                             .rounded_full()
                             .bg(color),
-                    )
+                    );
+                let figure = div()
+                    .flex_none()
+                    .w(px(MEMORY_FIGURE_WIDTH))
+                    .flex()
+                    .justify_end()
+                    .font_family(palette_mono())
+                    .text_size(px(TEXT_SM))
+                    .child(format::bytes(row.memory));
+                h_flex()
+                    .w_full()
+                    .gap(px(8.0))
+                    .items_center()
+                    .child(bar)
+                    .child(figure)
                     .into_any_element()
             }
-            Column::Memory => number(format::bytes(row.memory), false),
+            Column::Swap => match row.swap {
+                Some(0) => number("0".to_string(), true),
+                Some(swap) => number(format::bytes(swap), false),
+                None => number(dash(), true),
+            },
             Column::Disk => match row.disk >= 1.0 {
                 true => number(format::rate(row.disk), false),
                 false => number("0".to_string(), true),
@@ -417,12 +435,55 @@ impl AppView {
                 Some(share) => number(format::percent(share, 0), share < 0.005),
                 None => div().into_any_element(),
             },
+            Column::Network => self.network_cell(row, palette),
+            Column::Threads => match row.threads {
+                Some(threads) => number(format::integer(threads as usize), false),
+                None => number(dash(), true),
+            },
+            Column::Open => match row.started {
+                0 => number(dash(), true),
+                started => {
+                    let since = crate::state::monitor::unix_now() - started as f64;
+                    number(format::duration(since), true)
+                }
+            },
+            Column::Command => div()
+                .truncate()
+                .font_family(palette_mono())
+                .text_size(px(TEXT_SM))
+                .text_color(palette.fg_muted)
+                .child(SharedString::from(row.command.clone().unwrap_or_default()))
+                .into_any_element(),
             Column::User => div()
                 .truncate()
                 .text_color(palette.fg_muted)
                 .child(row.user.clone().unwrap_or_default())
                 .into_any_element(),
         }
+    }
+
+    /// What a row receives and sends, together; which is which, under the pointer.
+    fn network_cell(&self, row: &Row, palette: &Palette) -> AnyElement {
+        let about = match row.network {
+            Some(rate) => t!(
+                "processes.network_both",
+                received = format::rate(rate.received),
+                sent = format::rate(rate.sent)
+            ),
+            None => t!("processes.network_unknown"),
+        };
+        let about = SharedString::from(about.into_owned());
+        let (text, muted) = match row.network.map(|rate| rate.total()) {
+            Some(total) if total >= 1.0 => (format::rate(total), false),
+            Some(_) => ("0".to_string(), true),
+            None => (t!("common.dash").into_owned(), true),
+        };
+        div()
+            .id(SharedString::from(format!("net-{}-{}", row.pid, row.app)))
+            .when(muted, |cell| cell.text_color(palette.fg_muted))
+            .child(text)
+            .tooltip(move |window, cx| Tooltip::new(about.clone()).build(window, cx))
+            .into_any_element()
     }
 
     /// The name, with the arrow that opens the rows under it, how many processes it adds up and
@@ -485,6 +546,7 @@ impl AppView {
                         .child(row.members.len().to_string()),
                 )
             })
+            .children(row.fragment.as_ref().map(|part| fragment(part, palette)))
             .children(self.file_use(row).map(|text| {
                 div()
                     .flex_none()
@@ -525,6 +587,70 @@ impl AppView {
             TRACK_STEP,
         )
     }
+}
+
+/// The menu that chooses the columns. It stays open while they are clicked.
+fn columns_menu(
+    view: WeakEntity<AppView>,
+) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+    move |menu, _, cx| {
+        let Some(columns) = view
+            .upgrade()
+            .map(|view| view.read(cx).settings.process_columns.clone())
+        else {
+            return menu;
+        };
+        let choices = Column::CHOICES.into_iter().filter(|c| c.available());
+        let menu = choices.fold(rich_menu_width(menu, COLUMNS_MENU_WIDTH), |menu, column| {
+            let view = view.clone();
+            menu.item(menu_toggle_item(
+                column.label(),
+                columns.has(column),
+                move |_, window, cx| {
+                    let _ = view.update(cx, |view, cx| {
+                        view.change_columns(window, cx, |columns| columns.toggle(column))
+                    });
+                },
+            ))
+        });
+        let view = view.clone();
+        menu.separator().item(menu_choice_item(
+            t!("processes.columns_reset").into_owned(),
+            None,
+            false,
+            move |window, cx| {
+                let _ = view.update(cx, |view, cx| {
+                    view.change_columns(window, cx, |columns| *columns = Columns::default())
+                });
+            },
+        ))
+    }
+}
+
+/// A cell or a title as wide as its column.
+fn sized(cell: Div, column: Column) -> Div {
+    match column.width() {
+        Width::Fixed(width) => cell.flex_none().w(px(width)),
+        Width::Flexible { weight, least } => cell.w_0().min_w(px(least)).flex_grow(weight),
+    }
+}
+
+/// The part of a command that tells a process from the others of its name.
+fn fragment(part: &Fragment, palette: &Palette) -> impl IntoElement + use<> {
+    let found = HighlightStyle {
+        color: Some(palette.accent_text),
+        background_color: Some(palette.accent_subtle),
+        ..HighlightStyle::default()
+    };
+    let marks = (!part.found.is_empty()).then(|| (part.found.clone(), found));
+    div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .font_family(palette_mono())
+        .text_size(px(TEXT_SM))
+        .text_color(palette.fg_muted)
+        .child(StyledText::new(part.text.clone()).with_highlights(marks))
 }
 
 /// A line with its area, for a row.

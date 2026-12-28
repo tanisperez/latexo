@@ -25,6 +25,8 @@ pretty_assertions = "1.4"
 tempfile = "3"
 toml = "1"
 log = "0.4"
+# The local time, as telaio-app: same version and features.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Already built by gpui-component (translations); same version.
 rust-i18n = "4.2"
 # CPU, memory, disks, networks, processes and the temperature sensors, on Linux and Windows.

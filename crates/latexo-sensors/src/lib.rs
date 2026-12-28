@@ -17,6 +17,8 @@ mod power;
 #[cfg(target_os = "linux")]
 mod sockets;
 pub mod threads;
+#[cfg(target_os = "linux")]
+mod traffic;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -24,6 +26,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use latexo_core::process::ProcessInfo;
+use latexo_core::traffic::{Rate, Traffic};
 use latexo_core::{
     CoreSample, CpuSample, Device, DiskIo, GpuEngine, GpuSample, Interface, MemorySample,
     NetworkSample, Sample, Sensor, SensorKind, SystemInfo, Volume,
@@ -41,6 +44,13 @@ const SENSOR_LIST_EVERY: u64 = 60;
 /// How much earlier than asked the processes may be read, in seconds, so a sample that comes a few
 /// milliseconds early does not wait for the next one.
 const PROCESSES_EARLY: f64 = 0.1;
+
+/// Whether this platform tells what each program receives and sends.
+pub const KNOWS_TRAFFIC: bool = cfg!(target_os = "linux");
+/// Whether it tells the memory each process has in the disk.
+pub const KNOWS_SWAP: bool = cfg!(target_os = "linux");
+/// Whether it tells what keeps the programs waiting.
+pub const KNOWS_PRESSURE: bool = cfg!(target_os = "linux");
 
 /// What the platform can read, for the "Sensors" section of Settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,6 +82,11 @@ pub struct Wants {
     pub processes_every: f64,
     /// The busy share of each GPU engine (Linux), which looks at every open file.
     pub gpu_engines: bool,
+    /// The swap and the threads of every process (Linux), one more file for each of them.
+    pub process_details: bool,
+    /// The shortest time between two readings of what each program receives and sends (Linux), in
+    /// seconds. They never stop, or the totals would miss what nobody was looking at.
+    pub traffic_every: f64,
 }
 
 /// The platform handles and the counters of the previous call.
@@ -105,6 +120,10 @@ pub struct Sampler {
     pending: VecDeque<Part>,
     #[cfg(target_os = "linux")]
     power: Option<power::PowerMeter>,
+    #[cfg(target_os = "linux")]
+    traffic_meter: traffic::Meter,
+    traffic: Option<Arc<Traffic>>,
+    last_traffic: Option<Instant>,
 }
 
 impl Sampler {
@@ -155,6 +174,10 @@ impl Sampler {
             pending: VecDeque::from([Part::Sensors, Part::Processes, Part::Gpu]),
             #[cfg(target_os = "linux")]
             power: None,
+            #[cfg(target_os = "linux")]
+            traffic_meter: traffic::Meter::default(),
+            traffic: None,
+            last_traffic: None,
         };
         if cfg!(target_os = "linux") {
             sampler.cpu_times.read(&sampler.proc);
@@ -239,6 +262,7 @@ impl Sampler {
             .with_disk_usage()
             .with_gpu_usage()
             .with_exe(UpdateKind::OnlyIfNotSet)
+            .with_cmd(UpdateKind::OnlyIfNotSet)
             .with_user(UpdateKind::OnlyIfNotSet);
         self.system
             .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
@@ -303,6 +327,7 @@ impl Sampler {
         if let Some(gpus) = self.gpus.as_mut() {
             gpus.refresh(true);
         }
+        self.refresh_traffic(now, wants.traffic_every);
         if read_processes {
             self.refresh_processes();
             let process_secs = self
@@ -310,7 +335,7 @@ impl Sampler {
                 .replace(now)
                 .map_or(secs, |last| now.duration_since(last).as_secs_f64())
                 .max(0.001);
-            self.cached_processes = Arc::new(self.processes(process_secs));
+            self.cached_processes = Arc::new(self.processes(process_secs, wants.process_details));
         }
         let (sensors, core_temps) = self.sensors();
         let (cpu_power, graphics_power) = self.power();
@@ -326,6 +351,10 @@ impl Sampler {
             disk_io: Some(self.disk_io(secs)),
             volumes: self.volumes(),
             network: Some(self.network(secs)),
+            pressure: cfg!(target_os = "linux")
+                .then(|| linux::read_pressure(&self.proc))
+                .flatten(),
+            traffic: self.traffic.clone(),
             sensors,
             fans: if cfg!(target_os = "linux") && !self.is_pending(Part::Sensors) {
                 linux::read_fans(&self.sys)
@@ -336,6 +365,43 @@ impl Sampler {
             processes: self.cached_processes.clone(),
             processes_read: read_processes,
         }
+    }
+
+    /// Reads what each program receives and sends, when it is time to. The programs are known by
+    /// the previous list of processes, so it waits for the first one.
+    #[cfg(target_os = "linux")]
+    fn refresh_traffic(&mut self, now: Instant, every: f64) {
+        let since = self
+            .last_traffic
+            .map(|last| now.duration_since(last).as_secs_f64());
+        if self.cached_processes.is_empty()
+            || since.is_some_and(|since| since + PROCESSES_EARLY < every)
+        {
+            return;
+        }
+        self.last_traffic = Some(now);
+        let secs = since.unwrap_or(1.0).max(0.001);
+        self.traffic = self
+            .traffic_meter
+            .read(&self.proc, &self.cached_processes, secs)
+            .map(Arc::new);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn refresh_traffic(&mut self, now: Instant, _: f64) {
+        self.last_traffic = Some(now);
+    }
+
+    /// What a process receives and sends, `None` when nobody tells.
+    #[cfg(target_os = "linux")]
+    fn rate(&self, process: &ProcessInfo) -> Option<Rate> {
+        let read = self.traffic.as_ref()?.processes.get(&process.pid).copied();
+        read.or_else(|| self.traffic_meter.knows(process).then(Rate::default))
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn rate(&self, _: &ProcessInfo) -> Option<Rate> {
+        None
     }
 
     /// The watts of the processor and of the graphics inside of it.
@@ -635,7 +701,7 @@ impl Sampler {
             .collect()
     }
 
-    fn processes(&mut self, secs: f64) -> Vec<ProcessInfo> {
+    fn processes(&mut self, secs: f64, details: bool) -> Vec<ProcessInfo> {
         let mut unknown_user = false;
         let list: Vec<ProcessInfo> = self
             .system
@@ -650,7 +716,11 @@ impl Sampler {
                     name
                 });
                 let disk = process.disk_usage();
-                ProcessInfo {
+                let (swap, threads) = match details && cfg!(target_os = "linux") {
+                    true => linux::swap_and_threads(&self.proc, process.pid().as_u32()),
+                    false => (None, None),
+                };
+                let mut info = ProcessInfo {
                     pid: process.pid().as_u32(),
                     parent: process.parent().map(Pid::as_u32),
                     name: process_name(process),
@@ -668,7 +738,14 @@ impl Sampler {
                     own: self.own_user.is_some() && process.user_id() == self.own_user.as_ref(),
                     started: process.start_time(),
                     paused: process.status() == ProcessStatus::Stop,
-                }
+                    command: command_line(process),
+                    path: process.exe().map(|exe| exe.to_string_lossy().into()),
+                    swap,
+                    threads,
+                    network: None,
+                };
+                info.network = self.rate(&info);
+                info
             })
             .collect();
         self.cpu_times_ms = self.process_times();
@@ -703,6 +780,18 @@ fn process_cpu(before_ms: Option<u64>, now_ms: u64, secs: f64) -> Option<f32> {
     let before = before_ms?;
     let busy = now_ms.saturating_sub(before) as f64 / 1000.0;
     Some((busy / secs * 100.0) as f32)
+}
+
+/// What a process was opened with. It may hold passwords: it must never reach the log.
+fn command_line(process: &sysinfo::Process) -> Option<Arc<str>> {
+    let words: Vec<_> = process
+        .cmd()
+        .iter()
+        .map(|word| word.to_string_lossy())
+        .collect();
+    let command = words.join(" ");
+    let command = command.trim();
+    (!command.is_empty()).then(|| command.into())
 }
 
 /// The name of a process. Linux cuts the name it reports at 15 characters (`systemd-timesyn`):

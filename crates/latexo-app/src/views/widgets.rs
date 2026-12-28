@@ -125,8 +125,12 @@ pub fn plain_row(palette: &Palette) -> Div {
 
 /// A cell of a table; numbers go at the right, in monospace.
 pub fn table_cell(width: f32, numeric: bool) -> Div {
+    cell(numeric).w(relative(width))
+}
+
+/// A cell without a width.
+pub fn cell(numeric: bool) -> Div {
     div()
-        .w(relative(width))
         .px(px(12.0))
         .overflow_hidden()
         .whitespace_nowrap()

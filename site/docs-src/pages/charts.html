@@ -71,8 +71,9 @@ description: The main view, the selection, the open resources and the history of
         <tr><td>Memory</td><td>Programs, cache and swap.</td></tr>
         <tr><td>GPU</td><td>Each engine (3D, video, copy) on Linux, its memory and its temperature.</td></tr>
         <tr><td>Disk</td><td>A table with every disk, and the chart of each one.</td></tr>
-        <tr><td>Network</td><td>Each interface with its address.</td></tr>
+        <tr><td>Network</td><td>Each interface with its address and, on Linux, <a href="#network">what each program receives and sends</a>.</td></tr>
         <tr><td>Temperature</td><td>Each sensor and each fan.</td></tr>
+        <tr><td>Waiting</td><td>What <a href="#waiting">keeps the programs waiting</a>. Linux only.</td></tr>
     </tbody>
 </table></div>
 
@@ -80,6 +81,13 @@ description: The main view, the selection, the open resources and the history of
     <img class="light" src="../img/cpu-light.webp" width="1800" height="1125" loading="lazy" alt="The CPU lane open, with each thread below its chart.">
     <img class="dark" src="../img/cpu-dark.webp" width="1800" height="1125" loading="lazy" alt="The CPU lane open, with each thread below its chart.">
 </div>
+
+<h2 id="waiting">What keeps the programs waiting</h2>
+<p>A processor at 100 % is not always a problem, and a disk that writes little may be one. On Linux, an hourglass next to the processor, the memory or the disk says how much of the last 10 seconds some program was waiting for it. The band under its chart shows the same over time: dim from 1 %, yellow from 10 % and red from 40 %. When nothing waits, nothing shows.</p>
+<p>A click on the hourglass opens the three charts, with the averages of 10 seconds, 1 minute and 5 minutes. <strong>All stopped</strong> is the time in which no program could go on.</p>
+
+<h2 id="network">The network of each program</h2>
+<p>On Linux, the open network has a table with what each program receives and sends, its connections and its total since Latexo opened. The system only counts what goes through TCP, and it does not tell which program of another user has each connection. Those are together as <strong>System services</strong>, and what is left of the interfaces, as video calls and some web pages, which use UDP, goes in <strong>Not shared out</strong>.</p>
 
 <h2 id="history">History</h2>
 <p>The last hour is kept in memory, reading by reading. The average of each minute is kept on the computer for a day, and the five most active processes of each resource with it. <a href="settings.html#reading">Settings, Reading and history</a> turns that off, exports the last hour as CSV and clears everything.</p>
