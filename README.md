@@ -21,9 +21,11 @@ processes were busy at each moment.
 - **Charts**: the processor with each thread and its temperature, the memory, the GPU, the disk and
   the most active programs in one view. The pointer reads every chart at that moment, a drag
   selects a stretch, and a click on a resource opens it with its cores, engines, volumes or
-  sensors.
-- **Processes** as applications, as a tree or as a list, each with its last minute. End, pause or
-  give another priority to one, once or every time it opens.
+  sensors. On Linux, also how long the programs wait for each resource, and what each one receives
+  and sends.
+- **Processes** as applications, as a tree or as a list, each with its icon and its last minute.
+  Search by name, command, user or path, and choose the columns. End, pause or give another priority
+  to one, once or every time it opens.
 - **Connections**: which process uses each port. And which one uses a file (Linux).
 - **Tray and mini monitor**: an icon that draws the processor, a flyout with the last minutes, and a
   mini monitor that stays above the other windows.

@@ -76,6 +76,8 @@ rm -rf "$demo"
 mkdir -p "$demo/bin"
 cp "$here/demo_tree" "$demo/tree"
 cp "$here/sandbox.sh" "$demo/"
+cp -r "$here/icons" "$demo/"
+cp "$root/packaging/icons/latexo.svg" "$demo/icons/"
 cc -O1 -w -o "$demo/program" "$here/demo.c"
 cut -d'|' -f2 "$here/demo_tree" | sort -u | while IFS= read -r name; do
     ln "$demo/program" "$demo/bin/$name"
@@ -113,6 +115,19 @@ range = "${RANGE:-24h}"
 tray_icon = false
 check_updates = false
 TOML
+    # The icons of its programs, drawn for this.
+    mkdir -p "$home/.local/share/applications"
+    while read -r program icon; do
+        printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\n' \
+            "$program" "$program" "/tmp/demo/icons/$icon.svg" >"$home/.local/share/applications/$program.desktop"
+    done <<'ICONS'
+firefox web
+code editor
+thunderbird mail
+spotify music
+syncthing sync
+latexo latexo
+ICONS
     bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --tmpfs /run \
         --bind "$home" /home/alex --ro-bind "$bin" /tmp/latexo --ro-bind "$demo" /tmp/demo \
         --ro-bind "$work/passwd" /etc/passwd "${hardware[@]}" --bind "$runtime" /tmp/runtime \
@@ -178,7 +193,7 @@ shot() {
         point 600 20 && sleep 1
         ;;
     connections)
-        launch "$theme" connections
+        WAIT=8 launch "$theme" connections
         point 300 253 && press click
         point 600 20
         ;;

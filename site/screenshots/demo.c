@@ -2,9 +2,12 @@
  * $DEMO/tree and becomes line $DEMO_LINE of it, after starting its children, so each one has the
  * name, the command line, the parent, the load, the memory and the ports the tree gives it.
  *
- * A line: DEPTH|PROGRAM|CPU % of one thread|MB|PORTS, 8080 listens and >443 connects|COMMAND LINE
+ * A line: DEPTH|PROGRAM|CPU % of one thread|MB|PORTS|COMMAND LINE
+ * A port: 8080 listens, >443 connects and >443:900 also receives about 900 KB each second.
  */
+#define _GNU_SOURCE
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +20,8 @@
 #define LINES 128
 static char text[LINES][256];
 static int depth[LINES], count;
+/* The sockets that listen, the ones that were accepted, and the ones with traffic. */
+static int listening[8], listeners, accepted[32], guests, asking[8], kilobytes[8], askers;
 
 static void spawn(int line) {
     char copy[256], *field[6], *words[24], path[256], env_line[32], env_demo[256];
@@ -47,12 +52,35 @@ static void open_port(const char *port) {
     if (!out) {
         bind(s, (struct sockaddr *)&to, sizeof to);
         listen(s, 64);
+        fcntl(s, F_SETFL, O_NONBLOCK);
+        if (listeners < 8) listening[listeners++] = s;
         return;
     }
     struct sockaddr_in from = {.sin_family = AF_INET};
     inet_pton(AF_INET, "192.0.2.10", &from.sin_addr);
     bind(s, (struct sockaddr *)&from, sizeof from);
     for (int i = 0; i < 50 && connect(s, (struct sockaddr *)&to, sizeof to); i++) usleep(100000);
+    fcntl(s, F_SETFL, O_NONBLOCK);
+    if (strchr(port, ':') && askers < 8) {
+        kilobytes[askers] = atoi(strchr(port, ':') + 1);
+        asking[askers++] = s;
+    }
+}
+
+/* Who listens answers with 16 times what it gets. Called every tenth of a second. */
+static void talk(double wave) {
+    static char data[1 << 18];
+    for (int i = 0; i < listeners; i++)
+        for (int s; guests < 32 && (s = accept4(listening[i], NULL, NULL, SOCK_NONBLOCK)) >= 0;)
+            accepted[guests++] = s;
+    for (int i = 0; i < guests; i++) {
+        long got = read(accepted[i], data, sizeof data / 16);
+        if (got > 0) write(accepted[i], data, got * 16);
+    }
+    for (int i = 0; i < askers; i++) {
+        while (read(asking[i], data, sizeof data) > 0);
+        write(asking[i], data, (long)(kilobytes[i] * wave * 1024 / 160));
+    }
 }
 
 int main(void) {
@@ -84,6 +112,7 @@ int main(void) {
         /* A tenth of a second, busy for its share, with some swing so the chart is alive. */
         double wave = 0.7 + 0.6 * rand() / RAND_MAX;
         if (tick % 97 < 12) wave *= 1.5;
+        talk(wave);
         double busy = cpu / 100 * wave;
         if (busy > 0.98) busy = 0.98;
         struct timespec start, now;
