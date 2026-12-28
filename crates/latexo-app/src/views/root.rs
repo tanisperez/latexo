@@ -22,8 +22,11 @@ use crate::state::settings::{Settings, ThemeChoice, save_settings};
 use crate::theme::PaletteExt;
 use crate::theme::metrics::TEXT_BASE;
 
+use crate::state::icons::Icons;
+
 use super::connections::ConnectionsState;
 use super::file_filter::FileFilter;
+use super::icons::pixels_in;
 use super::lanes::LanesState;
 use super::panel_state::PanelState;
 use super::processes::{ProcessRows, Selected};
@@ -43,6 +46,9 @@ pub struct AppView {
     pub lanes: LanesState,
     /// The sorting, filter and search of the process table.
     pub query: ProcessQuery,
+    /// The icons of the processes, and their size in pixels of the screen.
+    pub(super) icons: Icons,
+    pub(super) icon_pixels: u32,
     /// The rows of the process table.
     pub(super) table: ProcessRows,
     /// The selected process or application.
@@ -141,6 +147,8 @@ impl AppView {
             screen: screen.unwrap_or_default(),
             lanes: LanesState::default(),
             query: ProcessQuery::default(),
+            icons: Icons::default(),
+            icon_pixels: 0,
             table: ProcessRows::default(),
             selected: None,
             panel: PanelState::new(in_panel),
@@ -243,6 +251,7 @@ impl AppView {
         self.monitor.push(sample);
         if processes_read {
             self.apply_priorities(cx);
+            self.look_up_icons(cx);
             if self.screen == Screen::Processes {
                 self.check_frozen(cx);
                 self.refresh_rows();
@@ -346,6 +355,7 @@ impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         log::trace!("render root, view {}", self.screen.code());
         self.undrawn = 0;
+        self.icon_pixels = pixels_in(window);
         self.update_interval();
         let palette = cx.palette();
         let content = match self.screen {

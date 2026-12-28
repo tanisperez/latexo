@@ -113,6 +113,9 @@ must raise `PROTOCOL`.
   update. The sampler stays on its thread because sysinfo's GPU handles are not `Send`.
 - `state/monitor.rs`: `Monitor`, what has been read: the history, the minutes, the tracks, the
   busiest processes.
+- `state/icons.rs`, `views/icons.rs`: the icon of each process. A new one is looked up once, in the
+  background, by `telaio_app::program_icons`: its own, the one of its application, or a sign for what
+  works in a terminal and for what works by itself.
 - `state/needs.rs`: what the view shown and the open lane need read.
 - `views/root.rs`: `AppView` owns the settings and the `Monitor`. A task on the window waits on the
   channel, pushes each sample and notifies: an idle Latexo draws once per sample and does nothing
@@ -127,6 +130,9 @@ must raise `PROTOCOL`.
 - `views/chart.rs`: one chart, painted with a `canvas` in four styles.
 - `views/processes.rs`, `views/connections.rs`: the other views. The tables are `uniform_list`s:
   only the visible rows exist.
+- `views/suggestions.rs`: the fields and the users offered under the search.
+- `views/pressure.rs`, `views/network.rs`: what keeps the programs waiting, and the table of the
+  programs that use the network.
 - `views/file_filter.rs`: the processes that use a file, and the notice while one is dragged.
 - `views/process_panel.rs`, `views/panel_state.rs`, `views/panel_tables.rs`: the panel of the
   selected process: its header and summary, what it knows and when it is read, and its tables.

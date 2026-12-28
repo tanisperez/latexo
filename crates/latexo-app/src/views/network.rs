@@ -10,12 +10,14 @@ use latexo_core::traffic::{Owner, Rate, Traffic};
 use rust_i18n::t;
 
 use crate::state::format;
+use crate::state::icons::ProcessIcon;
 use crate::state::lane::Lane;
 use crate::theme::metrics::{
     TEXT_ROW, TRAFFIC_BAR_HEIGHT, TRAFFIC_HEADER_HEIGHT, TRAFFIC_ROW_HEIGHT,
 };
 use crate::theme::{LatexoColors, Palette};
 
+use super::icons::process_icon;
 use super::root::AppView;
 use super::widgets::{column_title, plain_title, table_cell};
 
@@ -163,9 +165,14 @@ impl AppView {
                     },
                 ));
         let count = users.len();
-        let rows = users
-            .into_iter()
-            .map(|user| traffic_row(user, whole, palette));
+        let rows = users.into_iter().map(|user| {
+            let icon = match &user.who {
+                Who::Program(name) => self.icons.named(name),
+                Who::System => Some(&ProcessIcon::Service),
+                Who::Nobody => None,
+            };
+            traffic_row(user, process_icon(icon, palette), whole, palette)
+        });
         let rows: Vec<_> = rows.collect();
         let height =
             |rows: usize| px(1.0 + TRAFFIC_HEADER_HEIGHT + rows as f32 * TRAFFIC_ROW_HEIGHT);
@@ -203,7 +210,7 @@ impl AppView {
     }
 }
 
-fn traffic_row(user: User, whole: f64, palette: &Palette) -> impl IntoElement + use<> {
+fn traffic_row(user: User, icon: Div, whole: f64, palette: &Palette) -> impl IntoElement + use<> {
     let nobody = user.who == Who::Nobody;
     let name = match user.who {
         Who::Program(name) => name,
@@ -238,9 +245,12 @@ fn traffic_row(user: User, whole: f64, palette: &Palette) -> impl IntoElement + 
         .text_size(px(TEXT_ROW))
         .child(
             table_cell(WIDTHS[0], false)
-                .truncate()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
                 .when(nobody, |cell| cell.text_color(palette.fg_muted))
-                .child(name),
+                .child(icon)
+                .child(div().min_w_0().truncate().child(name)),
         )
         .child(
             table_cell(WIDTHS[1], false).child(

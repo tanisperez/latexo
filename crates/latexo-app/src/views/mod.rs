@@ -6,6 +6,7 @@ mod dashboard;
 mod disks;
 mod file_filter;
 mod flyout;
+mod icons;
 mod lanes;
 mod logo;
 mod memory;

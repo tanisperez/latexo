@@ -35,6 +35,7 @@ use crate::theme::metrics::{
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::chart::Plot;
+use super::icons::process_icon;
 use super::root::AppView;
 use super::widgets::{
     cell, column_title, empty_line, palette_mono, table_bar, table_header, table_row,
@@ -535,6 +536,7 @@ impl AppView {
             .items_center()
             .pl(px(row.depth as f32 * PROCESS_INDENT))
             .child(arrow)
+            .child(process_icon(self.icons.of(pid), palette))
             .child(div().min_w_0().truncate().child(row.name.clone()))
             .when(row.app && row.members.len() > 1, |name| {
                 name.child(

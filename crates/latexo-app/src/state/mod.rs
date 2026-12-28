@@ -4,6 +4,7 @@
 pub mod autostart;
 pub mod columns;
 pub mod format;
+pub mod icons;
 pub mod lane;
 pub mod locale;
 pub mod monitor;

@@ -198,6 +198,9 @@ pub const STATE_DOT: f32 = 7.0;
 pub const FILTER_MAX_WIDTH: f32 = 420.0;
 /// The Processes view: the indent of a row under another, a small chart and a memory bar.
 pub const PROCESS_INDENT: f32 = 18.0;
+/// The icon before the name of a process, and the sign of the ones that have none.
+pub const PROCESS_ICON: f32 = 16.0;
+pub const PROCESS_GLYPH: f32 = 14.0;
 pub const SPARK_HEIGHT: f32 = 22.0;
 pub const MEMORY_BAR_HEIGHT: f32 = 6.0;
 /// The figure at the right of a memory bar, and the menu of the columns.

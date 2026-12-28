@@ -82,6 +82,8 @@ Expo/React Native conventions here.
   - The network by process comes from the TCP counters of the kernel (`sock_diag`), without a
     permission: TCP only, the user's own programs, not on Windows. What is left is always shown, as
     "Not shared out". It is read every 10 s out of sight, or the totals would miss what nobody saw.
+  - The icons of the processes come from `telaio_app::program_icons`, looked up once for each process and
+    never while drawing. A program without one gets a sign: a terminal under a shell, a gear if not.
 - **"Who uses a file" is a filter of the list** (`views/file_filter.rs`), not a dialog. A file
   dropped on the window sets it.
 - Ideas came from Argus (https://github.com/Ray-lea/Argus). It is AGPL-3.0 and Latexo is Apache-2.0:
@@ -173,7 +175,7 @@ latexo-power (a program of its own, only the standard library, Linux)
   - `views/`: `root`, `title_bar` and `status_bar`; `dashboard`, `threads`, `memory`, `disks`, `lanes`, `open_lane` and
     `chart` (the charts);
     `pressure` and `network` (what waits, and the programs that use the network); `processes`,
-    `suggestions`, `process_panel`, `panel_state`, `panel_tables`, `file_filter` and `connections`; `settings`, `palette`,
+    `icons` (the icon of a process), `suggestions`, `process_panel`, `panel_state`, `panel_tables`, `file_filter` and `connections`; `settings`, `palette`,
     `tray`, `tray_icon`, `flyout` and `pill`; `widgets` (the pieces of the tables).
 
 Everything except `latexo-app` is testable with `cargo test`, with no window and no GPU.

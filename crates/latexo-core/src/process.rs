@@ -422,6 +422,34 @@ pub fn app_of<'a>(
     app
 }
 
+/// The programs that read commands: what hangs from them works in a terminal.
+const SHELLS: [&str; 10] = [
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "dash",
+    "nu",
+    "cmd.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "pwsh",
+];
+
+/// Whether a process is a shell.
+pub fn is_shell(process: &ProcessInfo) -> bool {
+    SHELLS.contains(&process.name.as_str())
+}
+
+/// Whether a process is a shell or was opened from one.
+pub fn in_a_shell(process: &ProcessInfo, by_pid: &HashMap<u32, &ProcessInfo>) -> bool {
+    let parent = |process: &&ProcessInfo| process.parent.and_then(|pid| by_pid.get(&pid).copied());
+    // The same limit as in `app_of`.
+    std::iter::successors(Some(process), parent)
+        .take(64)
+        .any(is_shell)
+}
+
 fn is_launcher(name: &str) -> bool {
     LAUNCHERS.contains(&name)
 }

@@ -28,6 +28,7 @@ use crate::theme::metrics::{
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::disks::shown_volumes;
+use super::icons::process_icon;
 use super::lanes::{Look, lane_icon, lane_label, marks};
 use super::memory::installed;
 use super::root::AppView;
@@ -729,11 +730,10 @@ impl AppView {
                             .absolute()
                             .size_full(),
                     )
-                    .children(
-                        rows.into_iter()
-                            .enumerate()
-                            .map(|(index, row)| program_row(index, row, whole, palette, cx)),
-                    ),
+                    .children(rows.into_iter().enumerate().map(|(index, row)| {
+                        let icon = process_icon(self.icons.named(&row.name), palette);
+                        program_row(index, row, icon, whole, palette, cx)
+                    })),
             )
     }
 }
@@ -797,6 +797,7 @@ enum Whole {
 fn program_row(
     index: usize,
     row: ProgramRow,
+    icon: Div,
     whole: Whole,
     palette: &Palette,
     cx: &mut Context<AppView>,
@@ -831,7 +832,15 @@ fn program_row(
         .border_color(palette.border)
         .whitespace_nowrap()
         .when(idle, |view| view.text_color(palette.fg_muted))
-        .child(div().flex_1().min_w_0().truncate().child(row.name))
+        .child(icon)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .pl(px(8.0))
+                .truncate()
+                .child(row.name),
+        )
         .child(
             div()
                 .flex_none()

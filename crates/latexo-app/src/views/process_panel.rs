@@ -40,6 +40,7 @@ use crate::theme::metrics::{
 use crate::theme::{LatexoColors, Palette, PaletteExt};
 
 use super::chart::{Plot, points_for};
+use super::icons::process_icon;
 use super::lanes::lane_label;
 use super::panel_state::{Known, PanelTab};
 use super::processes::Selected;
@@ -219,6 +220,7 @@ impl AppView {
             .pr(px(10.0))
             .gap(px(8.0))
             .items_center()
+            .child(process_icon(self.icons.of(row.pid), palette))
             .child(
                 div()
                     .min_w_0()
