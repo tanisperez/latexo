@@ -13,8 +13,8 @@ only adds what is specific to Latexo, and wins where the two differ.
 Latexo ("heartbeat" in Galician) is a native system monitor for **Linux and Windows**, written in
 Rust with `gpui` (through `gpui-kit`) and telaio. It draws the CPU, memory, GPU, disks, network and
 temperatures over the same stretch of time, and has views for the processes and the
-connections. Postino (`~/dev/postino`) is the reference implementation and ted
-(`~/dev/ted`) and Hórreo (`~/dev/horreo`) the closest siblings: copy their skeleton, conventions and
+connections. Postino (`~/dev/vesper/postino`) is the reference implementation and ted
+(`~/dev/vesper/ted`) and Hórreo (`~/dev/vesper/horreo`) the closest siblings: copy their skeleton, conventions and
 patterns, and rename.
 
 **The UI is the product.** It must look as good as the design and stay light: a monitor that
